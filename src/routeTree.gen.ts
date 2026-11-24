@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AcertosRouteImport } from './routes/acertos'
 import { Route as JogosRouteImport } from './routes/jogos'
+import { Route as ApiAcertosRouteImport } from './routes/api/acertos'
 import { Route as ApiJogosRouteImport } from './routes/api/jogos'
 import { Route as ApiPublicJobsAtualizarJogosRouteImport } from './routes/api/public/jobs/atualizar-jogos'
 
@@ -19,9 +21,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AcertosRoute = AcertosRouteImport.update({
+  id: '/acertos',
+  path: '/acertos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JogosRoute = JogosRouteImport.update({
   id: '/jogos',
   path: '/jogos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAcertosRoute = ApiAcertosRouteImport.update({
+  id: '/api/acertos',
+  path: '/api/acertos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiJogosRoute = ApiJogosRouteImport.update({
@@ -38,39 +50,61 @@ const ApiPublicJobsAtualizarJogosRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/acertos': typeof AcertosRoute
   '/jogos': typeof JogosRoute
+  '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/acertos': typeof AcertosRoute
   '/jogos': typeof JogosRoute
+  '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/acertos': typeof AcertosRoute
   '/jogos': typeof JogosRoute
+  '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/jogos' | '/api/jogos' | '/api/public/jobs/atualizar-jogos'
+  fullPaths:
+    | '/'
+    | '/acertos'
+    | '/jogos'
+    | '/api/acertos'
+    | '/api/jogos'
+    | '/api/public/jobs/atualizar-jogos'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/jogos' | '/api/jogos' | '/api/public/jobs/atualizar-jogos'
+  to:
+    | '/'
+    | '/acertos'
+    | '/jogos'
+    | '/api/acertos'
+    | '/api/jogos'
+    | '/api/public/jobs/atualizar-jogos'
   id:
     | '__root__'
     | '/'
+    | '/acertos'
     | '/jogos'
+    | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AcertosRoute: typeof AcertosRoute
   JogosRoute: typeof JogosRoute
+  ApiAcertosRoute: typeof ApiAcertosRoute
   ApiJogosRoute: typeof ApiJogosRoute
   ApiPublicJobsAtualizarJogosRoute: typeof ApiPublicJobsAtualizarJogosRoute
 }
@@ -84,11 +118,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/acertos': {
+      id: '/acertos'
+      path: '/acertos'
+      fullPath: '/acertos'
+      preLoaderRoute: typeof AcertosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/jogos': {
       id: '/jogos'
       path: '/jogos'
       fullPath: '/jogos'
       preLoaderRoute: typeof JogosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/acertos': {
+      id: '/api/acertos'
+      path: '/api/acertos'
+      fullPath: '/api/acertos'
+      preLoaderRoute: typeof ApiAcertosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/jogos': {
@@ -110,7 +158,9 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AcertosRoute: AcertosRoute,
   JogosRoute: JogosRoute,
+  ApiAcertosRoute: ApiAcertosRoute,
   ApiJogosRoute: ApiJogosRoute,
   ApiPublicJobsAtualizarJogosRoute: ApiPublicJobsAtualizarJogosRoute,
 }

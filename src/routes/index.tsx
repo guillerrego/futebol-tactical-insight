@@ -23,7 +23,7 @@ function Index() {
           <p className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</p>
           <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-7xl">Jogos de hoje</h1>
           <p className="mt-4 text-muted-foreground">Probabilidades e os melhores mercados de cada jogo, com base nas estatísticas.</p>
-          <Link to="/jogos" className="mt-3 inline-block text-sm text-accent underline">Outras datas →</Link>
+          <Link to="/jogos" className="mt-3 inline-block text-sm text-accent underline">Outras datas →</Link>{" "}·{" "}<Link to="/acertos" className="mt-3 inline-block text-sm text-accent underline">Estatísticas dos palpites →</Link>
         </header>
         <JogosDoDia comData={false} />
       </div>

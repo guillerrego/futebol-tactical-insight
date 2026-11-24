@@ -31,6 +31,14 @@ export async function handleJogos(request: Request, forcar = false) {
         return { principais: mercadosPrincipais(e), previsaoGols: previsaoGols(e) };
       })() }));
   };
+  // Guarda os palpites principais (85%+) e a previsão de gols, para medir acertos depois.
+  const salvarPalpites = async (lista: any[]) => {
+    const rows = lista.map(({ ultimosCasa, ultimosFora, ...j }) => ({ fixture_id: j.id, data: String(j.hora).slice(0, 10) || data,
+      liga: j.liga, casa: j.casa, fora: j.fora, hora: j.hora,
+      payload: { ...j, palpites: j.principais ?? [] } as any }));
+    const { error } = await supabaseAdmin.from("previsoes").upsert(rows.map((r) => ({ ...r, data })));
+    if (error) console.error("Erro ao salvar palpites", error.message);
+  };
   const { data: salvos } = await supabaseAdmin
     .from("previsoes").select("payload, atualizado_em").eq("data", data);
   if (salvos?.length) {
@@ -40,7 +48,9 @@ export async function handleJogos(request: Request, forcar = false) {
     void antigo;
     if (temIds && !forcar && salvos.every((r) => (r.payload as any)?.desfalques)) {
       const jogos = salvos.map((r) => r.payload as any).sort((a, b) => b.melhor - a.melhor);
-      return Response.json({ data, jogos: await comUltimos(jogos), salvo: true });
+      const finais = await comUltimos(jogos);
+      if (data >= hoje && finais.some((j) => !j.palpites)) await salvarPalpites(finais);
+      return Response.json({ data, jogos: finais, salvo: true });
     }
   }
 
@@ -81,5 +91,7 @@ export async function handleJogos(request: Request, forcar = false) {
     );
     if (error) console.error("Erro ao salvar previsões", error.message);
   }
-  return Response.json({ ...res, jogos: await comUltimos(out, true) });
+  const finais = await comUltimos(out, true);
+  await salvarPalpites(finais);
+  return Response.json({ ...res, jogos: finais });
 }

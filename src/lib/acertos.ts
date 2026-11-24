@@ -1,0 +1,42 @@
+/** Confere se um palpite acertou dado o placar final. null = mercado desconhecido. */
+export function acertou(nome: string, casa: string, fora: string, gc: number, gf: number): boolean | null {
+  const total = gc + gf;
+  let m = nome.match(/^(Mais|Menos) de ([\d.]+) gols$/);
+  if (m) return m[1] === "Mais" ? total > Number(m[2]) : total < Number(m[2]);
+  const gols = (t: string) => (t === casa ? gc : t === fora ? gf : null);
+  m = nome.match(/^(.+) marca 2\+$/);
+  if (m) { const g = gols(m[1]!); return g === null ? null : g >= 2; }
+  m = nome.match(/^(.+) não marca$/);
+  if (m) { const g = gols(m[1]!); return g === null ? null : g === 0; }
+  m = nome.match(/^(.+) marca$/);
+  if (m) { const g = gols(m[1]!); return g === null ? null : g > 0; }
+  return null;
+}
+
+export type Palpite = { nome: string; prob: number };
+export type JogoAvaliado = { casa: string; fora: string; gc: number; gf: number; palpites: Palpite[]; previsto?: { min: number; max: number } | null };
+
+export function resumoAcertos(jogos: JogoAvaliado[]) {
+  const porMercado = new Map<string, { total: number; acertos: number }>();
+  let total = 0, acertos = 0, faixaTotal = 0, faixaAcertos = 0;
+  const detalhes = jogos.map((j) => {
+    const itens = j.palpites.map((p) => ({ ...p, ok: acertou(p.nome, j.casa, j.fora, j.gc, j.gf) })).filter((x) => x.ok !== null);
+    for (const it of itens) {
+      const tipo = /gols$/.test(it.nome) ? it.nome : /não marca$/.test(it.nome) ? "Time não marca" : /2\+$/.test(it.nome) ? "Time marca 2+" : "Time marca";
+      const c = porMercado.get(tipo) ?? { total: 0, acertos: 0 };
+      c.total++; if (it.ok) c.acertos++;
+      porMercado.set(tipo, c);
+      total++; if (it.ok) acertos++;
+    }
+    let naFaixa: boolean | null = null;
+    if (j.previsto) { naFaixa = j.gc + j.gf >= j.previsto.min && j.gc + j.gf <= j.previsto.max; faixaTotal++; if (naFaixa) faixaAcertos++; }
+    return { casa: j.casa, fora: j.fora, placar: `${j.gc} × ${j.gf}`, itens, naFaixa };
+  });
+  const pct = (a: number, t: number) => (t ? Math.round((a / t) * 100) : 0);
+  return {
+    total, acertos, taxa: pct(acertos, total),
+    faixa: { total: faixaTotal, acertos: faixaAcertos, taxa: pct(faixaAcertos, faixaTotal) },
+    mercados: [...porMercado].map(([nome, c]) => ({ nome, ...c, taxa: pct(c.acertos, c.total) })).sort((a, b) => b.total - a.total),
+    detalhes,
+  };
+}
