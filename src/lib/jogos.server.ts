@@ -48,7 +48,7 @@ export async function handleJogos(request: Request, forcar = false) {
     // Atualização só às 00:00 e 12:00 (agendada); fora disso lê do banco.
     void antigo;
     if (temIds && !forcar && salvos.every((r) => (r.payload as any)?.desfalques && (r.payload as any)?.oddsV === 2)) {
-      const jogos = salvos.map((r) => r.payload as any).sort((a, b) => b.melhor - a.melhor);
+      const jogos = salvos.map((r) => r.payload as any).sort((a, b) => String(a.hora ?? "").localeCompare(String(b.hora ?? "")));
       const finais = await comUltimos(jogos);
       if (data >= hoje && finais.some((j) => !j.palpites)) await salvarPalpites(finais);
       return Response.json({ data, jogos: finais, salvo: true });
@@ -84,7 +84,7 @@ export async function handleJogos(request: Request, forcar = false) {
       };
     }),
   );
-  out.sort((a, b) => b.melhor - a.melhor);
+  out.sort((a, b) => String(a.hora ?? "").localeCompare(String(b.hora ?? "")));
   const res = { data, jogos: out };
   if (out.length) {
     const { error } = await supabaseAdmin.from("previsoes").upsert(
