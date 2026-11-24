@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { liquidarMercado } from "./liquidacao";
 import { apostaSchema, statusAposta, UNIDADE_CENTAVOS } from "./apostas";
 
 export const listarApostas = createServerFn({ method: "GET" })
@@ -8,7 +9,9 @@ export const listarApostas = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase.from("apostas").select("*").eq("user_id", context.userId).order("criado_em", { ascending: false });
     if (error) throw new Error("Não foi possível carregar suas apostas.");
-    return data ?? [];
+    const apostas = data ?? [];
+    try { await liquidarPendentes(context.supabase, apostas); } catch (e) { console.error("Liquidação automática falhou", e); }
+    return apostas;
   });
 
 export const salvarAposta = createServerFn({ method: "POST" })
@@ -41,3 +44,31 @@ export const excluirAposta = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível excluir a aposta.");
     return { ok: true };
   });
+/** Marca ganhou/perdeu sozinho quando o placar final do jogo já existe. */
+async function liquidarPendentes(supabase: any, apostas: any[]) {
+  const pend = apostas.filter((a) => a.status === "pendente");
+  if (!pend.length) return;
+  const ids = [...new Set(pend.map((a) => Number(a.fixture_id)))];
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { salvarResultados } = await import("./ultimos.server");
+  const buscar = async () => new Map(((await supabaseAdmin.from("resultados").select("*").in("fixture_id", ids)).data ?? []).map((r) => [Number(r.fixture_id), r]));
+  let res = await buscar();
+  const { data: prev } = await supabaseAdmin.from("previsoes").select("fixture_id, hora").in("fixture_id", ids);
+  const faltam = (prev ?? []).filter((p) => !res.has(Number(p.fixture_id)) && p.hora && new Date(p.hora).getTime() < Date.now() - 2 * 3600_000).map((p) => p.fixture_id);
+  const key = process.env["API_FOOTBALL_KEY"];
+  if (key && faltam.length) {
+    for (let i = 0; i < faltam.length; i += 20) {
+      const r = await fetch(`https://v3.football.api-sports.io/fixtures?ids=${faltam.slice(i, i + 20).join("-")}`, { headers: { "x-apisports-key": key } }).then((x) => x.json()).catch(() => null);
+      if (r?.response) await salvarResultados(supabaseAdmin, r.response, true);
+    }
+    res = await buscar();
+  }
+  for (const a of pend) {
+    const f = res.get(Number(a.fixture_id));
+    if (!f) continue;
+    const st = liquidarMercado(a.mercado, f.casa, f.fora, f.gols_casa, f.gols_fora);
+    if (!st) continue;
+    const { error } = await supabase.from("apostas").update({ status: st }).eq("id", a.id).eq("user_id", a.user_id);
+    if (!error) a.status = st;
+  }
+}
