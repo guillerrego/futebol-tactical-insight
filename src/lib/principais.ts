@@ -64,5 +64,9 @@ export function previsaoGols(e: Entrada) {
   const t = faixa(gc + gf);
   return { total: t.media, min: t.min, max: t.max, chance: t.chance, casa: Math.round(gc * 10) / 10, fora: Math.round(gf * 10) / 10,
     timeCasa: faixa(gc), timeFora: faixa(gf),
-    linhas: LINHAS.map((linha) => { const menos = Math.round(ate(gc + gf, Math.floor(linha)) * 100); return { linha, mais: 100 - menos, menos }; }) };
+    linhas: linhasDe(gc + gf), linhasCasa: linhasDe(gc), linhasFora: linhasDe(gf) };
+}
+
+function linhasDe(l: number) {
+  return LINHAS.map((linha) => { const menos = Math.min(99, Math.max(1, Math.round(ate(l, Math.floor(linha)) * 100))); return { linha, mais: 100 - menos, menos }; });
 }

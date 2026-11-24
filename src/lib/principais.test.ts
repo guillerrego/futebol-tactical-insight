@@ -36,3 +36,11 @@ describe("linhas de gols", () => {
     expect(l.every((x) => x.mais + x.menos === 100)).toBe(true);
   });
 });
+
+describe("linhas individuais", () => {
+  it("cada time tem 0.5 a 5.5 e time mais forte tem mais chance de +0.5", () => {
+    const p = previsaoGols(base)!;
+    expect(p.linhasCasa).toHaveLength(6);
+    expect(p.linhasCasa[0]!.mais).toBeGreaterThan(p.linhasFora[0]!.mais);
+  });
+});

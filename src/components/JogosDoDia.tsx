@@ -1,5 +1,23 @@
 import { useEffect, useState } from "react";
 
+type Linha = { linha: number; mais: number; menos: number };
+function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
+  return (
+    <div className={`mt-2 grid gap-1.5 ${pequeno ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-6"}`}>
+      {l.map((x) => {
+        const mais = x.mais >= x.menos;
+        const forte = Math.max(x.mais, x.menos) >= 85;
+        return (
+          <div key={x.linha} className={`rounded border p-1 text-center text-xs ${forte ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+            <div className="font-bold">{mais ? "Mais" : "Menos"} {String(x.linha).replace(".", ",")}</div>
+            <div className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`}>{mais ? x.mais : x.menos}%</div>
+            {!pequeno && <div className={forte ? "opacity-80" : "text-muted-foreground"}>{mais ? "menos" : "mais"} {mais ? x.menos : x.mais}%</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 type Faixa = { media: number; min: number; max: number; provavel: number; chance: number };
 type Ultimos = { jogos: { data: string; adversario: string; mandante: boolean; gp: number; gc: number; r: "V" | "E" | "D" }[];
   v: number; e: number; d: number; golsPro: number; golsContra: number; over25: number; ambos: number };
@@ -45,7 +63,7 @@ function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
 
 type Jogo = {
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
-  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa; linhas?: { linha: number; mais: number; menos: number }[] } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
+  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa; linhas?: Linha[]; linhasCasa?: Linha[]; linhasFora?: Linha[] } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
 };
 
 const traduz = (d: string) =>
@@ -110,27 +128,14 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                         <strong>Gols na partida:</strong> cerca de <span className="font-display text-xl">{j.previsaoGols.total}</span>
                         {" "}· mais provável entre <strong>{j.previsaoGols.min}</strong> e <strong>{j.previsaoGols.max}</strong> gols ({j.previsaoGols.chance}%)
                       </p>
-                      {j.previsaoGols.linhas && (
-                        <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                          {j.previsaoGols.linhas.map((l) => {
-                            const mais = l.mais >= l.menos;
-                            const forte = Math.max(l.mais, l.menos) >= 85;
-                            return (
-                              <div key={l.linha} className={`rounded border p-1.5 text-center text-xs ${forte ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
-                                <div className="font-bold">{mais ? "Mais" : "Menos"} de {String(l.linha).replace(".", ",")}</div>
-                                <div className="font-display text-lg leading-none">{mais ? l.mais : l.menos}%</div>
-                                <div className={forte ? "opacity-80" : "text-muted-foreground"}>{mais ? "menos" : "mais"} {mais ? l.menos : l.mais}%</div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+                      {j.previsaoGols.linhas && <Linhas l={j.previsaoGols.linhas} />}
                       <div className="mt-2 grid grid-cols-2 gap-2">
-                        {([[j.casa, j.previsaoGols.timeCasa], [j.fora, j.previsaoGols.timeFora]] as const).map(([nome, f]) => f && (
+                        {([[j.casa, j.previsaoGols.timeCasa, j.previsaoGols.linhasCasa], [j.fora, j.previsaoGols.timeFora, j.previsaoGols.linhasFora]] as const).map(([nome, f, ls]) => f && (
                           <div key={nome} className="rounded border border-border p-2 text-sm">
                             <div className="truncate text-xs text-muted-foreground">{nome}</div>
                             <div><span className="font-display text-xl">{f.provavel}</span> gol{f.provavel === 1 ? "" : "s"} (mais provável)</div>
                             <div className="text-xs text-muted-foreground">entre {f.min} e {f.max} ({f.chance}%) · média {f.media}</div>
+                            {ls && <Linhas l={ls} pequeno />}
                           </div>
                         ))}
                       </div>
