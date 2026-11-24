@@ -9,6 +9,8 @@ import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { salvarAposta } from "@/lib/apostas.functions";
 import { apostaSchema, dinheiro, nomesStatus, valorAposta, type Aposta, type SelecaoAposta, type StatusAposta } from "@/lib/apostas";
 import { textoOdd } from "@/lib/odd";
+import { useBilhete } from "./Bilhete";
+import { Layers } from "lucide-react";
 
 const numero = (s: string) => Number(s.replace(",", "."));
 
@@ -21,6 +23,7 @@ export function ApostaDialog({ selecao, existente, opcoes, onClose }: { selecao:
   const [salvando, setSalvando] = useState(false);
   const [salvo, setSalvo] = useState(0);
   const salvar = useServerFn(salvarAposta);
+  const bilhete = useBilhete();
   const queryClient = useQueryClient();
   const valor = valorAposta(numero(unidades), existente?.unidade_centavos);
 
@@ -97,6 +100,7 @@ export function ApostaDialog({ selecao, existente, opcoes, onClose }: { selecao:
         <div className="flex justify-between border-y border-border py-3 text-sm"><span>Total apostado ({selecionadas.length} {selecionadas.length === 1 ? "aposta" : "apostas"})</span><strong>{totalMultiplo > 0 ? dinheiro(totalMultiplo) : "—"}</strong></div>
         <label className="block space-y-1 text-sm">Resultado informado<select className="field w-full" value={status} onChange={(e) => setStatus(e.target.value as StatusAposta)}>{Object.entries(nomesStatus).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
         {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
+        <Button type="button" variant="outline" className="w-full" disabled={!selecionadas.length} onClick={() => { bilhete.adicionar(selecionadas.map(({ fixture_id, jogo, mercado, probabilidade }) => ({ fixture_id, jogo, mercado, probabilidade }))); onClose(); }}><Layers />Adicionar à múltipla{selecionadas.length ? ` (${selecionadas.length})` : ""}</Button>
         <Button type="submit" disabled={salvando} className="w-full"><TicketPlus />{salvando ? "Salvando…" : `Salvar ${selecionadas.length || ""} ${selecionadas.length === 1 ? "aposta" : "apostas"}`}</Button>
       </form> : <form className="space-y-4" onSubmit={submit}>
         <p className="text-sm text-muted-foreground">1 unidade = {dinheiro(existente?.unidade_centavos ?? 2222)}</p>

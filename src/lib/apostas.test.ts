@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { UNIDADE_CENTAVOS, valorAposta, resultadoAposta, balançoApostas, apostaSchema } from "./apostas";
 import type { Aposta } from "./apostas";
 
-const aposta = (status: Aposta["status"]): Aposta => ({ id: "teste", user_id: "pessoa", fixture_id: 1, jogo: "A × B", mercado: "Mais de 0.5 gols", probabilidade: 85, unidades: 1, unidade_centavos: 2222, odd: 2, status, criado_em: "2026-11-24T00:00:00Z" });
+const aposta = (status: Aposta["status"]): Aposta => ({ id: "teste", user_id: "pessoa", fixture_id: 1, jogo: "A × B", mercado: "Mais de 0.5 gols", probabilidade: 85, unidades: 1, unidade_centavos: 2222, odd: 2, status, criado_em: "2026-11-24T00:00:00Z", pernas: null });
 describe("controle de apostas", () => {
   it("uma unidade vale exatamente R$ 22,22", () => {
     expect(UNIDADE_CENTAVOS).toBe(2222);

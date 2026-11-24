@@ -18,3 +18,16 @@ export function liquidarMercado(mercado: string, casa: string, fora: string, gc:
   }
   return r(acertou(mercado, casa, fora, gc, gf));
 }
+
+type Placar = { casa: string; fora: string; gols_casa: number; gols_fora: number };
+/** Múltipla: perde se uma perna perde; ganha só quando todas ganham. */
+export function liquidarMultipla(pernas: { fixture_id: number; mercado: string }[], placares: Map<number, Placar>): "ganhou" | "perdeu" | null {
+  let todas = true;
+  for (const p of pernas) {
+    const f = placares.get(Number(p.fixture_id));
+    const r = f ? liquidarMercado(p.mercado, f.casa, f.fora, f.gols_casa, f.gols_fora) : null;
+    if (r === "perdeu") return "perdeu";
+    if (r !== "ganhou") todas = false;
+  }
+  return todas ? "ganhou" : null;
+}

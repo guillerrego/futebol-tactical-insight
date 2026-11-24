@@ -10,3 +10,5 @@
 - [x] Melhores mercados por jogo (75%+)
 - [x] Jogos e previsões salvos no banco de dados
 - [x] Últimos 7 jogos de cada time (histórico completa aos poucos)
+- [x] Apostas múltiplas: bilhete com seleções de vários jogos, cotação total, conferência automática (perde se uma perde)
+- [ ] Estatística das apostas incorreta — aguarda exemplo do usuário

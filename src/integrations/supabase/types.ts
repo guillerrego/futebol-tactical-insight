@@ -22,6 +22,7 @@ export type Database = {
           jogo: string
           mercado: string
           odd: number
+          pernas: Json | null
           probabilidade: number
           status: string
           unidade_centavos: number
@@ -35,6 +36,7 @@ export type Database = {
           jogo: string
           mercado: string
           odd: number
+          pernas?: Json | null
           probabilidade: number
           status?: string
           unidade_centavos?: number
@@ -48,6 +50,7 @@ export type Database = {
           jogo?: string
           mercado?: string
           odd?: number
+          pernas?: Json | null
           probabilidade?: number
           status?: string
           unidade_centavos?: number

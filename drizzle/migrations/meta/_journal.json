@@ -22,6 +22,13 @@
       "when": 1795542710079,
       "tag": "0002_create_private_apostas",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795550705904,
+      "tag": "0003_apostas_multiplas",
+      "breakpoints": true
     }
   ]
 }

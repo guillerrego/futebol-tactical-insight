@@ -12,6 +12,11 @@ export const apostaSchema = z.object({
   odd: z.number().gt(1).max(100000),
   status: statusAposta,
 });
+export const pernaSchema = z.object({ fixture_id: z.number().int().positive(), jogo: z.string().trim().min(1).max(300), mercado: z.string().trim().min(1).max(300), probabilidade: z.number().min(0).max(100) });
+export const multiplaSchema = z.object({ pernas: z.array(pernaSchema).min(2).max(20), unidades: z.number().positive().max(100000), odd: z.number().gt(1).max(100000) });
+export type Perna = z.infer<typeof pernaSchema>;
+/** Probabilidade combinada das pernas (independentes), em %. */
+export const probMultipla = (pernas: Pick<Perna, "probabilidade">[]) => Math.round(pernas.reduce((p, x) => p * (x.probabilidade / 100), 1) * 1000) / 10;
 export type Aposta = Database["public"]["Tables"]["apostas"]["Row"];
 export type SelecaoAposta = Pick<Aposta, "fixture_id" | "jogo" | "mercado" | "probabilidade">;
 export type StatusAposta = z.infer<typeof statusAposta>;

@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { liquidarMercado } from "./liquidacao";
-import { apostaSchema, statusAposta, UNIDADE_CENTAVOS } from "./apostas";
+import { liquidarMercado, liquidarMultipla } from "./liquidacao";
+import { multiplaSchema, probMultipla, apostaSchema, statusAposta, UNIDADE_CENTAVOS } from "./apostas";
 
 export const listarApostas = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -27,6 +27,20 @@ export const salvarAposta = createServerFn({ method: "POST" })
     return aposta;
   });
 
+export const salvarMultipla = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => multiplaSchema.parse(input))
+  .handler(async ({ context, data }) => {
+    const { pernas, unidades, odd } = data;
+    const { data: aposta, error } = await context.supabase.from("apostas").insert({
+      user_id: context.userId, unidade_centavos: UNIDADE_CENTAVOS, unidades, odd, status: "pendente",
+      fixture_id: pernas[0]!.fixture_id, jogo: `Múltipla · ${pernas.length} seleções`,
+      mercado: pernas.map((p) => `${p.jogo}: ${p.mercado}`).join(" + ").slice(0, 300), probabilidade: probMultipla(pernas), pernas,
+    }).select("*").single();
+    if (error) throw new Error("Não foi possível salvar a múltipla.");
+    return aposta;
+  });
+
 export const alterarResultado = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), status: statusAposta }).parse(input))
@@ -48,7 +62,7 @@ export const excluirAposta = createServerFn({ method: "POST" })
 async function liquidarPendentes(supabase: any, apostas: any[]) {
   const pend = apostas.filter((a) => a.status === "pendente");
   if (!pend.length) return;
-  const ids = [...new Set(pend.map((a) => Number(a.fixture_id)))];
+  const ids = [...new Set(pend.flatMap((a) => (Array.isArray(a.pernas) ? a.pernas : [a]).map((x: any) => Number(x.fixture_id))))];
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { salvarResultados } = await import("./ultimos.server");
   const buscar = async () => new Map(((await supabaseAdmin.from("resultados").select("*").in("fixture_id", ids)).data ?? []).map((r) => [Number(r.fixture_id), r]));
@@ -64,9 +78,9 @@ async function liquidarPendentes(supabase: any, apostas: any[]) {
     res = await buscar();
   }
   for (const a of pend) {
-    const f = res.get(Number(a.fixture_id));
-    if (!f) continue;
-    const st = liquidarMercado(a.mercado, f.casa, f.fora, f.gols_casa, f.gols_fora);
+    let st: "ganhou" | "perdeu" | null;
+    if (Array.isArray(a.pernas)) st = liquidarMultipla(a.pernas, res as any);
+    else { const f = res.get(Number(a.fixture_id)); st = f ? liquidarMercado(a.mercado, f.casa, f.fora, f.gols_casa, f.gols_fora) : null; }
     if (!st) continue;
     const { error } = await supabase.from("apostas").update({ status: st }).eq("id", a.id).eq("user_id", a.user_id);
     if (!error) a.status = st;
