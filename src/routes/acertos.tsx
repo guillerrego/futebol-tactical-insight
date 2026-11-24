@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { INTERVALO_ESTATISTICAS_MS, opcoesDeAtualizacao } from "@/lib/atualizacao";
 
 export const Route = createFileRoute("/acertos")({
   head: () => ({
@@ -24,9 +25,20 @@ type Dados = {
 };
 
 function Acertos() {
-  const [d, setD] = useState<Dados | null>(null);
-  const [erro, setErro] = useState(false);
-  useEffect(() => { fetch("/api/acertos").then((r) => r.json()).then(setD).catch(() => setErro(true)); }, []);
+  // A taxa de acerto se renova sozinha a cada 5 minutos, e ao voltar para a aba.
+  const consulta = useQuery({
+    queryKey: ["acertos"],
+    queryFn: async () => {
+      const r = await fetch("/api/acertos");
+      if (!r.ok) throw new Error("Falha ao carregar as estatísticas.");
+      return (await r.json()) as Dados;
+    },
+    refetchInterval: INTERVALO_ESTATISTICAS_MS,
+    ...opcoesDeAtualizacao,
+    retry: 1,
+  });
+  const d = consulta.data ?? null;
+  const erro = consulta.isError;
   return (
     <main className="pitch min-h-screen px-4 py-12">
       <div className="mx-auto max-w-3xl">

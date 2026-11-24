@@ -33,4 +33,4 @@ use the editor.
 - Calculate wager amounts and net results in integer cents using each record's unit-value snapshot; pending bets do not count as losses and settlement is explicitly user-reported.
 - Share the account session through one root provider and keep wagering actions inline on public match pages; reading football statistics must not require signing in.
 - Complete wager-selection options in a browser-safe helper using the match's goal-rate inputs; this lets registration expose additional choices without changing recommended markets or stored wagers.
-- Refresh the private wager query every 30 seconds while visible and on focus or reconnection; reuse authenticated reads and never infer settlement from refreshes.
+- Refresh every live list while the tab is visible and on focus or reconnection (wagers and games every 30 seconds, pick statistics every 5 minutes); reuse authenticated reads, never infer settlement from refreshes, and keep the games poll off unless the response came from the stored cache, so the statistics source quota is not burned.

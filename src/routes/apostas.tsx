@@ -6,6 +6,7 @@ import { Pencil, Trash2, Ticket, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EntrarApostas, SairApostas, useContaApostas } from "@/components/ContaApostas";
 import { ApostaDialog } from "@/components/ApostaDialog";
+import { INTERVALO_APOSTAS_MS, opcoesDeAtualizacao } from "@/lib/atualizacao";
 import { listarApostas, alterarResultado, excluirAposta } from "@/lib/apostas.functions";
 import { balançoApostas, dinheiro, resultadoAposta, nomesStatus, type Aposta, type StatusAposta } from "@/lib/apostas";
 
@@ -41,10 +42,8 @@ function ApostasLista({ userId }: { userId: string }) {
   const consulta = useQuery({
     queryKey: ["apostas", userId],
     queryFn: () => listar(),
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: "always",
-    refetchOnReconnect: "always",
+    refetchInterval: INTERVALO_APOSTAS_MS,
+    ...opcoesDeAtualizacao,
   });
   const [editar, setEditar] = useState<Aposta | null>(null);
   const [excluirId, setExcluirId] = useState<string | null>(null);

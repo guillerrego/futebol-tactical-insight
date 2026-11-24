@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { TicketPlus, Wallet } from "lucide-react";
+import { INTERVALO_JOGOS_MS, intervaloDe, opcoesDeAtualizacao } from "@/lib/atualizacao";
 import { Button } from "@/components/ui/button";
 import { ApostaDialog } from "./ApostaDialog";
 import type { SelecaoAposta } from "@/lib/apostas";
@@ -86,8 +88,6 @@ const traduz = (d: string) =>
 export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const [data, setData] = useState(hoje);
-  const [jogos, setJogos] = useState<Jogo[] | null>(null);
-  const [erro, setErro] = useState("");
   const [selecao, setSelecao] = useState<{ fixture_id: number; jogo: string; mercado: string; probabilidade: number } | null>(null);
   const [opcoesJogo, setOpcoesJogo] = useState<{ fixture_id: number; jogo: string; mercado: string; probabilidade: number }[] | null>(null);
   const opcoesAposta = (j: Jogo) => {
@@ -109,12 +109,26 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
     return lista;
   };
 
-  useEffect(() => {
-    setJogos(null); setErro("");
-    fetch(`/api/jogos?data=${data}`).then((r) => r.json())
-      .then((j) => (j.erro ? setErro(j.erro) : setJogos(j.jogos)))
-      .catch(() => setErro("Erro de conexão."));
-  }, [data]);
+  // A lista se renova sozinha a cada 30s enquanto a aba está aberta, e sempre ao
+  // voltar para ela ou reconectar a internet.
+  const consulta = useQuery({
+    queryKey: ["jogos", data],
+    queryFn: async () => {
+      const r = await fetch(`/api/jogos?data=${data}`);
+      const j = await r.json();
+      if (j.erro) throw new Error(j.erro);
+      return j as { data: string; jogos: Jogo[]; salvo?: boolean };
+    },
+    refetchInterval: (q) => intervaloDe(q.state.data),
+    ...opcoesDeAtualizacao,
+    retry: 1,
+  });
+  const jogos = consulta.data?.jogos ?? null;
+  const erro = consulta.isError
+    ? consulta.error instanceof Error && consulta.error.message
+      ? consulta.error.message
+      : "Erro de conexão."
+    : "";
 
   return (
     <section>
