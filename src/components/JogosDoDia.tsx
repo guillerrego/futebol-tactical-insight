@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 type Jogo = {
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
-  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number;
+  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; mercados: { nome: string; prob: number }[];
 };
 
 const traduz = (d: string) =>
@@ -53,6 +53,20 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                       <div className="font-display text-2xl">{j.percent[k]}%</div>
                     </div>
                   ))}
+                </div>
+                <div className="mt-3">
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground">Melhores mercados (75%+)</p>
+                  {j.mercados.length ? (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {j.mercados.map((m) => (
+                        <span key={m.nome} className="rounded-full border border-accent bg-accent/15 px-3 py-1 text-sm">
+                          {m.nome} · <strong>{m.prob}%</strong>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-sm text-muted-foreground">Nenhum mercado com 75% ou mais.</p>
+                  )}
                 </div>
                 {j.dica && <p className="mt-3 text-sm"><strong>Dica:</strong> {traduz(j.dica)}{j.gols ? ` · Gols: ${j.gols.startsWith("-") ? "menos de " + j.gols.slice(1) : "mais de " + j.gols.replace("+", "")}` : ""}</p>}
               </article>
