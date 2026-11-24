@@ -20,3 +20,15 @@ describe("ev", () => {
     expect(ev(70, 1.4)).toBe(-2);
   });
 });
+
+import { oddsMercados } from "./odds";
+describe("oddsMercados", () => {
+  it("pega a maior odd de cada mercado de gols", () => {
+    const r = oddsMercados({ bookmakers: [
+      { name: "A", bets: [{ id: 5, values: [{ value: "Over 1.5", odd: "1.20" }] }, { id: 16, values: [{ value: "Over 0.5", odd: "1.10" }] }] },
+      { name: "B", bets: [{ id: 5, values: [{ value: "Over 1.5", odd: "1.25" }] }] },
+    ] }, "Como", "AEK");
+    expect(r["Mais de 1.5 gols"]).toEqual({ odd: 1.25, casa: "B" });
+    expect(r["Como marca"]).toEqual({ odd: 1.1, casa: "A" });
+  });
+});

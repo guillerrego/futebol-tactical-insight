@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { ev } from "@/lib/odds";
 
 type Linha = { linha: number; mais: number; menos: number };
+function OddEV({ prob, o }: { prob: number; o?: { odd: number; casa: string } | undefined }) {
+  if (!o || ev(prob, o.odd) <= 0) return null;
+  return <span className="ml-1 rounded bg-accent px-1.5 text-xs text-accent-foreground">@{o.odd.toFixed(2).replace(".", ",")} {o.casa} · EV+{ev(prob, o.odd)}%</span>;
+}
 function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
   return (
     <div className={`mt-2 grid gap-1.5 ${pequeno ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-6"}`}>
@@ -64,7 +68,7 @@ function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
 
 type Jogo = {
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
-  placar: string | null; odds?: Record<"casa" | "empate" | "fora", { odd: number; casa: string } | null>; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa; linhas?: Linha[]; linhasCasa?: Linha[]; linhasFora?: Linha[] } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
+  placar: string | null; oddsMercados?: Record<string, { odd: number; casa: string }>; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa; linhas?: Linha[]; linhasCasa?: Linha[]; linhasFora?: Linha[] } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
 };
 
 const traduz = (d: string) =>
@@ -113,8 +117,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div key={k} className={`rounded-lg border p-2 ${j.percent[k] === j.melhor && j.melhor > 0 ? "border-accent bg-accent/15" : "border-border"}`}>
                       <div className="truncate text-xs text-muted-foreground">{n}</div>
                       <div className="font-display text-2xl">{j.percent[k]}%</div>
-                      {j.odds?.[k] && ev(j.percent[k], j.odds[k]!.odd) > 0 && (
-                        <div className="mt-1 rounded bg-primary px-1 text-xs text-primary-foreground"><strong>@{j.odds[k]!.odd.toFixed(2).replace(".", ",")}</strong> {j.odds[k]!.casa} · EV+{ev(j.percent[k], j.odds[k]!.odd)}%</div>
+                      </strong> {j.odds[k]!.casa} · EV+{ev(j.percent[k], j.odds[k]!.odd)}%</div>
                       )}
                     </div>
                   ))}
@@ -149,7 +152,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.principais.map((m) => (
                         <span key={m.nome} className="rounded-full bg-primary px-3 py-1 text-sm text-primary-foreground">
-                          {m.nome} · <strong>{m.prob}%</strong>
+                          {m.nome} · <strong>{m.prob}%</strong><OddEV prob={m.prob} o={j.oddsMercados?.[m.nome]} />
                         </span>
                       ))}
                     </div>
@@ -169,7 +172,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.mercados.map((m) => (
                         <span key={m.nome} className="rounded-full border border-accent bg-accent/15 px-3 py-1 text-sm">
-                          {m.nome} · <strong>{m.prob}%</strong>
+                          {m.nome} · <strong>{m.prob}%</strong><OddEV prob={m.prob} o={j.oddsMercados?.[m.nome]} />
                         </span>
                       ))}
                     </div>
