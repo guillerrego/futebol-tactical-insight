@@ -84,7 +84,7 @@ export function ApostaDialog({ selecao, existente, opcoes, onClose }: { selecao:
               <label className="flex items-center gap-2 text-sm font-medium">
                 <Checkbox checked={marcada} onCheckedChange={(c) => setMarcadas((m) => ({ ...m, [o.mercado]: c === true }))} />
                 <span>{o.mercado}</span>
-                <span className="ml-auto text-xs text-muted-foreground">{o.probabilidade}%</span>
+                <span className="ml-auto text-xs text-muted-foreground">{o.probabilidade}% · odd {o.probabilidade > 0 ? (100 / o.probabilidade).toFixed(2).replace(".", ",") : "—"}</span>
               </label>
               {marcada && <div className="mt-2 grid grid-cols-2 gap-2">
                 <label className="space-y-1 text-xs">Unidades<input required inputMode="decimal" value={d.unidades} onChange={(e) => setDetalhes((x) => ({ ...x, [o.mercado]: { ...d, unidades: e.target.value } }))} className="field w-full" /></label>

@@ -4,37 +4,28 @@ import { TicketPlus, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApostaDialog } from "./ApostaDialog";
 import type { SelecaoAposta } from "@/lib/apostas";
-import { ev } from "@/lib/odds";
 
-type OddsMap = Record<string, { odd: number; casa: string }>;
-/** EV (%) de um mercado; mostra só quando positivo. */
-const evDe = (odds: OddsMap | undefined, nome: string, prob: number) => {
-  const o = odds?.[nome];
-  if (!o) return null;
-  const v = ev(prob, o.odd);
-  return v > 0 ? v : null;
-};
+/** Probabilidade (%) em formato de odd: 90% vira 1,11. */
+const oddDaProb = (prob: number) => (prob > 0 ? (100 / prob).toFixed(2).replace(".", ",") : "—");
 
 type Linha = { linha: number; mais: number; menos: number };
-function Linhas({ l, pequeno, odds, prefixo = "", onApostar }: { l: Linha[]; pequeno?: boolean; odds?: OddsMap | undefined; prefixo?: string; onApostar: (linha: number, mais: boolean, prob: number) => void }) {
+function Linhas({ l, pequeno, onApostar }: { l: Linha[]; pequeno?: boolean; onApostar: (linha: number, mais: boolean, prob: number) => void }) {
   return (
     <div className={`mt-2 grid gap-1.5 ${pequeno ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-6"}`}>
       {l.map((x) => {
         const mais = x.mais >= x.menos;
         const forte = Math.max(x.mais, x.menos) >= 85;
-        const evMais = evDe(odds, `${prefixo}Mais de ${x.linha} gols`, x.mais);
-        const evMenos = evDe(odds, `${prefixo}Menos de ${x.linha} gols`, x.menos);
-        const evSel = mais ? evMais : evMenos;
-        const evOutro = mais ? evMenos : evMais;
+        const probSel = mais ? x.mais : x.menos;
+        const probOutro = mais ? x.menos : x.mais;
         return (
           <div key={x.linha} className={`rounded border p-1 text-center text-xs ${forte ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
-            <Button variant="ghost" title="Registrar aposta" aria-label={`Registrar ${mais ? "Mais" : "Menos"} de ${x.linha} gols`} onClick={() => onApostar(x.linha, mais, mais ? x.mais : x.menos)} className="h-auto w-full flex-col gap-1 whitespace-normal px-0 py-1 text-inherit">
+            <Button variant="ghost" title="Registrar aposta" aria-label={`Registrar ${mais ? "Mais" : "Menos"} de ${x.linha} gols`} onClick={() => onApostar(x.linha, mais, probSel)} className="h-auto w-full flex-col gap-1 whitespace-normal px-0 py-1 text-inherit">
               <span className="font-bold">{mais ? "Mais" : "Menos"} {String(x.linha).replace(".", ",")}</span>
-              <span className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`}>{mais ? x.mais : x.menos}%</span>
-              {evSel !== null && <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${forte ? "bg-background/20" : "bg-accent text-accent-foreground"}`}>EV +{evSel}%</span>}
+              <span className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`}>{probSel}%</span>
+              <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${forte ? "bg-background/20" : "bg-accent text-accent-foreground"}`}>odd {oddDaProb(probSel)}</span>
               <span className="flex items-center gap-1 rounded bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground"><TicketPlus className="h-3 w-3" />Apostar</span>
             </Button>
-            {!pequeno && <Button variant="ghost" className={`h-auto w-full whitespace-normal p-0 text-xs ${forte ? "opacity-80" : "text-muted-foreground"}`} title="Registrar aposta no outro lado" onClick={() => onApostar(x.linha, !mais, mais ? x.menos : x.mais)}>{mais ? "menos" : "mais"} {mais ? x.menos : x.mais}%{evOutro !== null ? ` · EV +${evOutro}%` : ""}</Button>}
+            {!pequeno && <Button variant="ghost" className={`h-auto w-full whitespace-normal p-0 text-xs ${forte ? "opacity-80" : "text-muted-foreground"}`} title="Registrar aposta no outro lado" onClick={() => onApostar(x.linha, !mais, probOutro)}>{mais ? "menos" : "mais"} {probOutro}% · odd {oddDaProb(probOutro)}</Button>}
           </div>
         );
       })}
@@ -177,14 +168,14 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                         <strong>Gols na partida:</strong> cerca de <span className="font-display text-xl">{j.previsaoGols.total}</span>
                         {" "}· mais provável entre <strong>{j.previsaoGols.min}</strong> e <strong>{j.previsaoGols.max}</strong> gols ({j.previsaoGols.chance}%)
                       </p>
-                      {j.previsaoGols.linhas && <Linhas l={j.previsaoGols.linhas} odds={j.oddsMercados} onApostar={(linha, mais, prob) => apostar(j, `${mais ? "Mais" : "Menos"} de ${linha} gols`, prob)} />}
+                      {j.previsaoGols.linhas && <Linhas l={j.previsaoGols.linhas} onApostar={(linha, mais, prob) => apostar(j, `${mais ? "Mais" : "Menos"} de ${linha} gols`, prob)} />}
                       <div className="mt-2 grid grid-cols-2 gap-2">
                         {([[j.casa, j.previsaoGols.timeCasa, j.previsaoGols.linhasCasa], [j.fora, j.previsaoGols.timeFora, j.previsaoGols.linhasFora]] as const).map(([nome, f, ls]) => f && (
                           <div key={nome} className="rounded border border-border p-2 text-sm">
                             <div className="truncate text-xs text-muted-foreground">{nome}</div>
                             <div><span className="font-display text-xl">{f.provavel}</span> gol{f.provavel === 1 ? "" : "s"} (mais provável)</div>
                             <div className="text-xs text-muted-foreground">entre {f.min} e {f.max} ({f.chance}%) · média {f.media}</div>
-                            {ls && <Linhas l={ls} pequeno odds={j.oddsMercados} prefixo={`${nome}: `} onApostar={(linha, mais, prob) => apostar(j, `${nome}: ${mais ? "Mais" : "Menos"} de ${linha} gols`, prob)} />}
+                            {ls && <Linhas l={ls} pequeno onApostar={(linha, mais, prob) => apostar(j, `${nome}: ${mais ? "Mais" : "Menos"} de ${linha} gols`, prob)} />}
                           </div>
                         ))}
                       </div>
@@ -192,14 +183,11 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   )}
                   {j.principais?.length ? (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {j.principais.map((m) => {
-                        const e = evDe(j.oddsMercados, m.nome, m.prob);
-                        return (
-                          <Button key={m.nome} title="Registrar aposta" onClick={() => apostar(j, m.nome, m.prob)} className="h-auto max-w-full whitespace-normal px-3 py-2 text-sm">
-                            <TicketPlus />Apostar {m.nome} · <strong>{m.prob}%</strong>{e !== null && <span className="rounded bg-background/20 px-1.5 py-0.5 text-[11px] font-bold">EV +{e}%</span>}
-                          </Button>
-                        );
-                      })}
+                      {j.principais.map((m) => (
+                        <Button key={m.nome} title="Registrar aposta" onClick={() => apostar(j, m.nome, m.prob)} className="h-auto max-w-full whitespace-normal px-3 py-2 text-sm">
+                          <TicketPlus />Apostar {m.nome} · <strong>{m.prob}%</strong> <span className="rounded bg-background/20 px-1.5 py-0.5 text-[11px] font-bold">odd {oddDaProb(m.prob)}</span>
+                        </Button>
+                      ))}
                     </div>
                   ) : (
                     <p className="mt-1 text-sm text-muted-foreground">Nenhum mercado principal com 85% ou mais.</p>
@@ -215,14 +203,11 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">Melhores mercados (75%+)</p>
                   {j.mercados.length ? (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {j.mercados.map((m) => {
-                        const e = evDe(j.oddsMercados, m.nome, m.prob);
-                        return (
-                          <Button key={m.nome} variant="outline" title="Registrar aposta" onClick={() => apostar(j, m.nome, m.prob)} className="h-auto max-w-full whitespace-normal border-accent bg-accent/15 px-3 py-2 text-sm">
-                            <TicketPlus />Apostar {m.nome} · <strong>{m.prob}%</strong>{e !== null && <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] font-bold text-accent-foreground">EV +{e}%</span>}
-                          </Button>
-                        );
-                      })}
+                      {j.mercados.map((m) => (
+                        <Button key={m.nome} variant="outline" title="Registrar aposta" onClick={() => apostar(j, m.nome, m.prob)} className="h-auto max-w-full whitespace-normal border-accent bg-accent/15 px-3 py-2 text-sm">
+                          <TicketPlus />Apostar {m.nome} · <strong>{m.prob}%</strong> <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] font-bold text-accent-foreground">odd {oddDaProb(m.prob)}</span>
+                        </Button>
+                      ))}
                     </div>
                   ) : (
                     <p className="mt-1 text-sm text-muted-foreground">Nenhum mercado com 75% ou mais.</p>
