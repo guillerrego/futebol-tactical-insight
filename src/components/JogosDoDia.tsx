@@ -84,7 +84,25 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   const [jogos, setJogos] = useState<Jogo[] | null>(null);
   const [erro, setErro] = useState("");
   const [selecao, setSelecao] = useState<SelecaoAposta | null>(null);
+  const [opcoesJogo, setOpcoesJogo] = useState<SelecaoAposta[] | null>(null);
   const apostar = (j: Jogo, mercado: string, probabilidade: number) => setSelecao({ fixture_id: j.id, jogo: `${j.casa} × ${j.fora}`, mercado, probabilidade });
+  const opcoesAposta = (j: Jogo): SelecaoAposta[] => {
+    const base = { fixture_id: j.id, jogo: `${j.casa} × ${j.fora}` };
+    const lista: SelecaoAposta[] = [];
+    for (const m of j.principais ?? []) lista.push({ ...base, mercado: m.nome, probabilidade: m.prob });
+    for (const m of j.mercados) lista.push({ ...base, mercado: m.nome, probabilidade: m.prob });
+    const pg = j.previsaoGols;
+    const linhas = (ls: Linha[] | undefined, prefixo: string) => {
+      for (const x of ls ?? []) {
+        lista.push({ ...base, mercado: `${prefixo}Mais de ${x.linha} gols`, probabilidade: x.mais });
+        lista.push({ ...base, mercado: `${prefixo}Menos de ${x.linha} gols`, probabilidade: x.menos });
+      }
+    };
+    linhas(pg?.linhas, "");
+    linhas(pg?.linhasCasa, `${j.casa}: `);
+    linhas(pg?.linhasFora, `${j.fora}: `);
+    return lista;
+  };
 
   useEffect(() => {
     setJogos(null); setErro("");
@@ -109,9 +127,14 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
             const opcoes = [["casa", j.casa], ["empate", "Empate"], ["fora", j.fora]] as const;
             return (
               <article key={j.id} className="rounded-2xl border border-border bg-card p-5 text-card-foreground">
-                <div className="flex justify-between text-xs text-muted-foreground">
+                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span>{j.liga}</span>
-                  <span>{j.placar ? `Encerrado · ${j.placar}` : new Date(j.hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}</span>
+                  <span className="flex items-center gap-2">
+                    <Button size="sm" variant="outline" title="Registrar várias apostas deste jogo" aria-label={`Apostas de ${j.casa} contra ${j.fora}`} onClick={() => { setSelecao({ fixture_id: j.id, jogo: `${j.casa} × ${j.fora}`, mercado: "", probabilidade: 0 }); setOpcoesJogo(opcoesAposta(j)); }}>
+                      <TicketPlus />Apostas
+                    </Button>
+                    <span>{j.placar ? `Encerrado · ${j.placar}` : new Date(j.hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}</span>
+                  </span>
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2 font-display text-xl uppercase">
                   <span className="flex items-center gap-2"><img src={j.casaLogo} alt="" className="h-6 w-6" />{j.casa}</span>
@@ -190,7 +213,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
           })}
         </div>
         <p className="mt-8 text-center text-xs text-muted-foreground">Probabilidades são estimativas, não garantia de resultado.</p>
-        {selecao && <ApostaDialog key={`${selecao.fixture_id}-${selecao.mercado}`} selecao={selecao} onClose={() => setSelecao(null)} />}
+        {selecao && <ApostaDialog key={`${selecao.fixture_id}-${selecao.mercado}`} selecao={selecao} opcoes={opcoesJogo ?? undefined} onClose={() => { setSelecao(null); setOpcoesJogo(null); }} />}
     </section>
   );
 }
