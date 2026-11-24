@@ -20,8 +20,8 @@ describe("resumoUltimos", () => {
 });
 
 describe("campeonatos cobertos", () => {
-  it("inclui as ligas nova-americanas e europeias pedidas", () => {
-    for (const id of [128, 239, 61, 207, 94]) expect(IDS).toContain(id);
+  it("inclui as ligas nova-americanas, europeias e a Europa League pedidas", () => {
+    for (const id of [128, 239, 61, 207, 94, 3]) expect(IDS).toContain(id);
   });
   it("mantém as ligas que já estavam", () => {
     for (const id of [71, 72, 2, 140, 78, 39, 13, 11, 135, 475, 73]) expect(IDS).toContain(id);
