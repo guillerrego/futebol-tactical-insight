@@ -15,6 +15,13 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+const LIGAS = [
+  ["br_a", "Brasileirão Série A"], ["br_b", "Brasileirão Série B"], ["ucl", "Champions League"],
+  ["laliga", "LaLiga"], ["bundes", "Bundesliga"], ["premier", "Premier League"],
+  ["liberta", "Libertadores"], ["sula", "Sul-Americana"], ["seriea", "Serie A (Itália)"],
+  ["paulista", "Paulistão A1"], ["copabr", "Copa do Brasil"],
+] as const;
+
 function render(md: string) {
   return md.split("\n").map((line, i) => {
     const html = line
@@ -30,6 +37,8 @@ function Index() {
   const [casa, setCasa] = useState("");
   const [fora, setFora] = useState("");
   const [contexto, setContexto] = useState("");
+  const [liga, setLiga] = useState("");
+  const [temporada, setTemporada] = useState(2024);
   const [texto, setTexto] = useState("");
   const [carregando, setCarregando] = useState(false);
   const abort = useRef<AbortController | null>(null);
@@ -44,7 +53,7 @@ function Index() {
       const res = await fetch("/api/palpite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ casa, fora, contexto }),
+        body: JSON.stringify({ casa, fora, contexto, liga, temporada }),
         signal: abort.current.signal,
       });
       if (!res.ok || !res.body) {
@@ -89,6 +98,15 @@ function Index() {
             rows={2}
             className="field mt-3 w-full resize-none text-left"
           />
+          <div className="mt-3 grid grid-cols-[1fr_auto] gap-3">
+            <select value={liga} onChange={(e) => setLiga(e.target.value)} className="field text-left">
+              <option value="">Sem estatísticas</option>
+              {LIGAS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+            </select>
+            <select value={temporada} onChange={(e) => setTemporada(Number(e.target.value))} className="field">
+              {[2024, 2023, 2022].map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </div>
           <div className="mt-4 flex gap-2">
             <button type="submit" disabled={carregando || !casa.trim() || !fora.trim()} className="btn-kick flex-1">
               {carregando ? "Analisando…" : "Gerar plano tático"}
