@@ -28,3 +28,11 @@ describe("previsão de gols", () => {
     expect(p.timeCasa.max).toBeGreaterThan(p.timeFora.max);
   });
 });
+
+describe("linhas de gols", () => {
+  it("cobre 0.5 a 5.5 e mais+menos = 100", () => {
+    const l = previsaoGols(base)!.linhas;
+    expect(l.map((x) => x.linha)).toEqual([0.5, 1.5, 2.5, 3.5, 4.5, 5.5]);
+    expect(l.every((x) => x.mais + x.menos === 100)).toBe(true);
+  });
+});

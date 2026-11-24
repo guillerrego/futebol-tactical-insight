@@ -2,6 +2,7 @@ import type { Mercado } from "./mercados";
 import type { Ultimos } from "./ultimos";
 
 export const LIMITE_PRINCIPAIS = 85;
+export const LINHAS = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5];
 
 export type Entrada = {
   casa: string; fora: string;
@@ -37,7 +38,7 @@ export function mercadosPrincipais(e: Entrada, limite = LIMITE_PRINCIPAIS): Merc
     out.push({ nome: `${nome} marca 2+`, prob: (1 - ate(l, 1)) * 100 });
     out.push({ nome: `${nome} não marca`, prob: ate(l, 0) * 100 });
   }
-  for (const linha of [0.5, 1.5, 2.5, 3.5]) {
+  for (const linha of LINHAS) {
     const u = ate(t, Math.floor(linha));
     out.push({ nome: `Mais de ${linha} gols`, prob: (1 - u) * 100 }, { nome: `Menos de ${linha} gols`, prob: u * 100 });
   }
@@ -62,5 +63,6 @@ export function previsaoGols(e: Entrada) {
   if (gc + gf <= 0) return null;
   const t = faixa(gc + gf);
   return { total: t.media, min: t.min, max: t.max, chance: t.chance, casa: Math.round(gc * 10) / 10, fora: Math.round(gf * 10) / 10,
-    timeCasa: faixa(gc), timeFora: faixa(gf) };
+    timeCasa: faixa(gc), timeFora: faixa(gf),
+    linhas: LINHAS.map((linha) => { const menos = Math.round(ate(gc + gf, Math.floor(linha)) * 100); return { linha, mais: 100 - menos, menos }; }) };
 }
