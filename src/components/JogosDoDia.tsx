@@ -30,6 +30,15 @@ function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
       <p className="mt-1 text-xs text-muted-foreground">
         {faltam > 0 ? `${u.jogos.length} de 7 jogos (restante carregando)` : "7 jogos"}: {u.v}V {u.e}E {u.d}D · gols {u.golsPro}-{u.golsContra} · +2.5 em {u.over25}% · ambos marcam {u.ambos}%
       </p>
+      <ul className="mt-1 grid gap-0.5 text-xs sm:grid-cols-2">
+        {u.jogos.map((j, i) => (
+          <li key={i} className="flex items-center gap-1.5">
+            <span className={`grid h-4 w-4 shrink-0 place-items-center rounded text-[9px] font-bold ${cor[j.r]}`}>{j.r}</span>
+            <span className="text-muted-foreground">{j.data.slice(8, 10)}/{j.data.slice(5, 7)}</span>
+            <span className="truncate">{j.mandante ? `${nome} ${j.gp} × ${j.gc} ${j.adversario}` : `${j.adversario} ${j.gc} × ${j.gp} ${nome}`}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
