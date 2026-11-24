@@ -100,6 +100,29 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
         {erro && <p className="text-center text-destructive">{erro}</p>}
         {!jogos && !erro && <p className="animate-pulse text-center text-muted-foreground">Calculando probabilidades…</p>}
         {jogos?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo dos seus campeonatos nesta data.</p>}
+        {jogos && jogos.length > 0 && (() => {
+          const top = jogos.filter((j) => !j.placar).flatMap((j) => {
+            const vistos = new Set<string>();
+            return [...(j.principais ?? []), ...j.mercados].filter((m) => m.prob >= 75 && !vistos.has(m.nome) && vistos.add(m.nome))
+              .map((m) => ({ ...m, jogo: `${j.casa} × ${j.fora}`, id: j.id, odd: j.oddsMercados?.[m.nome] }));
+          }).sort((a, b) => b.prob - a.prob);
+          return top.length > 0 && (
+            <div className="mb-6 rounded-2xl border-2 border-accent bg-card p-4 text-card-foreground">
+              <p className="font-display text-xl uppercase">Melhores opções do dia (75%+)</p>
+              <ol className="mt-2 divide-y divide-border">
+                {top.map((m, i) => (
+                  <li key={`${m.id}-${m.nome}`} className="flex flex-wrap items-center gap-x-2 py-1.5 text-sm">
+                    <span className="w-6 text-muted-foreground">{i + 1}.</span>
+                    <span className="font-display text-lg">{m.prob}%</span>
+                    <strong>{m.nome}</strong>
+                    <span className="text-muted-foreground">· {m.jogo}</span>
+                    <OddEV prob={m.prob} o={m.odd} />
+                  </li>
+                ))}
+              </ol>
+            </div>
+          );
+        })()}
         <div className="space-y-3">
           {jogos?.map((j) => {
             const opcoes = [["casa", j.casa], ["empate", "Empate"], ["fora", j.fora]] as const;
