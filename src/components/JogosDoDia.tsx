@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
-import { ev } from "@/lib/odds";
 
 type Linha = { linha: number; mais: number; menos: number };
-function OddEV({ prob, o }: { prob: number; o?: { odd: number; casa: string } | undefined }) {
-  if (!o || ev(prob, o.odd) <= 0) return null;
-  return <span className="ml-1 rounded bg-destructive px-1.5 text-xs font-bold text-destructive-foreground">@{o.odd.toFixed(2).replace(".", ",")} {o.casa} · EV+{ev(prob, o.odd)}%</span>;
-}
-function Linhas({ l, pequeno, odds, chave }: { l: Linha[]; pequeno?: boolean; odds?: Record<string, { odd: number; casa: string }> | undefined; chave: (lado: string, linha: number) => string }) {
+function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
   return (
     <div className={`mt-2 grid gap-1.5 ${pequeno ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-6"}`}>
       {l.map((x) => {
@@ -16,8 +11,6 @@ function Linhas({ l, pequeno, odds, chave }: { l: Linha[]; pequeno?: boolean; od
           <div key={x.linha} className={`rounded border p-1 text-center text-xs ${forte ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
             <div className="font-bold">{mais ? "Mais" : "Menos"} {String(x.linha).replace(".", ",")}</div>
             <div className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`}>{mais ? x.mais : x.menos}%</div>
-            {(() => { const lado = mais ? "Mais" : "Menos"; const p = mais ? x.mais : x.menos; const o = odds?.[chave(lado, x.linha)];
-              return o && ev(p, o.odd) > 0 ? <div className="mt-0.5 rounded bg-destructive px-0.5 text-[10px] font-bold text-destructive-foreground">@{o.odd.toFixed(2).replace(".", ",")} {o.casa} EV+{ev(p, o.odd)}%</div> : null; })()}
             {!pequeno && <div className={forte ? "opacity-80" : "text-muted-foreground"}>{mais ? "menos" : "mais"} {mais ? x.menos : x.mais}%</div>}
           </div>
         );
@@ -152,7 +145,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.principais.map((m) => (
                         <span key={m.nome} className="rounded-full bg-primary px-3 py-1 text-sm text-primary-foreground">
-                          {m.nome} · <strong>{m.prob}%</strong><OddEV prob={m.prob} o={j.oddsMercados?.[m.nome]} />
+                          {m.nome} · <strong>{m.prob}%</strong>
                         </span>
                       ))}
                     </div>
@@ -172,7 +165,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.mercados.map((m) => (
                         <span key={m.nome} className="rounded-full border border-accent bg-accent/15 px-3 py-1 text-sm">
-                          {m.nome} · <strong>{m.prob}%</strong><OddEV prob={m.prob} o={j.oddsMercados?.[m.nome]} />
+                          {m.nome} · <strong>{m.prob}%</strong>
                         </span>
                       ))}
                     </div>
