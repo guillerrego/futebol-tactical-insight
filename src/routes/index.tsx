@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import { JogosDoDia } from "@/components/JogosDoDia";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -83,7 +84,6 @@ function Index() {
             Monte seu<br />plano de jogo
           </h1>
           <p className="mt-4 text-muted-foreground">Informe seu time e o adversário: a IA sugere escalação e estratégia.</p>
-          <Link to="/jogos" className="mt-4 inline-block text-accent underline">Ver probabilidades dos jogos do dia →</Link>
         </header>
 
         <form onSubmit={analisar} className="scoreboard rounded-2xl border border-border bg-card p-6">
@@ -125,6 +125,13 @@ function Index() {
             {texto ? render(texto) : <p className="animate-pulse text-muted-foreground">Montando a prancheta…</p>}
           </article>
         )}
+        <section className="mt-12">
+          <div className="mb-4 flex items-end justify-between">
+            <h2 className="font-display text-3xl uppercase text-foreground">Jogos de hoje</h2>
+            <Link to="/jogos" className="text-sm text-accent underline">Outras datas →</Link>
+          </div>
+          <JogosDoDia comData={false} />
+        </section>
       </div>
     </main>
   );
