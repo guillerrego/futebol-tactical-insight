@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ApostaDialog } from "./ApostaDialog";
 import type { SelecaoAposta } from "@/lib/apostas";
 import { mostrarOdd, oddDaProb } from "@/lib/odd";
+import { incluirAmbosMarcam } from "@/lib/ambos-marcam";
 
 type Linha = { linha: number; mais: number; menos: number };
 function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
@@ -73,6 +74,7 @@ function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
 }
 
 type Jogo = {
+  lc?: number; lf?: number;
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
   placar: string | null; oddsMercados?: Record<string, { odd: number; casa: string }>; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa; linhas?: Linha[]; linhasCasa?: Linha[]; linhasFora?: Linha[] } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
 };
@@ -90,10 +92,11 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   const [opcoesJogo, setOpcoesJogo] = useState<{ fixture_id: number; jogo: string; mercado: string; probabilidade: number }[] | null>(null);
   const opcoesAposta = (j: Jogo) => {
     const base = { fixture_id: j.id, jogo: `${j.casa} × ${j.fora}` };
-    const lista: SelecaoAposta[] = [];
+    let lista: SelecaoAposta[] = [];
     for (const m of j.principais ?? []) lista.push({ ...base, mercado: m.nome, probabilidade: m.prob });
     for (const m of j.mercados) lista.push({ ...base, mercado: m.nome, probabilidade: m.prob });
     const pg = j.previsaoGols;
+    lista = incluirAmbosMarcam(lista, base, j.lc ?? pg?.casa, j.lf ?? pg?.fora);
     const linhas = (ls: Linha[] | undefined, prefixo: string) => {
       for (const x of ls ?? []) {
         lista.push({ ...base, mercado: `${prefixo}Mais de ${x.linha} gols`, probabilidade: x.mais });
