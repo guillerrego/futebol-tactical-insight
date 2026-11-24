@@ -1,7 +1,6 @@
 import { calcularMercados } from "./mercados";
 
 const IDS = [71, 72, 2, 140, 78, 39, 13, 11, 135, 475, 73];
-const cache = new Map<string, { t: number; data: unknown }>();
 
 type Fx = { fixture: { id: number; date: string; status: { short: string } };
   league: { id: number; name: string; logo: string };
@@ -14,8 +13,16 @@ export async function handleJogos(request: Request) {
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const data = new URL(request.url).searchParams.get("data") ?? hoje;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return Response.json({ erro: "Data inválida." }, { status: 400 });
-  const c = cache.get("v2" + data);
-  if (c && Date.now() - c.t < 30 * 60_000) return Response.json(c.data);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: salvos } = await supabaseAdmin
+    .from("previsoes").select("payload, atualizado_em").eq("data", data);
+  if (salvos?.length) {
+    const antigo = Math.min(...salvos.map((r) => new Date(r.atualizado_em).getTime()));
+    if (data < hoje || Date.now() - antigo < 30 * 60_000) {
+      const jogos = salvos.map((r) => r.payload as any).sort((a, b) => b.melhor - a.melhor);
+      return Response.json({ data, jogos, salvo: true });
+    }
+  }
 
   const api = async (path: string) => {
     const r = await fetch(`https://v3.football.api-sports.io/${path}`, { headers: { "x-apisports-key": key } });
@@ -42,6 +49,12 @@ export async function handleJogos(request: Request) {
   );
   out.sort((a, b) => b.melhor - a.melhor);
   const res = { data, jogos: out };
-  if (out.length) cache.set("v2" + data, { t: Date.now(), data: res });
+  if (out.length) {
+    const { error } = await supabaseAdmin.from("previsoes").upsert(
+      out.map((j) => ({ fixture_id: j.id, data, liga: j.liga, casa: j.casa, fora: j.fora, hora: j.hora,
+        payload: j as any, atualizado_em: new Date().toISOString() })),
+    );
+    if (error) console.error("Erro ao salvar previsões", error.message);
+  }
   return Response.json(res);
 }
