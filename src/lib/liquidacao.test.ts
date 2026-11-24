@@ -1,5 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { liquidarMercado as l, liquidarMultipla } from "./liquidacao";
+import { liquidarMercado as l, liquidarMultipla, podeConferirResultado } from "./liquidacao";
+describe("prazo para conferir resultados", () => {
+  it("só permite atualizar a partir de duas horas do início", () => {
+    const hora = "2026-11-24T21:00:00Z";
+    expect(podeConferirResultado(hora, Date.parse("2026-11-24T22:59:59.999Z"))).toBe(false);
+    expect(podeConferirResultado(hora, Date.parse("2026-11-24T23:00:00Z"))).toBe(true);
+    expect(podeConferirResultado(hora, Date.parse("2026-11-24T23:00:01Z"))).toBe(true);
+  });
+  it("não atualiza quando o horário não é conhecido", () => {
+    expect(podeConferirResultado(null, Date.now())).toBe(false);
+    expect(podeConferirResultado("inválido", Date.now())).toBe(false);
+  });
+});
 describe("liquidarMercado", () => {
   it("total de gols", () => { expect(l("Mais de 2.5 gols", "A", "B", 2, 1)).toBe("ganhou"); expect(l("Menos de 5.5 gols", "A", "B", 4, 2)).toBe("perdeu"); });
   it("gols por time", () => { expect(l("Lens: Mais de 0.5 gols", "Lens", "B", 0, 3)).toBe("perdeu"); expect(l("B: Menos de 2.5 gols", "A", "B", 0, 2)).toBe("ganhou"); });

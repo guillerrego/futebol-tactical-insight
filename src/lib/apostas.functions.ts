@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { liquidarMercado, liquidarMultipla } from "./liquidacao";
+import { liquidarMercado, liquidarMultipla, podeConferirResultado } from "./liquidacao";
 import { multiplaSchema, probMultipla, apostaSchema, statusAposta, UNIDADE_CENTAVOS } from "./apostas";
 
 export const listarApostas = createServerFn({ method: "GET" })
@@ -32,9 +32,11 @@ export const salvarMultipla = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => multiplaSchema.parse(input))
   .handler(async ({ context, data }) => {
     const { pernas, unidades, odd } = data;
+    const primeira = pernas[0];
+    if (!primeira) throw new Error("Selecione os mercados da múltipla.");
     const { data: aposta, error } = await context.supabase.from("apostas").insert({
       user_id: context.userId, unidade_centavos: UNIDADE_CENTAVOS, unidades, odd, status: "pendente",
-      fixture_id: pernas[0]!.fixture_id, jogo: `Múltipla · ${pernas.length} seleções`,
+      fixture_id: primeira.fixture_id, jogo: `Múltipla · ${pernas.length} seleções`,
       mercado: pernas.map((p) => `${p.jogo}: ${p.mercado}`).join(" + ").slice(0, 300), probabilidade: probMultipla(pernas), pernas,
     }).select("*").single();
     if (error) throw new Error("Não foi possível salvar a múltipla.");
@@ -58,17 +60,20 @@ export const excluirAposta = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível excluir a aposta.");
     return { ok: true };
   });
-/** Marca ganhou/perdeu sozinho quando o placar final do jogo já existe. */
+/** Confere placares finais somente após duas horas do início de cada jogo. */
 async function liquidarPendentes(supabase: any, apostas: any[]) {
   const pend = apostas.filter((a) => a.status === "pendente");
   if (!pend.length) return;
   const ids = [...new Set(pend.flatMap((a) => (Array.isArray(a.pernas) ? a.pernas : [a]).map((x: any) => Number(x.fixture_id))))];
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { salvarResultados } = await import("./ultimos.server");
-  const buscar = async () => new Map(((await supabaseAdmin.from("resultados").select("*").in("fixture_id", ids)).data ?? []).map((r) => [Number(r.fixture_id), r]));
-  let res = await buscar();
   const { data: prev } = await supabaseAdmin.from("previsoes").select("fixture_id, hora").in("fixture_id", ids);
-  const faltam = (prev ?? []).filter((p) => !res.has(Number(p.fixture_id)) && p.hora && new Date(p.hora).getTime() < Date.now() - 2 * 3600_000).map((p) => p.fixture_id);
+  const agora = Date.now();
+  const elegiveis = (prev ?? []).filter((p) => podeConferirResultado(p.hora, agora)).map((p) => Number(p.fixture_id));
+  if (!elegiveis.length) return;
+  const buscar = async () => new Map(((await supabaseAdmin.from("resultados").select("*").in("fixture_id", elegiveis)).data ?? []).map((r) => [Number(r.fixture_id), r]));
+  let res = await buscar();
+  const faltam = elegiveis.filter((id) => !res.has(id));
   const key = process.env["API_FOOTBALL_KEY"];
   if (key && faltam.length) {
     for (let i = 0; i < faltam.length; i += 20) {

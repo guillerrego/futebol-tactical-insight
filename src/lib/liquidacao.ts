@@ -1,5 +1,12 @@
 import { acertou } from "./acertos";
 
+/** Não confere resultados antes de duas horas do início, mesmo com placar salvo. */
+export function podeConferirResultado(hora: string | null | undefined, agora: number): boolean {
+  if (!hora) return false;
+  const inicio = Date.parse(hora);
+  return Number.isFinite(inicio) && agora >= inicio + 2 * 60 * 60 * 1000;
+}
+
 /** Decide ganhou/perdeu pelo placar final; null = mercado não reconhecido (fica pendente). */
 export function liquidarMercado(mercado: string, casa: string, fora: string, gc: number, gf: number): "ganhou" | "perdeu" | null {
   const r = (ok: boolean | null) => (ok === null ? null : ok ? "ganhou" : "perdeu");
