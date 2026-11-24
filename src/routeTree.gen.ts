@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as JogosRouteImport } from './routes/jogos'
 import { Route as ApiJogosRouteImport } from './routes/api/jogos'
+import { Route as ApiPublicJobsAtualizarJogosRouteImport } from './routes/api/public/jobs/atualizar-jogos'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +29,50 @@ const ApiJogosRoute = ApiJogosRouteImport.update({
   path: '/api/jogos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsAtualizarJogosRoute =
+  ApiPublicJobsAtualizarJogosRouteImport.update({
+    id: '/api/public/jobs/atualizar-jogos',
+    path: '/api/public/jobs/atualizar-jogos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/jogos': typeof JogosRoute
   '/api/jogos': typeof ApiJogosRoute
+  '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/jogos': typeof JogosRoute
   '/api/jogos': typeof ApiJogosRoute
+  '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/jogos': typeof JogosRoute
   '/api/jogos': typeof ApiJogosRoute
+  '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/jogos' | '/api/jogos'
+  fullPaths: '/' | '/jogos' | '/api/jogos' | '/api/public/jobs/atualizar-jogos'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/jogos' | '/api/jogos'
-  id: '__root__' | '/' | '/jogos' | '/api/jogos'
+  to: '/' | '/jogos' | '/api/jogos' | '/api/public/jobs/atualizar-jogos'
+  id:
+    | '__root__'
+    | '/'
+    | '/jogos'
+    | '/api/jogos'
+    | '/api/public/jobs/atualizar-jogos'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   JogosRoute: typeof JogosRoute
   ApiJogosRoute: typeof ApiJogosRoute
+  ApiPublicJobsAtualizarJogosRoute: typeof ApiPublicJobsAtualizarJogosRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +98,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiJogosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/atualizar-jogos': {
+      id: '/api/public/jobs/atualizar-jogos'
+      path: '/api/public/jobs/atualizar-jogos'
+      fullPath: '/api/public/jobs/atualizar-jogos'
+      preLoaderRoute: typeof ApiPublicJobsAtualizarJogosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +112,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   JogosRoute: JogosRoute,
   ApiJogosRoute: ApiJogosRoute,
+  ApiPublicJobsAtualizarJogosRoute: ApiPublicJobsAtualizarJogosRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

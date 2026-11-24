@@ -8,7 +8,7 @@ type Fx = { fixture: { id: number; date: string; status: { short: string } };
   teams: { home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string } };
   goals: { home: number | null; away: number | null } };
 
-export async function handleJogos(request: Request) {
+export async function handleJogos(request: Request, forcar = false) {
   const key = process.env["API_FOOTBALL_KEY"];
   if (!key) return Response.json({ erro: "Estatísticas não configuradas." }, { status: 500 });
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -19,9 +19,9 @@ export async function handleJogos(request: Request) {
     const r = await fetch(`https://v3.football.api-sports.io/${path}`, { headers: { "x-apisports-key": key } });
     return (await r.json()) as { response: any[]; errors: unknown };
   };
-  const comUltimos = async (jogos: any[]) => {
+  const comUltimos = async (jogos: any[], buscar = false) => {
     const ids = jogos.flatMap((j) => [j.casaId, j.foraId]);
-    await buscarUltimos(supabaseAdmin, api, ids).catch((e) => console.error("Últimos", e));
+    if (buscar) await buscarUltimos(supabaseAdmin, api, ids).catch((e) => console.error("Últimos", e));
     const u = await ultimosDosTimes(supabaseAdmin, jogos.flatMap((j) => [j.casaId, j.foraId]));
     return jogos.map((j) => ({ ...j, ultimosCasa: u[j.casaId], ultimosFora: u[j.foraId] }));
   };
@@ -30,7 +30,9 @@ export async function handleJogos(request: Request) {
   if (salvos?.length) {
     const antigo = Math.min(...salvos.map((r) => new Date(r.atualizado_em).getTime()));
     const temIds = salvos.every((r) => (r.payload as any)?.casaId);
-    if (temIds && (data < hoje || Date.now() - antigo < 30 * 60_000)) {
+    // Atualização só às 00:00 e 12:00 (agendada); fora disso lê do banco.
+    void antigo;
+    if (temIds && !forcar) {
       const jogos = salvos.map((r) => r.payload as any).sort((a, b) => b.melhor - a.melhor);
       return Response.json({ data, jogos: await comUltimos(jogos), salvo: true });
     }
@@ -66,5 +68,5 @@ export async function handleJogos(request: Request) {
     );
     if (error) console.error("Erro ao salvar previsões", error.message);
   }
-  return Response.json({ ...res, jogos: await comUltimos(out) });
+  return Response.json({ ...res, jogos: await comUltimos(out, true) });
 }
