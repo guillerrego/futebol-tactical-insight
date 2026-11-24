@@ -1,5 +1,5 @@
 import { calcularMercados } from "./mercados";
-import { mercadosPrincipais } from "./principais";
+import { mercadosPrincipais, previsaoGols } from "./principais";
 import { IDS as LIGAS, salvarResultados, buscarUltimos, ultimosDosTimes } from "./ultimos.server";
 
 const IDS = LIGAS;
@@ -25,9 +25,11 @@ export async function handleJogos(request: Request, forcar = false) {
     if (buscar) await buscarUltimos(supabaseAdmin, api, ids).catch((e) => console.error("Últimos", e));
     const u = await ultimosDosTimes(supabaseAdmin, jogos.flatMap((j) => [j.casaId, j.foraId]));
     return jogos.map((j) => ({ ...j, ultimosCasa: u[j.casaId], ultimosFora: u[j.foraId],
-      principais: mercadosPrincipais({ casa: j.casa, fora: j.fora, lc: j.lc ?? 0, lf: j.lf ?? 0,
-        ultCasa: u[j.casaId], ultFora: u[j.foraId],
-        desfCasa: j.desfalques?.casa?.length ?? 0, desfFora: j.desfalques?.fora?.length ?? 0 }) }));
+      ...(() => {
+        const e = { casa: j.casa, fora: j.fora, lc: j.lc ?? 0, lf: j.lf ?? 0, ultCasa: u[j.casaId], ultFora: u[j.foraId],
+          desfCasa: j.desfalques?.casa?.length ?? 0, desfFora: j.desfalques?.fora?.length ?? 0 };
+        return { principais: mercadosPrincipais(e), previsaoGols: previsaoGols(e) };
+      })() }));
   };
   const { data: salvos } = await supabaseAdmin
     .from("previsoes").select("payload, atualizado_em").eq("data", data);

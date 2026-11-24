@@ -35,7 +35,7 @@ function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
 
 type Jogo = {
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
-  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
+  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
 };
 
 const traduz = (d: string) =>
@@ -94,6 +94,15 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                 </div>
                 <div className="mt-3 rounded-lg border-2 border-primary bg-primary/10 p-3">
                   <p className="text-xs font-bold uppercase tracking-wider text-primary">Mercados principais (85%+) · gols por time e total</p>
+                  {j.previsaoGols && (
+                    <div className="mt-2 rounded-md bg-card p-2">
+                      <p className="text-sm">
+                        <strong>Gols na partida:</strong> cerca de <span className="font-display text-xl">{j.previsaoGols.total}</span>
+                        {" "}· mais provável entre <strong>{j.previsaoGols.min}</strong> e <strong>{j.previsaoGols.max}</strong> gols ({j.previsaoGols.chance}%)
+                      </p>
+                      <p className="text-xs text-muted-foreground">{j.casa} ~{j.previsaoGols.casa} · {j.fora} ~{j.previsaoGols.fora}</p>
+                    </div>
+                  )}
                   {j.principais?.length ? (
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.principais.map((m) => (
