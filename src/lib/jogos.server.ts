@@ -1,4 +1,5 @@
 import { calcularMercados } from "./mercados";
+import { mercadosPrincipais } from "./principais";
 import { IDS as LIGAS, salvarResultados, buscarUltimos, ultimosDosTimes } from "./ultimos.server";
 
 const IDS = LIGAS;
@@ -23,7 +24,10 @@ export async function handleJogos(request: Request, forcar = false) {
     const ids = jogos.flatMap((j) => [j.casaId, j.foraId]);
     if (buscar) await buscarUltimos(supabaseAdmin, api, ids).catch((e) => console.error("Últimos", e));
     const u = await ultimosDosTimes(supabaseAdmin, jogos.flatMap((j) => [j.casaId, j.foraId]));
-    return jogos.map((j) => ({ ...j, ultimosCasa: u[j.casaId], ultimosFora: u[j.foraId] }));
+    return jogos.map((j) => ({ ...j, ultimosCasa: u[j.casaId], ultimosFora: u[j.foraId],
+      principais: mercadosPrincipais({ casa: j.casa, fora: j.fora, lc: j.lc ?? 0, lf: j.lf ?? 0,
+        ultCasa: u[j.casaId], ultFora: u[j.foraId],
+        desfCasa: j.desfalques?.casa?.length ?? 0, desfFora: j.desfalques?.fora?.length ?? 0 }) }));
   };
   const { data: salvos } = await supabaseAdmin
     .from("previsoes").select("payload, atualizado_em").eq("data", data);
@@ -32,7 +36,7 @@ export async function handleJogos(request: Request, forcar = false) {
     const temIds = salvos.every((r) => (r.payload as any)?.casaId);
     // Atualização só às 00:00 e 12:00 (agendada); fora disso lê do banco.
     void antigo;
-    if (temIds && !forcar) {
+    if (temIds && !forcar && salvos.every((r) => (r.payload as any)?.desfalques)) {
       const jogos = salvos.map((r) => r.payload as any).sort((a, b) => b.melhor - a.melhor);
       return Response.json({ data, jogos: await comUltimos(jogos), salvo: true });
     }
@@ -45,6 +49,12 @@ export async function handleJogos(request: Request, forcar = false) {
     jogos.map(async (f) => {
       const raw = (await api(`predictions?fixture=${f.fixture.id}`).catch(() => null))?.response?.[0];
       const p = raw?.predictions;
+      const inj = (await api(`injuries?fixture=${f.fixture.id}`).catch(() => null))?.response ?? [];
+      const desf = (id: number) => inj.filter((x: any) => x.team?.id === id).map((x: any) => ({ nome: x.player?.name, motivo: x.player?.reason }));
+      const num = (v: unknown) => Number(String(v ?? "").replace("%", "")) || 0;
+      const h = raw?.teams?.home?.league?.goals, a = raw?.teams?.away?.league?.goals;
+      const lc = (num(h?.for?.average?.home) + num(a?.against?.average?.away)) / 2;
+      const lf = (num(a?.for?.average?.away) + num(h?.against?.average?.home)) / 2;
       const pct = (s?: string) => Number(String(s ?? "0").replace("%", "")) || 0;
       const percent = { casa: pct(p?.percent?.home), empate: pct(p?.percent?.draw), fora: pct(p?.percent?.away) };
       return {
@@ -53,6 +63,7 @@ export async function handleJogos(request: Request, forcar = false) {
         casaId: f.teams.home.id, foraId: f.teams.away.id,
         casa: f.teams.home.name, casaLogo: f.teams.home.logo, fora: f.teams.away.name, foraLogo: f.teams.away.logo,
         placar: f.goals.home === null ? null : `${f.goals.home} × ${f.goals.away}`,
+        lc, lf, desfalques: { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) },
         percent, dica: p?.advice ?? null, gols: p?.under_over ?? null,
         mercados: calcularMercados(raw, f.teams.home.name, f.teams.away.name),
         melhor: Math.max(percent.casa, percent.empate, percent.fora),

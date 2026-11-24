@@ -1,0 +1,45 @@
+import type { Mercado } from "./mercados";
+import type { Ultimos } from "./ultimos";
+
+export const LIMITE_PRINCIPAIS = 85;
+
+export type Entrada = {
+  casa: string; fora: string;
+  lc: number; lf: number; // média de gols esperada (temporada)
+  ultCasa?: Ultimos | undefined; ultFora?: Ultimos | undefined;
+  desfCasa: number; desfFora: number; // nº de desfalques
+};
+
+const fat = (k: number) => { let f = 1; for (let i = 2; i <= k; i++) f *= i; return f; };
+const ate = (l: number, k: number) => Array.from({ length: k + 1 }, (_, i) => (Math.exp(-l) * l ** i) / fat(i)).reduce((s, x) => s + x, 0);
+
+/** Gols esperados cruzando temporada + últimos 7 jogos + desfalques. */
+export function golsEsperados(e: Entrada) {
+  const media = (u: Ultimos | undefined, campo: "golsPro" | "golsContra") => (u?.jogos.length ? u[campo] / u.jogos.length : null);
+  const mix = (...v: (number | null)[]) => { const ok = v.filter((x): x is number => x !== null && x > 0); return ok.length ? ok.reduce((s, x) => s + x, 0) / ok.length : 0; };
+  let gc = mix(e.lc || null, media(e.ultCasa, "golsPro"), media(e.ultFora, "golsContra"));
+  let gf = mix(e.lf || null, media(e.ultFora, "golsPro"), media(e.ultCasa, "golsContra"));
+  // Cada desfalque tira 4% do ataque do time (máx 25%) e dá 3% ao adversário (máx 15%).
+  const perda = (d: number) => 1 - Math.min(d * 0.04, 0.25);
+  const ganho = (d: number) => 1 + Math.min(d * 0.03, 0.15);
+  gc = gc * perda(e.desfCasa) * ganho(e.desfFora);
+  gf = gf * perda(e.desfFora) * ganho(e.desfCasa);
+  return { gc, gf };
+}
+
+export function mercadosPrincipais(e: Entrada, limite = LIMITE_PRINCIPAIS): Mercado[] {
+  const { gc, gf } = golsEsperados(e);
+  if (gc <= 0 && gf <= 0) return [];
+  const t = gc + gf;
+  const out: Mercado[] = [];
+  for (const [nome, l] of [[e.casa, gc], [e.fora, gf]] as const) {
+    out.push({ nome: `${nome} marca`, prob: (1 - ate(l, 0)) * 100 });
+    out.push({ nome: `${nome} marca 2+`, prob: (1 - ate(l, 1)) * 100 });
+    out.push({ nome: `${nome} não marca`, prob: ate(l, 0) * 100 });
+  }
+  for (const linha of [0.5, 1.5, 2.5, 3.5]) {
+    const u = ate(t, Math.floor(linha));
+    out.push({ nome: `Mais de ${linha} gols`, prob: (1 - u) * 100 }, { nome: `Menos de ${linha} gols`, prob: u * 100 });
+  }
+  return out.map((m) => ({ ...m, prob: Math.round(Math.min(m.prob, 99)) })).filter((m) => m.prob >= limite).sort((a, b) => b.prob - a.prob);
+}

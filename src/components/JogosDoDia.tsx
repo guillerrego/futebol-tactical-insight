@@ -35,7 +35,7 @@ function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
 
 type Jogo = {
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
-  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[];
+  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
 };
 
 const traduz = (d: string) =>
@@ -91,6 +91,26 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">Últimos 7 jogos</p>
                   <Forma nome={j.casa} u={j.ultimosCasa} />
                   <Forma nome={j.fora} u={j.ultimosFora} />
+                </div>
+                <div className="mt-3 rounded-lg border-2 border-primary bg-primary/10 p-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-primary">Mercados principais (85%+) · gols por time e total</p>
+                  {j.principais?.length ? (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {j.principais.map((m) => (
+                        <span key={m.nome} className="rounded-full bg-primary px-3 py-1 text-sm text-primary-foreground">
+                          {m.nome} · <strong>{m.prob}%</strong>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-sm text-muted-foreground">Nenhum mercado principal com 85% ou mais.</p>
+                  )}
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Desfalques: {j.casa} {j.desfalques?.casa.length ?? 0} · {j.fora} {j.desfalques?.fora.length ?? 0}
+                    {[...(j.desfalques?.casa ?? []), ...(j.desfalques?.fora ?? [])].length > 0 && (
+                      <> — {[...(j.desfalques?.casa ?? []), ...(j.desfalques?.fora ?? [])].map((d) => d.nome).join(", ")}</>
+                    )}
+                  </p>
                 </div>
                 <div className="mt-3">
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">Melhores mercados (75%+)</p>
