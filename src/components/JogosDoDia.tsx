@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 type Ultimos = { jogos: { data: string; adversario: string; mandante: boolean; gp: number; gc: number; r: "V" | "E" | "D" }[];
   v: number; e: number; d: number; golsPro: number; golsContra: number; over25: number; ambos: number };
 
-function Forma({ nome, u }: { nome: string; u?: Ultimos }) {
+function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
   if (!u || !u.jogos.length) return <div className="text-xs text-muted-foreground">{nome}: histórico ainda sendo carregado</div>;
   const cor = { V: "bg-accent text-accent-foreground", E: "bg-muted text-foreground", D: "bg-destructive text-destructive-foreground" };
   return (
