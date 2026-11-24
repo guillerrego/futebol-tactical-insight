@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Pencil, Trash2, Ticket } from "lucide-react";
+import { Pencil, Trash2, Ticket, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EntrarApostas, SairApostas, useContaApostas } from "@/components/ContaApostas";
 import { ApostaDialog } from "@/components/ApostaDialog";
@@ -63,7 +63,7 @@ function ApostasLista({ userId }: { userId: string }) {
     <section className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Balanço de apostas">
       {[["Ganhos líquidos", b.ganhos, "text-primary"], ["Perdas", b.perdas, "text-destructive"], ["Saldo líquido", b.lucro, b.lucro < 0 ? "text-destructive" : "text-primary"], ["Total apostado", b.apostado, "text-foreground"], ["Retorno recebido", b.retorno, "text-foreground"], ["Em aberto", b.pendente, "text-muted-foreground"]].map(([nome, valor, cor]) => <div key={nome} className="rounded-lg border border-border bg-card p-4"><p className="text-xs text-muted-foreground">{nome}</p><p className={`mt-1 font-display text-3xl ${cor}`}>{dinheiro(Number(valor))}</p></div>)}
     </section>
-    <div className="my-6 flex items-center justify-between"><h2 className="font-display text-2xl">Histórico de apostas</h2><span className="text-xs text-muted-foreground">{apostas.length} registros · {b.quantidadePendente} pendentes</span></div>
+    <div className="my-6 flex items-center justify-between gap-2"><h2 className="font-display text-2xl">Histórico de apostas</h2><span className="flex items-center gap-2 text-xs text-muted-foreground">{apostas.length} registros · {b.quantidadePendente} pendentes<Button size="sm" variant="outline" disabled={consulta.isFetching} onClick={() => consulta.refetch()}><RefreshCw className={consulta.isFetching ? "animate-spin" : undefined} />Atualizar</Button></span></div>
     {erro && <p role="alert" className="mb-3 text-destructive">{erro}</p>}
     {apostas.length === 0 && <div className="space-y-3 py-8 text-center"><Ticket className="mx-auto h-8 w-8 text-muted-foreground" /><p className="text-muted-foreground">Nenhuma aposta registrada.</p><Button asChild variant="outline"><Link to="/jogos">Ver mercados</Link></Button></div>}
     <div className="space-y-3">{apostas.map((a) => {
