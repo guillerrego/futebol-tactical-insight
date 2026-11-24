@@ -117,8 +117,6 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div key={k} className={`rounded-lg border p-2 ${j.percent[k] === j.melhor && j.melhor > 0 ? "border-accent bg-accent/15" : "border-border"}`}>
                       <div className="truncate text-xs text-muted-foreground">{n}</div>
                       <div className="font-display text-2xl">{j.percent[k]}%</div>
-                      </strong> {j.odds[k]!.casa} · EV+{ev(j.percent[k], j.odds[k]!.odd)}%</div>
-                      )}
                     </div>
                   ))}
                 </div>
