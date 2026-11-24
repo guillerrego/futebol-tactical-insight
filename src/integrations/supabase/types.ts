@@ -14,6 +14,21 @@ export type Database = {
   }
   public: {
     Tables: {
+      dias_sincronizados: {
+        Row: {
+          data: string
+          sincronizado_em: string
+        }
+        Insert: {
+          data: string
+          sincronizado_em?: string
+        }
+        Update: {
+          data?: string
+          sincronizado_em?: string
+        }
+        Relationships: []
+      }
       previsoes: {
         Row: {
           atualizado_em: string
@@ -44,6 +59,42 @@ export type Database = {
           hora?: string | null
           liga?: string
           payload?: Json
+        }
+        Relationships: []
+      }
+      resultados: {
+        Row: {
+          casa: string
+          casa_id: number
+          data: string
+          fixture_id: number
+          fora: string
+          fora_id: number
+          gols_casa: number
+          gols_fora: number
+          liga: string
+        }
+        Insert: {
+          casa: string
+          casa_id: number
+          data: string
+          fixture_id: number
+          fora: string
+          fora_id: number
+          gols_casa: number
+          gols_fora: number
+          liga: string
+        }
+        Update: {
+          casa?: string
+          casa_id?: number
+          data?: string
+          fixture_id?: number
+          fora?: string
+          fora_id?: number
+          gols_casa?: number
+          gols_fora?: number
+          liga?: string
         }
         Relationships: []
       }

@@ -8,6 +8,13 @@
       "when": 1795530770937,
       "tag": "0000_create_previsoes",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795530886142,
+      "tag": "0001_create_resultados",
+      "breakpoints": true
     }
   ]
 }

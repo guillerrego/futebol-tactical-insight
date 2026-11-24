@@ -1,10 +1,11 @@
 import { calcularMercados } from "./mercados";
+import { IDS as LIGAS, salvarResultados, sincronizar, ultimosDosTimes } from "./ultimos.server";
 
-const IDS = [71, 72, 2, 140, 78, 39, 13, 11, 135, 475, 73];
+const IDS = LIGAS;
 
 type Fx = { fixture: { id: number; date: string; status: { short: string } };
   league: { id: number; name: string; logo: string };
-  teams: { home: { name: string; logo: string }; away: { name: string; logo: string } };
+  teams: { home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string } };
   goals: { home: number | null; away: number | null } };
 
 export async function handleJogos(request: Request) {
@@ -14,21 +15,28 @@ export async function handleJogos(request: Request) {
   const data = new URL(request.url).searchParams.get("data") ?? hoje;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return Response.json({ erro: "Data inválida." }, { status: 400 });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: salvos } = await supabaseAdmin
-    .from("previsoes").select("payload, atualizado_em").eq("data", data);
-  if (salvos?.length) {
-    const antigo = Math.min(...salvos.map((r) => new Date(r.atualizado_em).getTime()));
-    if (data < hoje || Date.now() - antigo < 30 * 60_000) {
-      const jogos = salvos.map((r) => r.payload as any).sort((a, b) => b.melhor - a.melhor);
-      return Response.json({ data, jogos, salvo: true });
-    }
-  }
-
   const api = async (path: string) => {
     const r = await fetch(`https://v3.football.api-sports.io/${path}`, { headers: { "x-apisports-key": key } });
     return (await r.json()) as { response: any[]; errors: unknown };
   };
+  await sincronizar(supabaseAdmin, api, hoje).catch((e) => console.error("Sincronização", e));
+  const comUltimos = async (jogos: any[]) => {
+    const u = await ultimosDosTimes(supabaseAdmin, jogos.flatMap((j) => [j.casaId, j.foraId]));
+    return jogos.map((j) => ({ ...j, ultimosCasa: u[j.casaId], ultimosFora: u[j.foraId] }));
+  };
+  const { data: salvos } = await supabaseAdmin
+    .from("previsoes").select("payload, atualizado_em").eq("data", data);
+  if (salvos?.length) {
+    const antigo = Math.min(...salvos.map((r) => new Date(r.atualizado_em).getTime()));
+    const temIds = salvos.every((r) => (r.payload as any)?.casaId);
+    if (temIds && (data < hoje || Date.now() - antigo < 3 * 60 * 60_000)) {
+      const jogos = salvos.map((r) => r.payload as any).sort((a, b) => b.melhor - a.melhor);
+      return Response.json({ data, jogos: await comUltimos(jogos), salvo: true });
+    }
+  }
+
   const fx = await api(`fixtures?date=${data}&timezone=America/Sao_Paulo`);
+  await salvarResultados(supabaseAdmin, fx.response).catch(() => {});
   const jogos = (fx.response as Fx[]).filter((f) => IDS.includes(f.league.id)).slice(0, 30);
   const out = await Promise.all(
     jogos.map(async (f) => {
@@ -39,6 +47,7 @@ export async function handleJogos(request: Request) {
       return {
         id: f.fixture.id, hora: f.fixture.date, status: f.fixture.status.short,
         liga: f.league.name, ligaLogo: f.league.logo,
+        casaId: f.teams.home.id, foraId: f.teams.away.id,
         casa: f.teams.home.name, casaLogo: f.teams.home.logo, fora: f.teams.away.name, foraLogo: f.teams.away.logo,
         placar: f.goals.home === null ? null : `${f.goals.home} × ${f.goals.away}`,
         percent, dica: p?.advice ?? null, gols: p?.under_over ?? null,
@@ -56,5 +65,5 @@ export async function handleJogos(request: Request) {
     );
     if (error) console.error("Erro ao salvar previsões", error.message);
   }
-  return Response.json(res);
+  return Response.json({ ...res, jogos: await comUltimos(out) });
 }

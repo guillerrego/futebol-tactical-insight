@@ -1,8 +1,31 @@
 import { useEffect, useState } from "react";
 
+type Ultimos = { jogos: { data: string; adversario: string; mandante: boolean; gp: number; gc: number; r: "V" | "E" | "D" }[];
+  v: number; e: number; d: number; golsPro: number; golsContra: number; over25: number; ambos: number };
+
+function Forma({ nome, u }: { nome: string; u?: Ultimos }) {
+  if (!u || !u.jogos.length) return <div className="text-xs text-muted-foreground">{nome}: histórico ainda sendo carregado</div>;
+  const cor = { V: "bg-accent text-accent-foreground", E: "bg-muted text-foreground", D: "bg-destructive text-destructive-foreground" };
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate text-sm font-medium">{nome}</span>
+        <span className="flex gap-1">
+          {u.jogos.map((j, i) => (
+            <span key={i} title={`${j.mandante ? "vs" : "@"} ${j.adversario} ${j.gp}-${j.gc}`} className={`grid h-5 w-5 place-items-center rounded text-[10px] font-bold ${cor[j.r]}`}>{j.r}</span>
+          ))}
+        </span>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {u.jogos.length} jogos: {u.v}V {u.e}E {u.d}D · gols {u.golsPro}-{u.golsContra} · +2.5 em {u.over25}% · ambos marcam {u.ambos}%
+      </p>
+    </div>
+  );
+}
+
 type Jogo = {
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
-  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; mercados: { nome: string; prob: number }[];
+  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[];
 };
 
 const traduz = (d: string) =>
@@ -53,6 +76,11 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                       <div className="font-display text-2xl">{j.percent[k]}%</div>
                     </div>
                   ))}
+                </div>
+                <div className="mt-3 space-y-2 rounded-lg border border-border p-3">
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground">Últimos 7 jogos</p>
+                  <Forma nome={j.casa} u={j.ultimosCasa} />
+                  <Forma nome={j.fora} u={j.ultimosFora} />
                 </div>
                 <div className="mt-3">
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">Melhores mercados (75%+)</p>

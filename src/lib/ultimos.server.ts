@@ -1,0 +1,45 @@
+import { resumoUltimos, type Resultado } from "./ultimos";
+
+export const IDS = [71, 72, 2, 140, 78, 39, 13, 11, 135, 475, 73];
+const DIAS_ATRAS = 60;
+const MAX_POR_VEZ = 5;
+
+type Admin = (typeof import("@/integrations/supabase/client.server"))["supabaseAdmin"];
+type Api = (path: string) => Promise<{ response: any[] }>;
+
+export async function salvarResultados(admin: Admin, fixtures: any[]) {
+  const rows = fixtures
+    .filter((f) => IDS.includes(f.league.id) && ["FT", "AET", "PEN"].includes(f.fixture.status.short) && f.goals.home !== null)
+    .map((f) => ({
+      fixture_id: f.fixture.id, data: String(f.fixture.date).slice(0, 10), liga: f.league.name,
+      casa_id: f.teams.home.id, casa: f.teams.home.name, fora_id: f.teams.away.id, fora: f.teams.away.name,
+      gols_casa: f.goals.home, gols_fora: f.goals.away,
+    }));
+  if (rows.length) await admin.from("resultados").upsert(rows);
+}
+
+/** Busca aos poucos os dias passados ainda não salvos (poucos por vez, para poupar o limite diário). */
+export async function sincronizar(admin: Admin, api: Api, hoje: string) {
+  const dias = Array.from({ length: DIAS_ATRAS }, (_, i) => {
+    const d = new Date(`${hoje}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - (i + 1));
+    return d.toISOString().slice(0, 10);
+  });
+  const { data: feitos } = await admin.from("dias_sincronizados").select("data").gte("data", dias[dias.length - 1]!);
+  const ja = new Set((feitos ?? []).map((r) => r.data));
+  for (const dia of dias.filter((d) => !ja.has(d)).slice(0, MAX_POR_VEZ)) {
+    const res = await api(`fixtures?date=${dia}&timezone=America/Sao_Paulo`).catch(() => null);
+    if (!res?.response) break;
+    await salvarResultados(admin, res.response);
+    await admin.from("dias_sincronizados").upsert({ data: dia });
+  }
+}
+
+export async function ultimosDosTimes(admin: Admin, ids: number[]) {
+  if (!ids.length) return {};
+  const lista = ids.join(",");
+  const { data } = await admin.from("resultados").select("*")
+    .or(`casa_id.in.(${lista}),fora_id.in.(${lista})`).order("data", { ascending: false }).limit(2000);
+  const rows = (data ?? []) as Resultado[];
+  return Object.fromEntries(ids.map((id) => [id, resumoUltimos(rows, id)]));
+}

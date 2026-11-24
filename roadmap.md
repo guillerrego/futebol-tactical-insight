@@ -4,3 +4,4 @@
 - [x] Jogos do dia com probabilidades
 - [x] Melhores mercados por jogo (75%+)
 - [x] Jogos e previsões salvos no banco de dados
+- [x] Últimos 7 jogos de cada time (histórico completa aos poucos)
