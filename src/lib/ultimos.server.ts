@@ -1,6 +1,8 @@
 import { resumoUltimos, type Resultado } from "./ultimos";
 
-export const IDS = [71, 72, 2, 140, 78, 39, 13, 11, 135, 475, 73];
+// 71/72 Brasileirão A/B · 2 Champions · 140 LaLiga · 78 Bundesliga · 39 Premier · 13/11 Libertadores/Sula
+// 135 Serie A · 475 Paulista A1 · 73 Copa do Brasil · 128 Argentina · 239 Colômbia · 61 Ligue 1 · 207 Suíça · 94 Portugal
+export const IDS = [71, 72, 2, 140, 78, 39, 13, 11, 135, 475, 73, 128, 239, 61, 207, 94];
 const DIAS_ATRAS = 60;
 const MAX_POR_VEZ = 5;
 
@@ -15,7 +17,10 @@ export async function salvarResultados(admin: Admin, fixtures: any[], todasLigas
       casa_id: f.teams.home.id, casa: f.teams.home.name, fora_id: f.teams.away.id, fora: f.teams.away.name,
       gols_casa: f.goals.home, gols_fora: f.goals.away,
     }));
-  if (rows.length) await admin.from("resultados").upsert(rows);
+  if (rows.length) {
+    const { error } = await admin.from("resultados").upsert(rows);
+    if (error) console.error("Erro ao salvar resultados", error.message);
+  }
 }
 
 /** Busca aos poucos os dias passados ainda não salvos (poucos por vez, para poupar o limite diário). */
@@ -49,10 +54,16 @@ const buscados = new Map<number, number>();
 export async function buscarUltimos(admin: Admin, api: Api, ids: number[]) {
   const agora = Date.now();
   const faltam = [...new Set(ids)].filter((id) => id && agora - (buscados.get(id) ?? 0) > 60 * 60_000);
+  const todos: any[] = [];
   await Promise.all(faltam.map(async (id) => {
     const res = await api(`fixtures?team=${id}&last=7&timezone=America/Sao_Paulo`).catch(() => null);
     if (!res?.response?.length) return;
-    await salvarResultados(admin, res.response, true);
+    todos.push(...res.response);
     buscados.set(id, agora);
   }));
+  // Grava tudo de uma vez: dois times que se enfrentaram trazem a mesma partida,
+  // e salvá-las ao mesmo tempo faz uma das duas gravações ser rejeitada.
+  const vistos = new Set<number>();
+  const unicos = todos.filter((f) => !vistos.has(f.fixture.id) && (vistos.add(f.fixture.id), true));
+  if (unicos.length) await salvarResultados(admin, unicos, true);
 }

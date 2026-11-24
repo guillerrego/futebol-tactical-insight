@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resumoUltimos, type Resultado } from "./ultimos";
+import { IDS } from "./ultimos.server";
 
 const r = (dia: number, casa_id: number, fora_id: number, gc: number, gf: number): Resultado =>
   ({ data: `2026-11-${String(dia).padStart(2, "0")}`, casa_id, casa: `T${casa_id}`, fora_id, fora: `T${fora_id}`, gols_casa: gc, gols_fora: gf });
@@ -15,5 +16,14 @@ describe("resumoUltimos", () => {
     const u = resumoUltimos([r(1, 2, 1, 0, 2)], 1);
     expect(u.v).toBe(1);
     expect(u.golsPro).toBe(2);
+  });
+});
+
+describe("campeonatos cobertos", () => {
+  it("inclui as ligas nova-americanas e europeias pedidas", () => {
+    for (const id of [128, 239, 61, 207, 94]) expect(IDS).toContain(id);
+  });
+  it("mantém as ligas que já estavam", () => {
+    for (const id of [71, 72, 2, 140, 78, 39, 13, 11, 135, 475, 73]) expect(IDS).toContain(id);
   });
 });
