@@ -10,11 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as JogosRouteImport } from './routes/jogos'
+import { Route as ApiJogosRouteImport } from './routes/api/jogos'
 import { Route as ApiPalpiteRouteImport } from './routes/api/palpite'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JogosRoute = JogosRouteImport.update({
+  id: '/jogos',
+  path: '/jogos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiJogosRoute = ApiJogosRouteImport.update({
+  id: '/api/jogos',
+  path: '/api/jogos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPalpiteRoute = ApiPalpiteRouteImport.update({
@@ -25,27 +37,35 @@ const ApiPalpiteRoute = ApiPalpiteRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/jogos': typeof JogosRoute
+  '/api/jogos': typeof ApiJogosRoute
   '/api/palpite': typeof ApiPalpiteRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/jogos': typeof JogosRoute
+  '/api/jogos': typeof ApiJogosRoute
   '/api/palpite': typeof ApiPalpiteRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/jogos': typeof JogosRoute
+  '/api/jogos': typeof ApiJogosRoute
   '/api/palpite': typeof ApiPalpiteRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/palpite'
+  fullPaths: '/' | '/jogos' | '/api/jogos' | '/api/palpite'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/palpite'
-  id: '__root__' | '/' | '/api/palpite'
+  to: '/' | '/jogos' | '/api/jogos' | '/api/palpite'
+  id: '__root__' | '/' | '/jogos' | '/api/jogos' | '/api/palpite'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  JogosRoute: typeof JogosRoute
+  ApiJogosRoute: typeof ApiJogosRoute
   ApiPalpiteRoute: typeof ApiPalpiteRoute
 }
 
@@ -56,6 +76,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jogos': {
+      id: '/jogos'
+      path: '/jogos'
+      fullPath: '/jogos'
+      preLoaderRoute: typeof JogosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/jogos': {
+      id: '/api/jogos'
+      path: '/api/jogos'
+      fullPath: '/api/jogos'
+      preLoaderRoute: typeof ApiJogosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/palpite': {
@@ -70,6 +104,8 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  JogosRoute: JogosRoute,
+  ApiJogosRoute: ApiJogosRoute,
   ApiPalpiteRoute: ApiPalpiteRoute,
 }
 export const routeTree = rootRouteImport

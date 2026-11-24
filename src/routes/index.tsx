@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 
 export const Route = createFileRoute("/")({
@@ -83,6 +83,7 @@ function Index() {
             Monte seu<br />plano de jogo
           </h1>
           <p className="mt-4 text-muted-foreground">Informe seu time e o adversário: a IA sugere escalação e estratégia.</p>
+          <Link to="/jogos" className="mt-4 inline-block text-accent underline">Ver probabilidades dos jogos do dia →</Link>
         </header>
 
         <form onSubmit={analisar} className="scoreboard rounded-2xl border border-border bg-card p-6">
