@@ -38,7 +38,14 @@ function ApostasLista({ userId }: { userId: string }) {
   const alterar = useServerFn(alterarResultado);
   const excluir = useServerFn(excluirAposta);
   const queryClient = useQueryClient();
-  const consulta = useQuery({ queryKey: ["apostas", userId], queryFn: () => listar() });
+  const consulta = useQuery({
+    queryKey: ["apostas", userId],
+    queryFn: () => listar(),
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+  });
   const [editar, setEditar] = useState<Aposta | null>(null);
   const [excluirId, setExcluirId] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -56,7 +63,7 @@ function ApostasLista({ userId }: { userId: string }) {
     finally { setOcupado(false); }
   }
   if (consulta.isPending) return <p className="text-center">Carregando apostas…</p>;
-  if (consulta.isError) return <div className="text-center"><p role="alert" className="text-destructive">Não foi possível carregar suas apostas.</p><Button variant="outline" onClick={() => consulta.refetch()}>Tentar novamente</Button></div>;
+  if (!consulta.data) return <div className="text-center"><p role="alert" className="text-destructive">Não foi possível carregar suas apostas.</p><Button variant="outline" onClick={() => consulta.refetch()}>Tentar novamente</Button></div>;
   const apostas = consulta.data;
   const b = balançoApostas(apostas);
   return <>

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Atualizar automaticamente a lista e o balanço das apostas a cada 30 segundos e ao voltar à página, mantendo o resultado informado pelo usuário
 - [x] Incluir ambos marcam sim/não na lista de Apostas de todos os jogos, mesmo abaixo de 75%, mantendo os filtros dos mercados recomendados
 - [x] Odd da probabilidade exibida só nas chances de 75% ou mais
 - [x] Registro privado de apostas nos mercados e linhas, com unidade de R$ 22,22 e balanço de ganhos/perdas
