@@ -178,4 +178,17 @@
   .btn-kick:hover:not(:disabled) { transform: translateY(-2px); }
   .btn-kick:disabled { opacity: 0.5; }
   .heading { color: var(--color-accent); }
+  .google-sign-in {
+    --google-background: #131314;
+    --google-border: #8E918F;
+    --google-foreground: #E3E3E3;
+    background: var(--google-background);
+    border-color: var(--google-border);
+    color: var(--google-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    padding-inline: 12px;
+    gap: 10px;
+  }
+  .google-sign-in svg { width: 18px; height: 18px; }
 }

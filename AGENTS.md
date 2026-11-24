@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Keep wager records owner-scoped in Cloud and use authenticated server functions for all operations; financial history must never be publicly accessible.
+- Calculate wager amounts and net results in integer cents using each record's unit-value snapshot; pending bets do not count as losses and settlement is explicitly user-reported.
+- Share the account session through one root provider and keep wagering actions inline on public match pages; reading football statistics must not require signing in.

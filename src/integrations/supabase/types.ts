@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      apostas: {
+        Row: {
+          criado_em: string
+          fixture_id: number
+          id: string
+          jogo: string
+          mercado: string
+          odd: number
+          probabilidade: number
+          status: string
+          unidade_centavos: number
+          unidades: number
+          user_id: string
+        }
+        Insert: {
+          criado_em?: string
+          fixture_id: number
+          id?: string
+          jogo: string
+          mercado: string
+          odd: number
+          probabilidade: number
+          status?: string
+          unidade_centavos?: number
+          unidades: number
+          user_id?: string
+        }
+        Update: {
+          criado_em?: string
+          fixture_id?: number
+          id?: string
+          jogo?: string
+          mercado?: string
+          odd?: number
+          probabilidade?: number
+          status?: string
+          unidade_centavos?: number
+          unidades?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       dias_sincronizados: {
         Row: {
           data: string
