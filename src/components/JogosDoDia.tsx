@@ -4,7 +4,7 @@ import { ev } from "@/lib/odds";
 type Linha = { linha: number; mais: number; menos: number };
 function OddEV({ prob, o }: { prob: number; o?: { odd: number; casa: string } | undefined }) {
   if (!o || ev(prob, o.odd) <= 0) return null;
-  return <span className="ml-1 rounded bg-accent px-1.5 text-xs text-accent-foreground">@{o.odd.toFixed(2).replace(".", ",")} {o.casa} · EV+{ev(prob, o.odd)}%</span>;
+  return <span className="ml-1 rounded bg-destructive px-1.5 text-xs font-bold text-destructive-foreground">@{o.odd.toFixed(2).replace(".", ",")} {o.casa} · EV+{ev(prob, o.odd)}%</span>;
 }
 function Linhas({ l, pequeno, odds, chave }: { l: Linha[]; pequeno?: boolean; odds?: Record<string, { odd: number; casa: string }> | undefined; chave: (lado: string, linha: number) => string }) {
   return (
@@ -17,7 +17,7 @@ function Linhas({ l, pequeno, odds, chave }: { l: Linha[]; pequeno?: boolean; od
             <div className="font-bold">{mais ? "Mais" : "Menos"} {String(x.linha).replace(".", ",")}</div>
             <div className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`}>{mais ? x.mais : x.menos}%</div>
             {(() => { const lado = mais ? "Mais" : "Menos"; const p = mais ? x.mais : x.menos; const o = odds?.[chave(lado, x.linha)];
-              return o && ev(p, o.odd) > 0 ? <div className="mt-0.5 rounded bg-accent px-0.5 text-[10px] text-accent-foreground">@{o.odd.toFixed(2).replace(".", ",")} {o.casa} EV+{ev(p, o.odd)}%</div> : null; })()}
+              return o && ev(p, o.odd) > 0 ? <div className="mt-0.5 rounded bg-destructive px-0.5 text-[10px] font-bold text-destructive-foreground">@{o.odd.toFixed(2).replace(".", ",")} {o.casa} EV+{ev(p, o.odd)}%</div> : null; })()}
             {!pequeno && <div className={forte ? "opacity-80" : "text-muted-foreground"}>{mais ? "menos" : "mais"} {mais ? x.menos : x.mais}%</div>}
           </div>
         );
