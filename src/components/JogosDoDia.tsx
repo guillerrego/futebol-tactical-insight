@@ -17,7 +17,7 @@ function Linhas({ l, pequeno, onApostar }: { l: Linha[]; pequeno?: boolean; onAp
             <Button variant="ghost" title="Registrar aposta" aria-label={`Registrar ${mais ? "Mais" : "Menos"} de ${x.linha} gols`} onClick={() => onApostar(x.linha, mais, mais ? x.mais : x.menos)} className="h-auto w-full flex-col gap-1 whitespace-normal px-0 py-1 text-inherit">
               <span className="font-bold">{mais ? "Mais" : "Menos"} {String(x.linha).replace(".", ",")}</span>
               <span className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`}>{mais ? x.mais : x.menos}%</span>
-              <TicketPlus className="opacity-70" />
+              <span className="flex items-center gap-1 rounded bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground"><TicketPlus className="h-3 w-3" />Apostar</span>
             </Button>
             {!pequeno && <Button variant="ghost" className={`h-auto w-full whitespace-normal p-0 text-xs ${forte ? "opacity-80" : "text-muted-foreground"}`} title="Registrar aposta no outro lado" onClick={() => onApostar(x.linha, !mais, mais ? x.menos : x.mais)}>{mais ? "menos" : "mais"} {mais ? x.menos : x.mais}%</Button>}
           </div>
@@ -156,7 +156,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.principais.map((m) => (
                         <Button key={m.nome} title="Registrar aposta" onClick={() => apostar(j, m.nome, m.prob)} className="h-auto max-w-full whitespace-normal px-3 py-2 text-sm">
-                          <TicketPlus />{m.nome} · <strong>{m.prob}%</strong>
+                          <TicketPlus />Apostar {m.nome} · <strong>{m.prob}%</strong>
                         </Button>
                       ))}
                     </div>
@@ -176,7 +176,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.mercados.map((m) => (
                         <Button key={m.nome} variant="outline" title="Registrar aposta" onClick={() => apostar(j, m.nome, m.prob)} className="h-auto max-w-full whitespace-normal border-accent bg-accent/15 px-3 py-2 text-sm">
-                          <TicketPlus />{m.nome} · <strong>{m.prob}%</strong>
+                          <TicketPlus />Apostar {m.nome} · <strong>{m.prob}%</strong>
                         </Button>
                       ))}
                     </div>
