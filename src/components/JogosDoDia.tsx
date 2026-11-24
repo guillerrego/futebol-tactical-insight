@@ -4,7 +4,16 @@ type Ultimos = { jogos: { data: string; adversario: string; mandante: boolean; g
   v: number; e: number; d: number; golsPro: number; golsContra: number; over25: number; ambos: number };
 
 function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
-  if (!u || !u.jogos.length) return <div className="text-xs text-muted-foreground">{nome}: histórico ainda sendo carregado</div>;
+  if (!u || !u.jogos.length)
+    return (
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate text-sm font-medium">{nome}</span>
+        <span className="flex gap-1">
+          {Array.from({ length: 7 }, (_, i) => <span key={i} className="h-5 w-5 animate-pulse rounded bg-muted" />)}
+        </span>
+      </div>
+    );
+  const faltam = 7 - u.jogos.length;
   const cor = { V: "bg-accent text-accent-foreground", E: "bg-muted text-foreground", D: "bg-destructive text-destructive-foreground" };
   return (
     <div>
@@ -14,10 +23,11 @@ function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
           {u.jogos.map((j, i) => (
             <span key={i} title={`${j.mandante ? "vs" : "@"} ${j.adversario} ${j.gp}-${j.gc}`} className={`grid h-5 w-5 place-items-center rounded text-[10px] font-bold ${cor[j.r]}`}>{j.r}</span>
           ))}
+          {Array.from({ length: Math.max(0, faltam) }, (_, i) => <span key={`f${i}`} title="Ainda carregando" className="h-5 w-5 rounded border border-dashed border-border" />)}
         </span>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        {u.jogos.length} jogos: {u.v}V {u.e}E {u.d}D · gols {u.golsPro}-{u.golsContra} · +2.5 em {u.over25}% · ambos marcam {u.ambos}%
+        {faltam > 0 ? `${u.jogos.length} de 7 jogos (restante carregando)` : "7 jogos"}: {u.v}V {u.e}E {u.d}D · gols {u.golsPro}-{u.golsContra} · +2.5 em {u.over25}% · ambos marcam {u.ambos}%
       </p>
     </div>
   );
