@@ -1,5 +1,5 @@
 import { calcularMercados } from "./mercados";
-import { IDS as LIGAS, salvarResultados, sincronizar, ultimosDosTimes } from "./ultimos.server";
+import { IDS as LIGAS, salvarResultados, buscarUltimos, ultimosDosTimes } from "./ultimos.server";
 
 const IDS = LIGAS;
 
@@ -19,8 +19,9 @@ export async function handleJogos(request: Request) {
     const r = await fetch(`https://v3.football.api-sports.io/${path}`, { headers: { "x-apisports-key": key } });
     return (await r.json()) as { response: any[]; errors: unknown };
   };
-  await sincronizar(supabaseAdmin, api, hoje).catch((e) => console.error("Sincronização", e));
   const comUltimos = async (jogos: any[]) => {
+    const ids = jogos.flatMap((j) => [j.casaId, j.foraId]);
+    await buscarUltimos(supabaseAdmin, api, ids).catch((e) => console.error("Últimos", e));
     const u = await ultimosDosTimes(supabaseAdmin, jogos.flatMap((j) => [j.casaId, j.foraId]));
     return jogos.map((j) => ({ ...j, ultimosCasa: u[j.casaId], ultimosFora: u[j.foraId] }));
   };
@@ -29,7 +30,7 @@ export async function handleJogos(request: Request) {
   if (salvos?.length) {
     const antigo = Math.min(...salvos.map((r) => new Date(r.atualizado_em).getTime()));
     const temIds = salvos.every((r) => (r.payload as any)?.casaId);
-    if (temIds && (data < hoje || Date.now() - antigo < 3 * 60 * 60_000)) {
+    if (temIds && (data < hoje || Date.now() - antigo < 30 * 60_000)) {
       const jogos = salvos.map((r) => r.payload as any).sort((a, b) => b.melhor - a.melhor);
       return Response.json({ data, jogos: await comUltimos(jogos), salvo: true });
     }

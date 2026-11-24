@@ -7,9 +7,9 @@ const MAX_POR_VEZ = 5;
 type Admin = (typeof import("@/integrations/supabase/client.server"))["supabaseAdmin"];
 type Api = (path: string) => Promise<{ response: any[] }>;
 
-export async function salvarResultados(admin: Admin, fixtures: any[]) {
+export async function salvarResultados(admin: Admin, fixtures: any[], todasLigas = false) {
   const rows = fixtures
-    .filter((f) => IDS.includes(f.league.id) && ["FT", "AET", "PEN"].includes(f.fixture.status.short) && f.goals.home !== null)
+    .filter((f) => (todasLigas || IDS.includes(f.league.id)) && ["FT", "AET", "PEN"].includes(f.fixture.status.short) && f.goals.home !== null)
     .map((f) => ({
       fixture_id: f.fixture.id, data: String(f.fixture.date).slice(0, 10), liga: f.league.name,
       casa_id: f.teams.home.id, casa: f.teams.home.name, fora_id: f.teams.away.id, fora: f.teams.away.name,
@@ -42,4 +42,17 @@ export async function ultimosDosTimes(admin: Admin, ids: number[]) {
     .or(`casa_id.in.(${lista}),fora_id.in.(${lista})`).order("data", { ascending: false }).limit(2000);
   const rows = (data ?? []) as Resultado[];
   return Object.fromEntries(ids.map((id) => [id, resumoUltimos(rows, id)]));
+}
+
+const buscados = new Map<number, number>();
+/** Plano Pro: busca direto os últimos 7 jogos (temporada atual) de cada time, no máximo 1x por hora. */
+export async function buscarUltimos(admin: Admin, api: Api, ids: number[]) {
+  const agora = Date.now();
+  const faltam = [...new Set(ids)].filter((id) => id && agora - (buscados.get(id) ?? 0) > 60 * 60_000);
+  await Promise.all(faltam.map(async (id) => {
+    const res = await api(`fixtures?team=${id}&last=7&timezone=America/Sao_Paulo`).catch(() => null);
+    if (!res?.response?.length) return;
+    await salvarResultados(admin, res.response, true);
+    buscados.set(id, agora);
+  }));
 }
