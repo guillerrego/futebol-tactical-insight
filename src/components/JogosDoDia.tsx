@@ -6,7 +6,7 @@ function OddEV({ prob, o }: { prob: number; o?: { odd: number; casa: string } | 
   if (!o || ev(prob, o.odd) <= 0) return null;
   return <span className="ml-1 rounded bg-accent px-1.5 text-xs text-accent-foreground">@{o.odd.toFixed(2).replace(".", ",")} {o.casa} · EV+{ev(prob, o.odd)}%</span>;
 }
-function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
+function Linhas({ l, pequeno, odds, chave }: { l: Linha[]; pequeno?: boolean; odds?: Record<string, { odd: number; casa: string }> | undefined; chave: (lado: string, linha: number) => string }) {
   return (
     <div className={`mt-2 grid gap-1.5 ${pequeno ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-6"}`}>
       {l.map((x) => {
@@ -16,6 +16,8 @@ function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
           <div key={x.linha} className={`rounded border p-1 text-center text-xs ${forte ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
             <div className="font-bold">{mais ? "Mais" : "Menos"} {String(x.linha).replace(".", ",")}</div>
             <div className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`}>{mais ? x.mais : x.menos}%</div>
+            {(() => { const lado = mais ? "Mais" : "Menos"; const p = mais ? x.mais : x.menos; const o = odds?.[chave(lado, x.linha)];
+              return o && ev(p, o.odd) > 0 ? <div className="mt-0.5 rounded bg-accent px-0.5 text-[10px] text-accent-foreground">@{o.odd.toFixed(2).replace(".", ",")} {o.casa} EV+{ev(p, o.odd)}%</div> : null; })()}
             {!pequeno && <div className={forte ? "opacity-80" : "text-muted-foreground"}>{mais ? "menos" : "mais"} {mais ? x.menos : x.mais}%</div>}
           </div>
         );
@@ -133,14 +135,14 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                         <strong>Gols na partida:</strong> cerca de <span className="font-display text-xl">{j.previsaoGols.total}</span>
                         {" "}· mais provável entre <strong>{j.previsaoGols.min}</strong> e <strong>{j.previsaoGols.max}</strong> gols ({j.previsaoGols.chance}%)
                       </p>
-                      {j.previsaoGols.linhas && <Linhas l={j.previsaoGols.linhas} />}
+                      {j.previsaoGols.linhas && <Linhas l={j.previsaoGols.linhas} odds={j.oddsMercados} chave={(lado, n) => `${lado} de ${n} gols`} />}
                       <div className="mt-2 grid grid-cols-2 gap-2">
                         {([[j.casa, j.previsaoGols.timeCasa, j.previsaoGols.linhasCasa], [j.fora, j.previsaoGols.timeFora, j.previsaoGols.linhasFora]] as const).map(([nome, f, ls]) => f && (
                           <div key={nome} className="rounded border border-border p-2 text-sm">
                             <div className="truncate text-xs text-muted-foreground">{nome}</div>
                             <div><span className="font-display text-xl">{f.provavel}</span> gol{f.provavel === 1 ? "" : "s"} (mais provável)</div>
                             <div className="text-xs text-muted-foreground">entre {f.min} e {f.max} ({f.chance}%) · média {f.media}</div>
-                            {ls && <Linhas l={ls} pequeno />}
+                            {ls && <Linhas l={ls} pequeno odds={j.oddsMercados} chave={(lado, n) => `${nome}: ${lado} de ${n}`} />}
                           </div>
                         ))}
                       </div>

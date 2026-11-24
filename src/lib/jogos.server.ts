@@ -47,7 +47,7 @@ export async function handleJogos(request: Request, forcar = false) {
     const temIds = salvos.every((r) => (r.payload as any)?.casaId);
     // Atualização só às 00:00 e 12:00 (agendada); fora disso lê do banco.
     void antigo;
-    if (temIds && !forcar && salvos.every((r) => (r.payload as any)?.desfalques && (r.payload as any)?.oddsMercados)) {
+    if (temIds && !forcar && salvos.every((r) => (r.payload as any)?.desfalques && (r.payload as any)?.oddsV === 2)) {
       const jogos = salvos.map((r) => r.payload as any).sort((a, b) => b.melhor - a.melhor);
       const finais = await comUltimos(jogos);
       if (data >= hoje && finais.some((j) => !j.palpites)) await salvarPalpites(finais);
@@ -78,7 +78,7 @@ export async function handleJogos(request: Request, forcar = false) {
         casa: f.teams.home.name, casaLogo: f.teams.home.logo, fora: f.teams.away.name, foraLogo: f.teams.away.logo,
         placar: f.goals.home === null ? null : `${f.goals.home} × ${f.goals.away}`,
         lc, lf, desfalques: { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) },
-        percent, oddsMercados: oddsMercados(oddsRaw, f.teams.home.name, f.teams.away.name), dica: p?.advice ?? null, gols: p?.under_over ?? null,
+        percent, oddsV: 2, oddsMercados: oddsMercados(oddsRaw, f.teams.home.name, f.teams.away.name), dica: p?.advice ?? null, gols: p?.under_over ?? null,
         mercados: calcularMercados(raw, f.teams.home.name, f.teams.away.name),
         melhor: Math.max(percent.casa, percent.empate, percent.fora),
       };

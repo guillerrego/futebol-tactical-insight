@@ -32,6 +32,7 @@ export function oddsMercados(resp: any, casa: string, fora: string): Record<stri
         if (bet.id === 8) por(`Ambos marcam: ${val === "Yes" ? "sim" : "não"}`, odd, b.name);
         if ((bet.id === 16 || bet.id === 17) && m) {
           const t = bet.id === 16 ? casa : fora;
+          por(`${t}: ${m[1] === "Over" ? "Mais" : "Menos"} de ${m[2]}`, odd, b.name);
           if (val === "Over 0.5") por(`${t} marca`, odd, b.name);
           if (val === "Over 1.5") por(`${t} marca 2+`, odd, b.name);
           if (val === "Under 0.5") por(`${t} não marca`, odd, b.name);
