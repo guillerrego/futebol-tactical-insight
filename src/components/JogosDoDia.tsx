@@ -20,10 +20,10 @@ function Linhas({ l, pequeno, onApostar }: { l: Linha[]; pequeno?: boolean; onAp
             <Button variant="ghost" title="Registrar aposta" aria-label={`Registrar ${mais ? "Mais" : "Menos"} de ${x.linha} gols`} onClick={() => onApostar(x.linha, mais, probSel)} className="h-auto w-full flex-col gap-1 whitespace-normal px-0 py-1 text-inherit">
               <span className="font-bold">{mais ? "Mais" : "Menos"} {String(x.linha).replace(".", ",")}</span>
               <span className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`}>{probSel}%</span>
-              {mostrarOdd(probSel) && <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${forte ? "bg-background/20" : "bg-accent text-accent-foreground"}`}>odd {oddDaProb(probSel)}</span>}
+              {mostrarOdd(probSel) && <span className="rounded bg-destructive px-1.5 py-0.5 text-[10px] font-bold text-destructive-foreground">odd {oddDaProb(probSel)}</span>}
               <span className="flex items-center gap-1 rounded bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground"><TicketPlus className="h-3 w-3" />Apostar</span>
             </Button>
-            {!pequeno && <Button variant="ghost" className={`h-auto w-full whitespace-normal p-0 text-xs ${forte ? "opacity-80" : "text-muted-foreground"}`} title="Registrar aposta no outro lado" onClick={() => onApostar(x.linha, !mais, probOutro)}>{mais ? "menos" : "mais"} {probOutro}%{mostrarOdd(probOutro) ? ` · odd ${oddDaProb(probOutro)}` : ""}</Button>}
+            {!pequeno && <Button variant="ghost" className={`h-auto w-full whitespace-normal p-0 text-xs ${forte ? "opacity-80" : "text-muted-foreground"}`} title="Registrar aposta no outro lado" onClick={() => onApostar(x.linha, !mais, probOutro)}>{mais ? "menos" : "mais"} {probOutro}%{mostrarOdd(probOutro) && <span className="text-destructive"> · odd {oddDaProb(probOutro)}</span>}</Button>}
           </div>
         );
       })}
@@ -183,7 +183,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.principais.map((m) => (
                         <Button key={m.nome} title="Registrar aposta" onClick={() => apostar(j, m.nome, m.prob)} className="h-auto max-w-full whitespace-normal px-3 py-2 text-sm">
-                          <TicketPlus />Apostar {m.nome} · <strong>{m.prob}%</strong>{mostrarOdd(m.prob) && <span className="rounded bg-background/20 px-1.5 py-0.5 text-[11px] font-bold">odd {oddDaProb(m.prob)}</span>}
+                          <TicketPlus />Apostar {m.nome} · <strong>{m.prob}%</strong>{mostrarOdd(m.prob) && <span className="rounded bg-destructive px-1.5 py-0.5 text-[11px] font-bold text-destructive-foreground">odd {oddDaProb(m.prob)}</span>}
                         </Button>
                       ))}
                     </div>
@@ -203,7 +203,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.mercados.map((m) => (
                         <Button key={m.nome} variant="outline" title="Registrar aposta" onClick={() => apostar(j, m.nome, m.prob)} className="h-auto max-w-full whitespace-normal border-accent bg-accent/15 px-3 py-2 text-sm">
-                          <TicketPlus />Apostar {m.nome} · <strong>{m.prob}%</strong>{mostrarOdd(m.prob) && <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] font-bold text-accent-foreground">odd {oddDaProb(m.prob)}</span>}
+                          <TicketPlus />Apostar {m.nome} · <strong>{m.prob}%</strong>{mostrarOdd(m.prob) && <span className="rounded bg-destructive px-1.5 py-0.5 text-[11px] font-bold text-destructive-foreground">odd {oddDaProb(m.prob)}</span>}
                         </Button>
                       ))}
                     </div>
