@@ -44,16 +44,23 @@ export function mercadosPrincipais(e: Entrada, limite = LIMITE_PRINCIPAIS): Merc
   return out.map((m) => ({ ...m, prob: Math.round(Math.min(m.prob, 99)) })).filter((m) => m.prob >= limite).sort((a, b) => b.prob - a.prob);
 }
 
-/** Quantos gols devem sair na partida: média esperada e faixa mais provável (~70% de chance). */
-export function previsaoGols(e: Entrada) {
-  const { gc, gf } = golsEsperados(e);
-  const t = gc + gf;
-  if (t <= 0) return null;
+function faixa(t: number) {
   const pk = (k: number) => (Math.exp(-t) * t ** k) / fat(k);
   let ini = Math.round(t), fim = ini, soma = pk(ini);
   while (soma < 0.7) {
     const a = ini > 0 ? pk(ini - 1) : -1, b = pk(fim + 1);
     if (a >= b) { ini--; soma += a; } else { fim++; soma += b; }
   }
-  return { total: Math.round(t * 10) / 10, casa: Math.round(gc * 10) / 10, fora: Math.round(gf * 10) / 10, min: ini, max: fim, chance: Math.round(soma * 100) };
+  let prov = 0;
+  for (let k = 1; k <= 8; k++) if (pk(k) > pk(prov)) prov = k;
+  return { media: Math.round(t * 10) / 10, min: ini, max: fim, provavel: prov, chance: Math.round(soma * 100) };
+}
+
+/** Quantos gols devem sair na partida e por time: média, faixa mais provável (~70%) e número mais provável. */
+export function previsaoGols(e: Entrada) {
+  const { gc, gf } = golsEsperados(e);
+  if (gc + gf <= 0) return null;
+  const t = faixa(gc + gf);
+  return { total: t.media, min: t.min, max: t.max, chance: t.chance, casa: Math.round(gc * 10) / 10, fora: Math.round(gf * 10) / 10,
+    timeCasa: faixa(gc), timeFora: faixa(gf) };
 }

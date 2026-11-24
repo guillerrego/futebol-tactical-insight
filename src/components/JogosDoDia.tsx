@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+type Faixa = { media: number; min: number; max: number; provavel: number; chance: number };
 type Ultimos = { jogos: { data: string; adversario: string; mandante: boolean; gp: number; gc: number; r: "V" | "E" | "D" }[];
   v: number; e: number; d: number; golsPro: number; golsContra: number; over25: number; ambos: number };
 
@@ -35,7 +36,7 @@ function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
 
 type Jogo = {
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
-  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
+  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
 };
 
 const traduz = (d: string) =>
@@ -100,7 +101,15 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                         <strong>Gols na partida:</strong> cerca de <span className="font-display text-xl">{j.previsaoGols.total}</span>
                         {" "}· mais provável entre <strong>{j.previsaoGols.min}</strong> e <strong>{j.previsaoGols.max}</strong> gols ({j.previsaoGols.chance}%)
                       </p>
-                      <p className="text-xs text-muted-foreground">{j.casa} ~{j.previsaoGols.casa} · {j.fora} ~{j.previsaoGols.fora}</p>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        {([[j.casa, j.previsaoGols.timeCasa], [j.fora, j.previsaoGols.timeFora]] as const).map(([nome, f]) => f && (
+                          <div key={nome} className="rounded border border-border p-2 text-sm">
+                            <div className="truncate text-xs text-muted-foreground">{nome}</div>
+                            <div><span className="font-display text-xl">{f.provavel}</span> gol{f.provavel === 1 ? "" : "s"} (mais provável)</div>
+                            <div className="text-xs text-muted-foreground">entre {f.min} e {f.max} ({f.chance}%) · média {f.media}</div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                   {j.principais?.length ? (

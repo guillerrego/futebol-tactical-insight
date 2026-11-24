@@ -21,4 +21,10 @@ describe("previsão de gols", () => {
     expect(p.max).toBeGreaterThanOrEqual(3);
     expect(p.chance).toBeGreaterThanOrEqual(70);
   });
+  it("dá faixa de gols para cada time", () => {
+    const p = previsaoGols(base)!;
+    expect(p.timeCasa.provavel).toBe(2);
+    expect(p.timeFora.provavel).toBe(0);
+    expect(p.timeCasa.max).toBeGreaterThan(p.timeFora.max);
+  });
 });
