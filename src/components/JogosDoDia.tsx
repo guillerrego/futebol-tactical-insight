@@ -63,7 +63,7 @@ function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
 
 type Jogo = {
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
-  placar: string | null; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa; linhas?: Linha[]; linhasCasa?: Linha[]; linhasFora?: Linha[] } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
+  placar: string | null; odds?: Record<"casa" | "empate" | "fora", { odd: number; casa: string } | null>; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa; linhas?: Linha[]; linhasCasa?: Linha[]; linhasFora?: Linha[] } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
 };
 
 const traduz = (d: string) =>
@@ -112,6 +112,9 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div key={k} className={`rounded-lg border p-2 ${j.percent[k] === j.melhor && j.melhor > 0 ? "border-accent bg-accent/15" : "border-border"}`}>
                       <div className="truncate text-xs text-muted-foreground">{n}</div>
                       <div className="font-display text-2xl">{j.percent[k]}%</div>
+                      {j.odds?.[k] ? (
+                        <div className="text-xs"><strong>@{j.odds[k]!.odd.toFixed(2).replace(".", ",")}</strong> <span className="text-muted-foreground">{j.odds[k]!.casa}</span></div>
+                      ) : <div className="text-xs text-muted-foreground">sem odd</div>}
                     </div>
                   ))}
                 </div>

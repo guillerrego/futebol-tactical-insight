@@ -1,4 +1,5 @@
 import { calcularMercados } from "./mercados";
+import { melhoresOdds } from "./odds";
 import { mercadosPrincipais, previsaoGols } from "./principais";
 import { IDS as LIGAS, salvarResultados, buscarUltimos, ultimosDosTimes } from "./ultimos.server";
 
@@ -46,7 +47,7 @@ export async function handleJogos(request: Request, forcar = false) {
     const temIds = salvos.every((r) => (r.payload as any)?.casaId);
     // Atualização só às 00:00 e 12:00 (agendada); fora disso lê do banco.
     void antigo;
-    if (temIds && !forcar && salvos.every((r) => (r.payload as any)?.desfalques)) {
+    if (temIds && !forcar && salvos.every((r) => (r.payload as any)?.desfalques && (r.payload as any)?.odds)) {
       const jogos = salvos.map((r) => r.payload as any).sort((a, b) => b.melhor - a.melhor);
       const finais = await comUltimos(jogos);
       if (data >= hoje && finais.some((j) => !j.palpites)) await salvarPalpites(finais);
@@ -62,6 +63,7 @@ export async function handleJogos(request: Request, forcar = false) {
       const raw = (await api(`predictions?fixture=${f.fixture.id}`).catch(() => null))?.response?.[0];
       const p = raw?.predictions;
       const inj = (await api(`injuries?fixture=${f.fixture.id}`).catch(() => null))?.response ?? [];
+      const oddsRaw = (await api(`odds?fixture=${f.fixture.id}`).catch(() => null))?.response?.[0];
       const desf = (id: number) => inj.filter((x: any) => x.team?.id === id).map((x: any) => ({ nome: x.player?.name, motivo: x.player?.reason }));
       const num = (v: unknown) => Number(String(v ?? "").replace("%", "")) || 0;
       const h = raw?.teams?.home?.league?.goals, a = raw?.teams?.away?.league?.goals;
@@ -76,7 +78,7 @@ export async function handleJogos(request: Request, forcar = false) {
         casa: f.teams.home.name, casaLogo: f.teams.home.logo, fora: f.teams.away.name, foraLogo: f.teams.away.logo,
         placar: f.goals.home === null ? null : `${f.goals.home} × ${f.goals.away}`,
         lc, lf, desfalques: { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) },
-        percent, dica: p?.advice ?? null, gols: p?.under_over ?? null,
+        percent, odds: melhoresOdds(oddsRaw), dica: p?.advice ?? null, gols: p?.under_over ?? null,
         mercados: calcularMercados(raw, f.teams.home.name, f.teams.away.name),
         melhor: Math.max(percent.casa, percent.empate, percent.fora),
       };
