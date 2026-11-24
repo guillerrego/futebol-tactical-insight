@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ev } from "@/lib/odds";
 
 type Linha = { linha: number; mais: number; menos: number };
 function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
@@ -112,9 +113,9 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div key={k} className={`rounded-lg border p-2 ${j.percent[k] === j.melhor && j.melhor > 0 ? "border-accent bg-accent/15" : "border-border"}`}>
                       <div className="truncate text-xs text-muted-foreground">{n}</div>
                       <div className="font-display text-2xl">{j.percent[k]}%</div>
-                      {j.odds?.[k] ? (
-                        <div className="text-xs"><strong>@{j.odds[k]!.odd.toFixed(2).replace(".", ",")}</strong> <span className="text-muted-foreground">{j.odds[k]!.casa}</span></div>
-                      ) : <div className="text-xs text-muted-foreground">sem odd</div>}
+                      {j.odds?.[k] && ev(j.percent[k], j.odds[k]!.odd) > 0 && (
+                        <div className="mt-1 rounded bg-primary px-1 text-xs text-primary-foreground"><strong>@{j.odds[k]!.odd.toFixed(2).replace(".", ",")}</strong> {j.odds[k]!.casa} · EV+{ev(j.percent[k], j.odds[k]!.odd)}%</div>
+                      )}
                     </div>
                   ))}
                 </div>

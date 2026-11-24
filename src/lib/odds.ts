@@ -15,3 +15,6 @@ export function melhoresOdds(resp: any): MelhoresOdds {
   }
   return out;
 }
+
+/** Valor esperado (%) de apostar 1 na odd com a chance estimada. Positivo = EV+. */
+export const ev = (probPct: number, odd: number) => Math.round((probPct / 100 * odd - 1) * 100);

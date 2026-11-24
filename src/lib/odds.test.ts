@@ -12,3 +12,11 @@ describe("melhoresOdds", () => {
     expect(r.fora).toEqual({ odd: 6.5, casa: "Betano" });
   });
 });
+
+import { ev } from "./odds";
+describe("ev", () => {
+  it("é positivo só quando chance × odd passa de 1", () => {
+    expect(ev(80, 1.4)).toBe(12);
+    expect(ev(70, 1.4)).toBe(-2);
+  });
+});
