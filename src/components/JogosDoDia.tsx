@@ -128,14 +128,14 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                         <strong>Gols na partida:</strong> cerca de <span className="font-display text-xl">{j.previsaoGols.total}</span>
                         {" "}· mais provável entre <strong>{j.previsaoGols.min}</strong> e <strong>{j.previsaoGols.max}</strong> gols ({j.previsaoGols.chance}%)
                       </p>
-                      {j.previsaoGols.linhas && <Linhas l={j.previsaoGols.linhas} odds={j.oddsMercados} chave={(lado, n) => `${lado} de ${n} gols`} />}
+                      {j.previsaoGols.linhas && <Linhas l={j.previsaoGols.linhas} />}
                       <div className="mt-2 grid grid-cols-2 gap-2">
                         {([[j.casa, j.previsaoGols.timeCasa, j.previsaoGols.linhasCasa], [j.fora, j.previsaoGols.timeFora, j.previsaoGols.linhasFora]] as const).map(([nome, f, ls]) => f && (
                           <div key={nome} className="rounded border border-border p-2 text-sm">
                             <div className="truncate text-xs text-muted-foreground">{nome}</div>
                             <div><span className="font-display text-xl">{f.provavel}</span> gol{f.provavel === 1 ? "" : "s"} (mais provável)</div>
                             <div className="text-xs text-muted-foreground">entre {f.min} e {f.max} ({f.chance}%) · média {f.media}</div>
-                            {ls && <Linhas l={ls} pequeno odds={j.oddsMercados} chave={(lado, n) => `${nome}: ${lado} de ${n}`} />}
+                            {ls && <Linhas l={ls} pequeno />}
                           </div>
                         ))}
                       </div>
