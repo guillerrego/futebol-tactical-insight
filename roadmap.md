@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Analisar oportunidades com IA cruzando desfalques, mando, temporada e formações mais utilizadas, respeitando os limites dos mercados
 - [x] Conferir automaticamente resultados de apostas somente após duas horas do início de cada jogo, inclusive placares já salvos
 - [x] Atualizar automaticamente a lista de jogos e mercados (30s) e as estatísticas dos palpites (5 min), além das apostas
 - [x] Atualizar automaticamente a lista e o balanço das apostas a cada 30 segundos e ao voltar à página, mantendo o resultado informado pelo usuário

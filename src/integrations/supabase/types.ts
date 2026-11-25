@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      analises_futebol_cache: {
+        Row: {
+          atualizado_em: string
+          chave: string
+          resposta: Json
+        }
+        Insert: {
+          atualizado_em?: string
+          chave: string
+          resposta: Json
+        }
+        Update: {
+          atualizado_em?: string
+          chave?: string
+          resposta?: Json
+        }
+        Relationships: []
+      }
       apostas: {
         Row: {
           criado_em: string

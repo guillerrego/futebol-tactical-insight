@@ -78,6 +78,8 @@ export async function handleJogos(request: Request, forcar = false) {
         casa: f.teams.home.name, casaLogo: f.teams.home.logo, fora: f.teams.away.name, foraLogo: f.teams.away.logo,
         placar: f.goals.home === null ? null : `${f.goals.home} × ${f.goals.away}`,
         lc, lf, desfalques: { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) },
+        dadosColetadosEm: new Date().toISOString(),
+        contextoEstatistico: { casa: raw?.teams?.home?.league ?? null, fora: raw?.teams?.away?.league ?? null },
         percent, oddsV: 2, oddsMercados: oddsMercados(oddsRaw, f.teams.home.name, f.teams.away.name), dica: p?.advice ?? null, gols: p?.under_over ?? null,
         mercados: calcularMercados(raw, f.teams.home.name, f.teams.away.name),
         melhor: Math.max(percent.casa, percent.empate, percent.fora),

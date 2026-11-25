@@ -8,6 +8,7 @@ import { ApostaDialog } from "./ApostaDialog";
 import type { SelecaoAposta } from "@/lib/apostas";
 import { mostrarOdd, oddDaProb } from "@/lib/odd";
 import { incluirAmbosMarcam } from "@/lib/ambos-marcam";
+import { AnalisePartida } from "./AnalisePartida";
 
 type Linha = { linha: number; mais: number; menos: number };
 function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
@@ -77,6 +78,7 @@ function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
 
 type Jogo = {
   lc?: number; lf?: number;
+  contextoEstatistico?: unknown; dadosColetadosEm?: string;
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
   placar: string | null; oddsMercados?: Record<string, { odd: number; casa: string }>; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa; linhas?: Linha[]; linhasCasa?: Linha[]; linhasFora?: Linha[] } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
 };
@@ -227,6 +229,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   )}
                 </div>
                 {j.dica && <p className="mt-3 text-sm"><strong>Dica:</strong> {traduz(j.dica)}{j.gols ? ` · Gols: ${j.gols.startsWith("-") ? "menos de " + j.gols.slice(1) : "mais de " + j.gols.replace("+", "")}` : ""}</p>}
+                <AnalisePartida jogo={j} />
               </article>
             );
           })}
