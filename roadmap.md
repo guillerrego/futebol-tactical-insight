@@ -1,5 +1,6 @@
 # Roadmap
-- [x] Avisar oportunidades somente dentro do app com sinal verde; sem notificações externas
+- [ ] Selecionar oportunidades da IA com odds entre 1,29 e 1,80 — aguarda confirmação do tipo de odd para não conflitar com os mínimos de probabilidade
+- [x] Avisos de oportunidades somente dentro do app; sem notificações externas
 - [x] Analisar oportunidades com IA cruzando desfalques, mando, temporada e formações mais utilizadas, respeitando os limites dos mercados
 - [x] Conferir automaticamente resultados de apostas somente após duas horas do início de cada jogo, inclusive placares já salvos
 - [x] Atualizar automaticamente a lista de jogos e mercados (30s) e as estatísticas dos palpites (5 min), além das apostas
