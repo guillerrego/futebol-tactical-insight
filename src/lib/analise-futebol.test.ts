@@ -35,13 +35,13 @@ describe("mando de campo", () => {
 });
 
 describe("faixa da odd calculada para a IA", () => {
-  it("inclui o limite inferior 1,29, mas não admite uma odd menor por arredondamento", () => {
-    expect(oddNaFaixaDaIA(100 / 1.29)).toBe(true);
-    expect(oddNaFaixaDaIA(100 / 1.289)).toBe(false);
+  it("inclui o limite inferior 1,15, mas não admite uma odd menor por arredondamento", () => {
+    expect(oddNaFaixaDaIA(100 / 1.15)).toBe(true);
+    expect(oddNaFaixaDaIA(100 / 1.149)).toBe(false);
   });
-  it("inclui o limite superior 1,80, mas rejeita odds maiores", () => {
-    expect(oddNaFaixaDaIA(100 / 1.80)).toBe(true);
-    expect(oddNaFaixaDaIA(100 / 1.801)).toBe(false);
+  it("inclui o limite superior 1,55, mas rejeita odds maiores", () => {
+    expect(oddNaFaixaDaIA(100 / 1.55)).toBe(true);
+    expect(oddNaFaixaDaIA(100 / 1.551)).toBe(false);
   });
   it("mantém o mínimo de 75% mesmo quando uma probabilidade menor tem odd na faixa", () => {
     expect(oportunidadesDaIA({ mercados: [
@@ -49,12 +49,12 @@ describe("faixa da odd calculada para a IA", () => {
       { nome: "A ou empate", prob: 75 },
       { nome: "Vitória A", prob: 77 },
       { nome: "B ou empate", prob: 78 },
-    ] })).toEqual([{ nome: "Vitória A", prob: 77 }, { nome: "A ou empate", prob: 75 }]);
+    ] })).toEqual([{ nome: "B ou empate", prob: 78 }, { nome: "Vitória A", prob: 77 }, { nome: "A ou empate", prob: 75 }]);
   });
-  it("não reduz o mínimo de 85% para encaixar gols principais na faixa", () => {
+  it("mantém o mínimo de 85% para gols principais, que só cabem até a odd 1,15", () => {
     expect(oportunidadesDaIA({ mercados: [{ nome: "Mais de 2.5 gols", prob: 76 }], principais: [
       { nome: "Menos de 4.5 gols", prob: 85 }, { nome: "A marca", prob: 77 },
-    ] })).toEqual([]);
+    ] })).toEqual([{ nome: "Menos de 4.5 gols", prob: 85 }]);
   });
   it("filtra antes de limitar e não muda os mercados públicos", () => {
     const jogo = { mercados: [99, 98, 97, 96, 95, 76].map((prob) => ({ nome: `Dupla chance ${prob}`, prob })) };

@@ -19,7 +19,7 @@ export const respostaAnaliseSchema = z.object({
 });
 export type RespostaAnalise = z.infer<typeof respostaAnaliseSchema>;
 
-export const FAIXA_ODDS_IA = { minima: 1.29, maxima: 1.80 } as const;
+export const FAIXA_ODDS_IA = { minima: 1.15, maxima: 1.55 } as const;
 
 /** Compare unrounded probabilities so display rounding cannot admit an out-of-range odd. */
 export function oddNaFaixaDaIA(prob: number) {
