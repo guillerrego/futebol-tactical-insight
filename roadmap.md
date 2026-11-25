@@ -1,5 +1,5 @@
 # Roadmap
-- [ ] Selecionar oportunidades da IA com odds entre 1,29 e 1,80 — aguarda confirmação do tipo de odd para não conflitar com os mínimos de probabilidade
+- [x] Selecionar oportunidades da IA com odd calculada da probabilidade entre 1,29 e 1,80, sem reduzir os mínimos de 75% e 85%
 - [x] Avisos de oportunidades somente dentro do app; sem notificações externas
 - [x] Analisar oportunidades com IA cruzando desfalques, mando, temporada e formações mais utilizadas, respeitando os limites dos mercados
 - [x] Conferir automaticamente resultados de apostas somente após duas horas do início de cada jogo, inclusive placares já salvos

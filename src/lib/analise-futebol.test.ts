@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { oportunidadesElegiveis, perfilNoMando, validarOportunidades, serializarContexto } from "./analise-futebol";
+import { oportunidadesElegiveis, oportunidadesDaIA, oddNaFaixaDaIA, contextoDaAnalise, perfilNoMando, validarOportunidades, serializarContexto } from "./analise-futebol";
 import { resumoUltimos } from "./ultimos";
 
 describe("oportunidades da análise", () => {
@@ -31,5 +31,44 @@ describe("mando de campo", () => {
   });
   it("não transforma falta de histórico em média zero", () => {
     expect(perfilNoMando(undefined, true, "2026-11-25T20:00:00Z")).toMatchObject({ amostra: 0, golsFeitos: null, golsSofridos: null });
+  });
+});
+
+describe("faixa da odd calculada para a IA", () => {
+  it("inclui o limite inferior 1,29, mas não admite uma odd menor por arredondamento", () => {
+    expect(oddNaFaixaDaIA(100 / 1.29)).toBe(true);
+    expect(oddNaFaixaDaIA(100 / 1.289)).toBe(false);
+  });
+  it("inclui o limite superior 1,80, mas rejeita odds maiores", () => {
+    expect(oddNaFaixaDaIA(100 / 1.80)).toBe(true);
+    expect(oddNaFaixaDaIA(100 / 1.801)).toBe(false);
+  });
+  it("mantém o mínimo de 75% mesmo quando uma probabilidade menor tem odd na faixa", () => {
+    expect(oportunidadesDaIA({ mercados: [
+      { nome: "Ambos marcam: sim", prob: 74 },
+      { nome: "A ou empate", prob: 75 },
+      { nome: "Vitória A", prob: 77 },
+      { nome: "B ou empate", prob: 78 },
+    ] })).toEqual([{ nome: "Vitória A", prob: 77 }, { nome: "A ou empate", prob: 75 }]);
+  });
+  it("não reduz o mínimo de 85% para encaixar gols principais na faixa", () => {
+    expect(oportunidadesDaIA({ mercados: [{ nome: "Mais de 2.5 gols", prob: 76 }], principais: [
+      { nome: "Menos de 4.5 gols", prob: 85 }, { nome: "A marca", prob: 77 },
+    ] })).toEqual([]);
+  });
+  it("filtra antes de limitar e não muda os mercados públicos", () => {
+    const jogo = { mercados: [99, 98, 97, 96, 95, 76].map((prob) => ({ nome: `Dupla chance ${prob}`, prob })) };
+    expect(oportunidadesElegiveis(jogo).map((m) => m.prob)).toEqual([99, 98, 97, 96, 95]);
+    expect(oportunidadesDaIA(jogo)).toEqual([{ nome: "Dupla chance 76", prob: 76 }]);
+  });
+  it("envia só mercados compatíveis à IA e rejeita nomes fora da faixa na resposta", () => {
+    const mercados = [{ nome: "A ou empate", prob: 90 }, { nome: "Vitória A", prob: 76 }];
+    const contexto = contextoDaAnalise({ casa: "A", fora: "B", hora: "2026-11-26T20:00:00Z", status: "NS", mercados });
+    expect(contexto.oportunidades).toEqual([{ nome: "Vitória A", prob: 76 }]);
+    const resposta = validarOportunidades({ resumo: "", mando: "", perfilCasa: "", perfilFora: "", desfalques: "", riscos: [], oportunidades: mercados.map((m) => ({ nome: m.nome, motivo: "" })) }, mercados);
+    expect(resposta.oportunidades.map((m) => m.nome)).toEqual(["Vitória A"]);
+  });
+  it("rejeita probabilidades inválidas", () => {
+    for (const prob of [0, -1, NaN, Infinity, 101]) expect(oddNaFaixaDaIA(prob)).toBe(false);
   });
 });

@@ -19,7 +19,14 @@ export const respostaAnaliseSchema = z.object({
 });
 export type RespostaAnalise = z.infer<typeof respostaAnaliseSchema>;
 
-export function oportunidadesElegiveis(j: Pick<DadosAnalise, "mercados" | "principais">) {
+export const FAIXA_ODDS_IA = { minima: 1.29, maxima: 1.80 } as const;
+
+/** Compare unrounded probabilities so display rounding cannot admit an out-of-range odd. */
+export function oddNaFaixaDaIA(prob: number) {
+  return Number.isFinite(prob) && prob >= 100 / FAIXA_ODDS_IA.maxima && prob <= 100 / FAIXA_ODDS_IA.minima;
+}
+
+function mercadosQualificados(j: Pick<DadosAnalise, "mercados" | "principais">) {
   const nomes = new Map<string, Mercado>();
   // Gols individuais e totais precisam vir do cálculo que cruza desfalques.
   for (const m of j.principais ?? []) {
@@ -29,7 +36,16 @@ export function oportunidadesElegiveis(j: Pick<DadosAnalise, "mercados" | "princ
     const golsPrincipais = /\bmarca\b|^(Mais|Menos) de .+ gols$|: (Mais|Menos) de/.test(m.nome);
     if (!golsPrincipais && Number.isFinite(m.prob) && m.prob >= 75 && m.prob <= 99 && !nomes.has(m.nome)) nomes.set(m.nome, m);
   }
-  return [...nomes.values()].sort((a, b) => b.prob - a.prob).slice(0, 5);
+  return [...nomes.values()].sort((a, b) => b.prob - a.prob);
+}
+
+export function oportunidadesElegiveis(j: Pick<DadosAnalise, "mercados" | "principais">) {
+  return mercadosQualificados(j).slice(0, 5);
+}
+
+export function oportunidadesDaIA(j: Pick<DadosAnalise, "mercados" | "principais">) {
+  // Apply the requested range before the limit, without changing public recommendations.
+  return mercadosQualificados(j).filter((m) => oddNaFaixaDaIA(m.prob)).slice(0, 5);
 }
 
 export function perfilNoMando(u: Ultimos | undefined, mandante: boolean, hora: string) {
@@ -51,7 +67,8 @@ export function contextoDaAnalise(j: DadosAnalise) {
     desfalques: j.desfalques ?? null,
     estatisticasTemporada: j.contextoEstatistico ?? null,
     coletadoEm: j.dadosColetadosEm ?? null,
-    oportunidades: oportunidadesElegiveis(j),
+    criterios: { odd: { ...FAIXA_ODDS_IA, origem: "100 dividido pela probabilidade em porcentagem; não é cotação da casa" }, probabilidadeMinima: 75, probabilidadeMinimaGolsPrincipais: 85 },
+    oportunidades: oportunidadesDaIA(j),
     limitacoes: ["Amostra de até 7 partidas; mando filtrado dentro dessa amostra.",
       "Perfil de gols não comprova posse, pressão, formação ou estilo tático.",
       "Lista vazia de desfalques não confirma elenco completo; não há escalação confirmada.",
@@ -60,7 +77,7 @@ export function contextoDaAnalise(j: DadosAnalise) {
 }
 
 export function validarOportunidades(resposta: RespostaAnalise, permitidas: Mercado[]): RespostaAnalise {
-  const nomes = new Set(permitidas.map((m) => m.nome));
+  const nomes = new Set(permitidas.filter((m) => oddNaFaixaDaIA(m.prob)).map((m) => m.nome));
   return { ...resposta, oportunidades: resposta.oportunidades.filter((m) => nomes.has(m.nome)).slice(0, 5), riscos: resposta.riscos.slice(0, 4) };
 }
 
