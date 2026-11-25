@@ -38,3 +38,4 @@ use the editor.
 - Build football AI context from saved statistics and pre-kickoff history with venue-specific samples; only approved threshold-qualified markets may be recommended, because generated prose must not invent probabilities or tactical facts.
 - Generate football AI analyses only on authenticated explicit actions, reuse a content-hashed internal cache, and persist terminal gateway blocks there; this protects paid inference without making public match statistics require login.
 - Fetch match status, injuries and season venue/formation statistics only during explicit AI analysis, caching enrichment for one hour; this gives the analyst source-backed context without adding football API traffic to list polling.
+- Derive visual opportunity signals in browser-safe helpers from the existing eligible markets and pre-kickoff status, without triggering AI calls; this keeps alerts distinct from paid analysis and avoids new source requests.

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { TicketPlus, Wallet } from "lucide-react";
@@ -9,6 +9,7 @@ import type { SelecaoAposta } from "@/lib/apostas";
 import { mostrarOdd, oddDaProb } from "@/lib/odd";
 import { incluirAmbosMarcam } from "@/lib/ambos-marcam";
 import { AnalisePartida } from "./AnalisePartida";
+import { SinalOportunidade } from "./SinalOportunidade";
 
 type Linha = { linha: number; mais: number; menos: number };
 function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
@@ -88,6 +89,14 @@ const traduz = (d: string) =>
     .replace("Combo", "Combinado").replace("and target", "e").replace("goals", "gols").replace("Under", "Menos de").replace("Over", "Mais de");
 
 export function JogosDoDia({ comData = true }: { comData?: boolean }) {
+  const [agora, setAgora] = useState<number | null>(null);
+  useEffect(() => {
+    const atualizar = () => setAgora(Date.now());
+    atualizar();
+    const timer = window.setInterval(atualizar, INTERVALO_JOGOS_MS);
+    window.addEventListener("focus", atualizar);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", atualizar); };
+  }, []);
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const [data, setData] = useState(hoje);
   const [selecao, setSelecao] = useState<{ fixture_id: number; jogo: string; mercado: string; probabilidade: number } | null>(null);
@@ -162,6 +171,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   <span className="text-accent">×</span>
                   <span className="flex items-center gap-2 text-right">{j.fora}<img src={j.foraLogo} alt="" className="h-6 w-6" /></span>
                 </div>
+                <SinalOportunidade jogo={j} agora={agora} />
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   {opcoes.map(([k, n]) => (
                     <div key={k} className={`rounded-lg border p-2 ${j.percent[k] === j.melhor && j.melhor > 0 ? "border-accent bg-accent/15" : "border-border"}`}>
