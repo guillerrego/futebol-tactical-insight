@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ContaApostasProvider } from "@/components/ContaApostas";
 import { BilheteProvider } from "@/components/Bilhete";
+import { AnalisesProvider } from "@/components/AnalisesProvider";
 
 function NotFoundComponent() {
   return (
@@ -127,7 +128,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <ContaApostasProvider><BilheteProvider><Outlet /></BilheteProvider></ContaApostasProvider>
+      <ContaApostasProvider><AnalisesProvider><BilheteProvider><Outlet /></BilheteProvider></AnalisesProvider></ContaApostasProvider>
     </QueryClientProvider>
   );
 }

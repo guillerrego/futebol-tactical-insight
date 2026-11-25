@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Reunir oportunidades da IA no início do app, reapresentando análises recentes e permitindo solicitar novas análises
 - [x] Selecionar oportunidades da IA com odd calculada da probabilidade entre 1,15 e 1,55, sem reduzir os mínimos de 75% e 85%
 - [x] Avisos de oportunidades somente dentro do app; sem notificações externas
 - [x] Analisar oportunidades com IA cruzando desfalques, mando, temporada e formações mais utilizadas, respeitando os limites dos mercados

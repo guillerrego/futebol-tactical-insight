@@ -4,9 +4,9 @@ import { BrainCircuit, LoaderCircle, ShieldAlert, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { analisarPartida } from "@/lib/analise-futebol.functions";
-import { contextoDaAnalise, type DadosAnalise, type RespostaAnalise } from "@/lib/analise-futebol";
+import { contextoDaAnalise, type DadosAnalise } from "@/lib/analise-futebol";
 import { oddDaProb } from "@/lib/odd";
-import type { Mercado } from "@/lib/mercados";
+import { useAnalises } from "./AnalisesProvider";
 
 export function AnalisePartida({ jogo }: { jogo: DadosAnalise & { id: number } }) {
   const analisar = useServerFn(analisarPartida);
@@ -14,7 +14,8 @@ export function AnalisePartida({ jogo }: { jogo: DadosAnalise & { id: number } }
   const [ocupado, setOcupado] = useState(false);
   const [entrar, setEntrar] = useState(false);
   const [erro, setErro] = useState("");
-  const [resposta, setResposta] = useState<{ analise: RespostaAnalise; mercados: Mercado[]; geradaEm: string } | null>(null);
+  const { analises, registrar } = useAnalises();
+  const resposta = analises[jogo.id];
   const contexto = contextoDaAnalise(jogo);
   async function gerar() {
     if (!userId) { setEntrar(true); return; }
@@ -22,7 +23,7 @@ export function AnalisePartida({ jogo }: { jogo: DadosAnalise & { id: number } }
     try {
       const r = await analisar({ data: { fixtureId: jogo.id } });
       if ("erro" in r) setErro(r.erro);
-      else setResposta(r);
+      else registrar(jogo.id, r);
     } catch { setErro("Não foi possível concluir a análise. Confira sua conexão e sua conta."); }
     finally { setOcupado(false); }
   }

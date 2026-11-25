@@ -9,7 +9,7 @@ import type { SelecaoAposta } from "@/lib/apostas";
 import { mostrarOdd, oddDaProb } from "@/lib/odd";
 import { incluirAmbosMarcam } from "@/lib/ambos-marcam";
 import { AnalisePartida } from "./AnalisePartida";
-import { SinalOportunidade } from "./SinalOportunidade";
+import { OportunidadesInicio } from "./OportunidadesInicio";
 
 type Linha = { linha: number; mais: number; menos: number };
 function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
@@ -149,6 +149,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
             <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="field mx-auto w-48" />
           </div>
         )}
+        {!comData && <OportunidadesInicio jogos={jogos ?? []} agora={agora} carregando={consulta.isPending} />}
         {erro && <p className="text-center text-destructive">{erro}</p>}
         {!jogos && !erro && <p className="animate-pulse text-center text-muted-foreground">Calculando probabilidades…</p>}
         {jogos?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo dos seus campeonatos nesta data.</p>}
@@ -156,7 +157,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
           {jogos?.map((j) => {
             const opcoes = [["casa", j.casa], ["empate", "Empate"], ["fora", j.fora]] as const;
             return (
-              <article key={j.id} className="rounded-2xl border border-border bg-card p-5 text-card-foreground">
+              <article id={`jogo-${j.id}`} key={j.id} className="scroll-mt-4 rounded-2xl border border-border bg-card p-5 text-card-foreground">
                 <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span>{j.liga}</span>
                   <span className="flex items-center gap-2">
@@ -171,7 +172,6 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   <span className="text-accent">×</span>
                   <span className="flex items-center gap-2 text-right">{j.fora}<img src={j.foraLogo} alt="" className="h-6 w-6" /></span>
                 </div>
-                <SinalOportunidade jogo={j} agora={agora} />
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   {opcoes.map(([k, n]) => (
                     <div key={k} className={`rounded-lg border p-2 ${j.percent[k] === j.melhor && j.melhor > 0 ? "border-accent bg-accent/15" : "border-border"}`}>
