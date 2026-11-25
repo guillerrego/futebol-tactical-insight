@@ -1,7 +1,5 @@
 # Roadmap
-- [ ] Notificações de oportunidades no celular — aguarda conexão do Firebase Cloud Messaging com notificações web
-- [ ] Registrar o celular com permissão do usuário e guardar o destino com acesso privado
-- [ ] Enviar oportunidades antes do início sem repetir avisos e verificar entrega em um aparelho autorizado
+- [x] Avisar oportunidades somente dentro do app com sinal verde; sem notificações externas
 - [x] Analisar oportunidades com IA cruzando desfalques, mando, temporada e formações mais utilizadas, respeitando os limites dos mercados
 - [x] Conferir automaticamente resultados de apostas somente após duas horas do início de cada jogo, inclusive placares já salvos
 - [x] Atualizar automaticamente a lista de jogos e mercados (30s) e as estatísticas dos palpites (5 min), além das apostas
