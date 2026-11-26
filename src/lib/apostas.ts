@@ -41,6 +41,12 @@ export function balançoApostas(apostas: Aposta[]) {
     return b;
   }, { apostado: 0, retorno: 0, lucro: 0, ganhos: 0, perdas: 0, pendente: 0, quantidadePendente: 0 });
 }
+/** Recorta apenas os cálculos; o histórico completo continua disponível. */
+export function apostasDoPeriodo<T extends Pick<Aposta, "criado_em">>(apostas: T[], inicio: string | null): T[] {
+  if (!inicio) return apostas;
+  const limite = Date.parse(inicio);
+  return apostas.filter((a) => Date.parse(a.criado_em) >= limite);
+}
 /** Tipo do mercado, sem nomes de times, para agrupar o desempenho. */
 export function tipoMercado(a: Pick<Aposta, "mercado" | "pernas">) {
   if (Array.isArray(a.pernas)) return "Múltipla";

@@ -8,7 +8,8 @@ import { EntrarApostas, SairApostas, useContaApostas } from "@/components/ContaA
 import { ApostaDialog } from "@/components/ApostaDialog";
 import { INTERVALO_APOSTAS_MS, opcoesDeAtualizacao } from "@/lib/atualizacao";
 import { listarApostas, alterarResultado, excluirAposta } from "@/lib/apostas.functions";
-import { balançoApostas, desempenhoPor, tipoMercado, dinheiro, resultadoAposta, nomesStatus, type Aposta, type StatusAposta } from "@/lib/apostas";
+import { balançoApostas, apostasDoPeriodo, desempenhoPor, tipoMercado, dinheiro, resultadoAposta, nomesStatus, type Aposta, type StatusAposta } from "@/lib/apostas";
+import { lerInicioEstatisticas } from "@/lib/estatisticas.functions";
 
 export const Route = createFileRoute("/apostas")({
   head: () => ({ meta: [
@@ -36,6 +37,8 @@ function ApostasPage() {
 
 function ApostasLista({ userId }: { userId: string }) {
   const listar = useServerFn(listarApostas);
+  const lerInicio = useServerFn(lerInicioEstatisticas);
+  const periodo = useQuery({ queryKey: ["estatisticas-inicio", userId], queryFn: () => lerInicio(), ...opcoesDeAtualizacao });
   const alterar = useServerFn(alterarResultado);
   const excluir = useServerFn(excluirAposta);
   const queryClient = useQueryClient();
@@ -61,16 +64,19 @@ function ApostasLista({ userId }: { userId: string }) {
     catch { setErro("Não foi possível excluir a aposta."); }
     finally { setOcupado(false); }
   }
-  if (consulta.isPending) return <p className="text-center">Carregando apostas…</p>;
-  if (!consulta.data) return <div className="text-center"><p role="alert" className="text-destructive">Não foi possível carregar suas apostas.</p><Button variant="outline" onClick={() => consulta.refetch()}>Tentar novamente</Button></div>;
+  if (consulta.isPending || periodo.isPending) return <p className="text-center">Carregando apostas…</p>;
+  if (!consulta.data || periodo.isError) return <div className="text-center"><p role="alert" className="text-destructive">Não foi possível carregar suas apostas.</p><Button variant="outline" onClick={() => { void consulta.refetch(); void periodo.refetch(); }}>Tentar novamente</Button></div>;
   const apostas = consulta.data;
-  const b = balançoApostas(apostas);
+  const apostasPeriodo = apostasDoPeriodo(apostas, periodo.data ?? null);
+  const b = balançoApostas(apostasPeriodo);
+  const pendentesHistorico = apostas.filter((a) => a.status === "pendente").length;
   return <>
+    {periodo.data && <p className="mb-3 text-sm text-muted-foreground">Estatísticas desde {new Date(periodo.data).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>}
     <section className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Balanço de apostas">
       {[["Ganhos líquidos", b.ganhos, "text-primary"], ["Perdas", b.perdas, "text-destructive"], ["Saldo líquido", b.lucro, b.lucro < 0 ? "text-destructive" : "text-primary"], ["Total apostado", b.apostado, "text-foreground"], ["Retorno recebido", b.retorno, "text-foreground"], ["Em aberto", b.pendente, "text-muted-foreground"]].map(([nome, valor, cor]) => <div key={nome} className="rounded-lg border border-border bg-card p-4"><p className="text-xs text-muted-foreground">{nome}</p><p className={`mt-1 font-display text-3xl ${cor}`}>{dinheiro(Number(valor))}</p></div>)}
     </section>
-    <Desempenho apostas={apostas} />
-    <div className="my-6 flex items-center justify-between gap-2"><h2 className="font-display text-2xl">Histórico de apostas</h2><span className="flex items-center gap-2 text-xs text-muted-foreground">{apostas.length} registros · {b.quantidadePendente} pendentes<Button size="sm" variant="outline" disabled={consulta.isFetching} onClick={() => consulta.refetch()}><RefreshCw className={consulta.isFetching ? "animate-spin" : undefined} />Atualizar</Button></span></div>
+    <Desempenho apostas={apostasPeriodo} />
+    <div className="my-6 flex items-center justify-between gap-2"><h2 className="font-display text-2xl">Histórico de apostas</h2><span className="flex items-center gap-2 text-xs text-muted-foreground">{apostas.length} registros · {pendentesHistorico} pendentes<Button size="sm" variant="outline" disabled={consulta.isFetching} onClick={() => consulta.refetch()}><RefreshCw className={consulta.isFetching ? "animate-spin" : undefined} />Atualizar</Button></span></div>
     {erro && <p role="alert" className="mb-3 text-destructive">{erro}</p>}
     {apostas.length === 0 && <div className="space-y-3 py-8 text-center"><Ticket className="mx-auto h-8 w-8 text-muted-foreground" /><p className="text-muted-foreground">Nenhuma aposta registrada.</p><Button asChild variant="outline"><Link to="/jogos">Ver mercados</Link></Button></div>}
     <div className="space-y-3">{apostas.map((a) => {
