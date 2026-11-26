@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { INTERVALO_ESTATISTICAS_MS, opcoesDeAtualizacao } from "@/lib/atualizacao";
 import { INICIO_ESTATISTICAS_PALPITES } from "@/lib/acertos";
 import { Prob } from "@/components/Prob";
+import { consultarAcertosIA } from "@/lib/acertos.functions";
 
 const inicioFormatado = INICIO_ESTATISTICAS_PALPITES.split("-").reverse().join("/");
 
@@ -10,9 +12,9 @@ export const Route = createFileRoute("/acertos")({
   head: () => ({
     meta: [
       { title: "Estatísticas dos palpites — Craque IA" },
-      { name: "description", content: `Taxa de acerto dos palpites principais (85%+) desde ${inicioFormatado}.` },
+      { name: "description", content: `Taxa de acerto dos palpites enviados pela IA desde ${inicioFormatado}.` },
       { property: "og:title", content: "Estatísticas dos palpites — Craque IA" },
-      { property: "og:description", content: `Acompanhe os acertos dos palpites de gols desde ${inicioFormatado}.` },
+      { property: "og:description", content: `Acompanhe somente os palpites enviados pela IA desde ${inicioFormatado}.` },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -20,23 +22,12 @@ export const Route = createFileRoute("/acertos")({
   component: Acertos,
 });
 
-type Item = { nome: string; prob: number; ok: boolean };
-type Dados = {
-  total: number; acertos: number; taxa: number; pendentes: number;
-  faixa: { total: number; acertos: number; taxa: number };
-  mercados: { nome: string; total: number; acertos: number; taxa: number }[];
-  detalhes: { data: string; liga: string; casa: string; fora: string; placar: string; itens: Item[]; naFaixa: boolean | null }[];
-};
-
 function Acertos() {
+  const consultar = useServerFn(consultarAcertosIA);
   // A taxa de acerto se renova sozinha a cada 5 minutos, e ao voltar para a aba.
   const consulta = useQuery({
-    queryKey: ["acertos"],
-    queryFn: async () => {
-      const r = await fetch("/api/acertos");
-      if (!r.ok) throw new Error("Falha ao carregar as estatísticas.");
-      return (await r.json()) as Dados;
-    },
+    queryKey: ["acertos-ia"],
+    queryFn: () => consultar(),
     refetchInterval: INTERVALO_ESTATISTICAS_MS,
     ...opcoesDeAtualizacao,
     retry: 1,
@@ -49,7 +40,7 @@ function Acertos() {
         <header className="mb-6 text-center">
           <Link to="/" className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</Link>
           <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-6xl">Estatísticas dos palpites</h1>
-          <p className="mt-3 text-muted-foreground">Acertos dos mercados principais (85%+) desde {inicioFormatado}.</p>
+          <p className="mt-3 text-muted-foreground">Palpites enviados pela IA desde {inicioFormatado}.</p>
         </header>
         {erro && <p className="text-center text-destructive">Não foi possível carregar.</p>}
         {!d && !erro && <p className="text-center text-muted-foreground">Carregando…</p>}
@@ -57,8 +48,8 @@ function Acertos() {
           <>
             <div className="grid grid-cols-3 gap-3">
               {[["Taxa de acerto", `${d.taxa}%`, `${d.acertos} de ${d.total} palpites`],
-                ["Gols na faixa prevista", `${d.faixa.taxa}%`, `${d.faixa.acertos} de ${d.faixa.total} jogos`],
-                ["Aguardando resultado", String(d.pendentes), "jogos"]].map(([t, v, s]) => (
+                ["Erros", String(d.total - d.acertos), "palpites"],
+                ["Aguardando resultado", String(d.pendentes), "palpites"]].map(([t, v, s]) => (
                 <div key={t} className="scoreboard rounded-xl border border-border bg-card p-4 text-center">
                   <div className="text-xs uppercase tracking-wider text-muted-foreground">{t}</div>
                   <div className="font-display text-4xl text-primary">{v}</div>
@@ -73,14 +64,14 @@ function Acertos() {
                   {d.mercados.map((m) => (
                     <li key={m.nome} className="flex items-center justify-between py-2 text-sm">
                       <span>{m.nome}</span>
-                      <span><strong>{m.taxa}%</strong> <span className="text-muted-foreground">({m.acertos}/{m.total})</span></span>
+                      <span><Prob prob={m.taxa} /> <span className="text-muted-foreground">({m.acertos}/{m.total})</span></span>
                     </li>
                   ))}
                 </ul>
               </section>
             )}
             <section className="mt-6 space-y-3">
-              {d.detalhes.length === 0 && <p className="text-center text-muted-foreground">Ainda não há jogos encerrados com palpites salvos. Volte depois que os jogos de hoje terminarem.</p>}
+              {d.detalhes.length === 0 && <p className="text-center text-muted-foreground">Ainda não há resultados dos palpites enviados pela IA.</p>}
               {d.detalhes.map((j, i) => (
                 <article key={i} className="rounded-xl border border-border bg-card p-4">
                   <div className="flex justify-between text-xs text-muted-foreground"><span>{j.liga}</span><span>{j.data.slice(8, 10)}/{j.data.slice(5, 7)}</span></div>
@@ -88,10 +79,9 @@ function Acertos() {
                   <div className="mt-2 flex flex-wrap gap-2">
                     {j.itens.map((it) => (
                       <span key={it.nome} className={`rounded-full px-3 py-1 text-sm ${it.ok ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>
-                        {it.ok ? "✓" : "✗"} {it.nome} · {it.ok ? <Prob prob={it.prob} sobrePrimario /> : `${it.prob}%`}
+                        {it.ok ? "✓" : "✗"} {it.nome} · <Prob prob={it.prob} sobrePrimario={it.ok} />
                       </span>
                     ))}
-                    {j.naFaixa !== null && <span className="rounded-full border border-border px-3 py-1 text-sm">{j.naFaixa ? "✓" : "✗"} faixa de gols</span>}
                   </div>
                 </article>
               ))}
