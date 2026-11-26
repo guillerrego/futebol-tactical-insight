@@ -14,6 +14,7 @@ import { buscarOdds99 } from "@/lib/odds-99play.functions";
 import { oddsDoJogo, oportunidadesEV } from "@/lib/odds-99play";
 import { registrarEV } from "@/lib/ev-palpites.functions";
 import { useContaApostas } from "./ContaApostas";
+import { jogoVisivel } from "@/lib/jogos-visiveis";
 
 type Linha = { linha: number; mais: number; menos: number };
 function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
@@ -137,7 +138,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
     ...opcoesDeAtualizacao,
     retry: 1,
   });
-  const jogos = consulta.data?.jogos ? consulta.data.jogos.filter((j) => !["FT", "AET", "PEN", "AWD", "WO", "CANC", "ABD"].includes(j.status) && Date.now() < new Date(j.hora).getTime() + 2 * 3600_000) : null;
+  const jogos = consulta.data?.jogos && agora !== null ? consulta.data.jogos.filter((j) => jogoVisivel(j, agora)) : null;
   const { userId } = useContaApostas();
   const lerOdds = useServerFn(buscarOdds99);
   const queryClient = useQueryClient();

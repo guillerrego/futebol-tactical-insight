@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Retirar da lista jogos com placar guardado mesmo quando o status está desatualizado, mantendo a remoção automática após duas horas
 - [x] Destacar visualmente as porcentagens acima de 74% em toda tela
 - [x] Reinício pessoal cancelado pelo usuário, sem alterar sua conta
 - [x] Reiniciar somente as estatísticas dos palpites a partir dos jogos de 26/11/2026
