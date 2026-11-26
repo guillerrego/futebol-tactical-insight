@@ -2,6 +2,7 @@ import { calcularMercados } from "./mercados";
 import { oddsMercados } from "./odds";
 import { mercadosPrincipais, previsaoGols } from "./principais";
 import { IDS as LIGAS, salvarResultados, buscarUltimos, ultimosDosTimes } from "./ultimos.server";
+import { programacaoValida } from "./cache-programacao";
 
 const IDS = LIGAS;
 
@@ -45,9 +46,8 @@ export async function handleJogos(request: Request, forcar = false) {
   if (salvos?.length) {
     const antigo = Math.min(...salvos.map((r) => new Date(r.atualizado_em).getTime()));
     const temIds = salvos.every((r) => (r.payload as any)?.casaId);
-    // Atualização só às 00:00 e 12:00 (agendada); fora disso lê do banco.
-    void antigo;
-    if (temIds && !forcar && salvos.every((r) => (r.payload as any)?.desfalques && (r.payload as any)?.oddsV === 2)) {
+    // Datas futuras precisam renovar a programação para incluir partidas adicionadas pela fonte.
+    if (temIds && !forcar && programacaoValida(data, hoje, antigo, Date.now()) && salvos.every((r) => (r.payload as any)?.desfalques && (r.payload as any)?.oddsV === 2)) {
       const jogos = salvos.map((r) => r.payload as any).sort((a, b) => String(a.hora ?? "").localeCompare(String(b.hora ?? "")));
       const finais = await comUltimos(jogos);
       if (data >= hoje && finais.some((j) => !j.palpites)) await salvarPalpites(finais);
@@ -57,7 +57,7 @@ export async function handleJogos(request: Request, forcar = false) {
 
   const fx = await api(`fixtures?date=${data}&timezone=America/Sao_Paulo`);
   await salvarResultados(supabaseAdmin, fx.response).catch(() => {});
-  const jogos = (fx.response as Fx[]).filter((f) => IDS.includes(f.league.id)).slice(0, 30);
+  const jogos = (fx.response as Fx[]).filter((f) => IDS.includes(f.league.id));
   const out = await Promise.all(
     jogos.map(async (f) => {
       const raw = (await api(`predictions?fixture=${f.fixture.id}`).catch(() => null))?.response?.[0];
