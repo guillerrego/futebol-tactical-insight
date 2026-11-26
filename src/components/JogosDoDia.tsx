@@ -137,7 +137,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
     ...opcoesDeAtualizacao,
     retry: 1,
   });
-  const jogos = consulta.data?.jogos ?? null;
+  const jogos = consulta.data?.jogos ? consulta.data.jogos.filter((j) => !["FT", "AET", "PEN", "AWD", "WO", "CANC", "ABD"].includes(j.status)) : null;
   const { userId } = useContaApostas();
   const lerOdds = useServerFn(buscarOdds99);
   const times99 = (jogos ?? []).filter((j) => !j.placar).map((j) => ({ casa: j.casa, fora: j.fora }));
