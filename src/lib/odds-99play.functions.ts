@@ -17,12 +17,12 @@ async function json<T>(url: string): Promise<T | null> {
 
 export const buscarOdds99 = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ jogos: z.array(z.object({ casa: z.string().max(80), fora: z.string().max(80) })).max(150) }))
+  .inputValidator(z.object({ jogos: z.array(z.object({ casa: z.string().max(80), fora: z.string().max(80) })).max(150), forcar: z.boolean().optional() }))
   .handler(async ({ data }): Promise<{ odds: Odd99[]; lidoEm: string } | { erro: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const ler = async <T,>(chave: string, criar: () => Promise<T | null>): Promise<T | null> => {
+    const ler = async <T,>(chave: string, criar: () => Promise<T | null>, prazo = PRAZO_MS): Promise<T | null> => {
       const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", chave).maybeSingle();
-      if (c && Date.now() - Date.parse(c.atualizado_em) < PRAZO_MS) return c.resposta as unknown as T;
+      if (c && Date.now() - Date.parse(c.atualizado_em) < prazo) return c.resposta as unknown as T;
       const novo = await criar();
       if (novo === null) return c ? (c.resposta as unknown as T) : null;
       await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: novo as unknown as Json, atualizado_em: new Date().toISOString() });
@@ -55,7 +55,7 @@ export const buscarOdds99 = createServerFn({ method: "POST" })
           const r = await json<{ data: { event?: Evento99 } & Partial<Evento99> }>(`${API}/events/${id}`);
           const e = r?.data.event ?? (r?.data as Evento99 | undefined);
           return e ? lerEvento99(e) : null;
-        });
+        }, data.forcar ? 60 * 1000 : PRAZO_MS); // manual: no máximo 1 leitura por minuto
         if (o) odds.push(o);
       }
     }));

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { TicketPlus, Wallet } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { RefreshCw, TicketPlus, Wallet } from "lucide-react";
 import { INTERVALO_JOGOS_MS, intervaloDe, opcoesDeAtualizacao } from "@/lib/atualizacao";
 import { Button } from "@/components/ui/button";
 import { ApostaDialog } from "./ApostaDialog";
@@ -140,8 +140,14 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   const jogos = consulta.data?.jogos ? consulta.data.jogos.filter((j) => !["FT", "AET", "PEN", "AWD", "WO", "CANC", "ABD"].includes(j.status) && Date.now() < new Date(j.hora).getTime() + 2 * 3600_000) : null;
   const { userId } = useContaApostas();
   const lerOdds = useServerFn(buscarOdds99);
+  const queryClient = useQueryClient();
   const times99 = (jogos ?? []).filter((j) => !j.placar).map((j) => ({ casa: j.casa, fora: j.fora }));
   const odds99 = useQuery({ queryKey: ["odds-99play", userId, times99.map((t) => `${t.casa}-${t.fora}`).join("|")], queryFn: () => lerOdds({ data: { jogos: times99.slice(0, 150) } }), enabled: !!userId && times99.length > 0, refetchInterval: 10 * 60 * 1000, refetchOnWindowFocus: false, retry: 0 });
+  const [atualizandoEV, setAtualizandoEV] = useState(false);
+  const atualizarEV = async () => {
+    setAtualizandoEV(true);
+    try { const novo = await lerOdds({ data: { jogos: times99.slice(0, 150), forcar: true } }); queryClient.setQueryData(["odds-99play", userId, times99.map((t) => `${t.casa}-${t.fora}`).join("|")], novo); } catch { /* mantém lista atual */ } finally { setAtualizandoEV(false); }
+  };
   const lista99 = odds99.data && "odds" in odds99.data ? odds99.data.odds : [];
   const gravarEV = useServerFn(registrarEV);
   const evAtuais = userId && jogos ? oportunidadesEV(jogos, lista99) : [];
@@ -160,7 +166,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
     <section>
         {userId && jogos && (() => { const evs = evAtuais; return (
           <section aria-label="Oportunidades EV+" className="mb-6 rounded-2xl border-2 border-primary bg-primary/10 p-4">
-            <h2 className="font-display text-xl uppercase">Oportunidades EV+ · 99play</h2>
+            <div className="flex items-center justify-between gap-2"><h2 className="font-display text-xl uppercase">Oportunidades EV+ · 99play</h2><Button size="sm" variant="outline" onClick={atualizarEV} disabled={atualizandoEV}><RefreshCw className={atualizandoEV ? "animate-spin" : ""} />Atualizar</Button></div>
             <p className="text-xs text-muted-foreground">Todos os mercados com odd na 99play · Chance ajustada com a odd da casa, de pelo menos 70% · Chance estimada × odd da 99play acima de 1 · Sem garantia de retorno</p>
             {evs.length ? <ul className="mt-3 divide-y divide-border">{evs.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span className="min-w-0 break-words">{o.jogo} · <strong>{o.resultado}</strong></span>
