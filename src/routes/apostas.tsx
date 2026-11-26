@@ -8,7 +8,7 @@ import { EntrarApostas, SairApostas, useContaApostas } from "@/components/ContaA
 import { ApostaDialog } from "@/components/ApostaDialog";
 import { INTERVALO_APOSTAS_MS, opcoesDeAtualizacao } from "@/lib/atualizacao";
 import { listarApostas, alterarResultado, excluirAposta } from "@/lib/apostas.functions";
-import { balançoApostas, dinheiro, resultadoAposta, nomesStatus, type Aposta, type StatusAposta } from "@/lib/apostas";
+import { balançoApostas, desempenhoPor, tipoMercado, dinheiro, resultadoAposta, nomesStatus, type Aposta, type StatusAposta } from "@/lib/apostas";
 
 export const Route = createFileRoute("/apostas")({
   head: () => ({ meta: [
@@ -69,6 +69,7 @@ function ApostasLista({ userId }: { userId: string }) {
     <section className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Balanço de apostas">
       {[["Ganhos líquidos", b.ganhos, "text-primary"], ["Perdas", b.perdas, "text-destructive"], ["Saldo líquido", b.lucro, b.lucro < 0 ? "text-destructive" : "text-primary"], ["Total apostado", b.apostado, "text-foreground"], ["Retorno recebido", b.retorno, "text-foreground"], ["Em aberto", b.pendente, "text-muted-foreground"]].map(([nome, valor, cor]) => <div key={nome} className="rounded-lg border border-border bg-card p-4"><p className="text-xs text-muted-foreground">{nome}</p><p className={`mt-1 font-display text-3xl ${cor}`}>{dinheiro(Number(valor))}</p></div>)}
     </section>
+    <Desempenho apostas={apostas} />
     <div className="my-6 flex items-center justify-between gap-2"><h2 className="font-display text-2xl">Histórico de apostas</h2><span className="flex items-center gap-2 text-xs text-muted-foreground">{apostas.length} registros · {b.quantidadePendente} pendentes<Button size="sm" variant="outline" disabled={consulta.isFetching} onClick={() => consulta.refetch()}><RefreshCw className={consulta.isFetching ? "animate-spin" : undefined} />Atualizar</Button></span></div>
     {erro && <p role="alert" className="mb-3 text-destructive">{erro}</p>}
     {apostas.length === 0 && <div className="space-y-3 py-8 text-center"><Ticket className="mx-auto h-8 w-8 text-muted-foreground" /><p className="text-muted-foreground">Nenhuma aposta registrada.</p><Button asChild variant="outline"><Link to="/jogos">Ver mercados</Link></Button></div>}
@@ -83,4 +84,18 @@ function ApostasLista({ userId }: { userId: string }) {
     })}</div>
     {editar && <ApostaDialog key={editar.id} selecao={editar} existente={editar} onClose={() => setEditar(null)} />}
   </>;
+}
+function Desempenho({ apostas }: { apostas: (Aposta & { liga: string | null })[] }) {
+  const grupos = [["Por mercado", desempenhoPor(apostas, tipoMercado)], ["Por campeonato", desempenhoPor(apostas, (a) => a.liga ?? (Array.isArray(a.pernas) ? "Múltiplas" : "Sem campeonato"))]] as const;
+  if (!grupos[0][1].length) return null;
+  return <section className="mt-6 grid gap-4 md:grid-cols-2" aria-label="Onde você ganha e perde">
+    {grupos.map(([titulo, linhas]) => <div key={titulo} className="rounded-lg border border-border bg-card p-4">
+      <h2 className="font-display text-xl">{titulo}</h2>
+      <p className="text-xs text-muted-foreground">Só apostas resolvidas · do maior lucro ao maior prejuízo</p>
+      <ul className="mt-3 divide-y divide-border text-sm">{linhas.map((l) => <li key={l.nome} className="flex flex-wrap items-center justify-between gap-2 py-2">
+        <span className="min-w-0"><strong className="break-words">{l.nome}</strong><span className="block text-xs text-muted-foreground">{l.apostas} apostas · {l.ganhou}V {l.perdeu}D · acerto {l.acerto}%</span></span>
+        <span className={`text-right ${l.lucro < 0 ? "text-destructive" : "text-primary"}`}><strong>{dinheiro(l.lucro)}</strong><span className="block text-xs">ROI {l.roi > 0 ? "+" : ""}{l.roi}%</span></span>
+      </li>)}</ul>
+    </div>)}
+  </section>;
 }

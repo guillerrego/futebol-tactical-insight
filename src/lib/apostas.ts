@@ -41,3 +41,31 @@ export function balançoApostas(apostas: Aposta[]) {
     return b;
   }, { apostado: 0, retorno: 0, lucro: 0, ganhos: 0, perdas: 0, pendente: 0, quantidadePendente: 0 });
 }
+/** Tipo do mercado, sem nomes de times, para agrupar o desempenho. */
+export function tipoMercado(a: Pick<Aposta, "mercado" | "pernas">) {
+  if (Array.isArray(a.pernas)) return "Múltipla";
+  const m = a.mercado.toLowerCase();
+  if (m.includes("handicap")) return "Handicap";
+  if (m.includes("ambos")) return "Ambos marcam";
+  if (/mais de .* gols/.test(m) && !/marca/.test(m)) return "Mais de gols";
+  if (/menos de .* gols/.test(m)) return "Menos de gols";
+  if (m.includes("marca")) return "Time marca / não marca";
+  if (m.includes("empate") || m.includes(" ou ")) return "Dupla chance / empate";
+  if (m.includes("vitória")) return "Vitória";
+  return "Outros";
+}
+export type LinhaDesempenho = { nome: string; apostas: number; ganhou: number; perdeu: number; acerto: number; apostado: number; lucro: number; roi: number };
+/** Desempenho das apostas já resolvidas, agrupado pela chave; ordenado do maior lucro ao menor. */
+export function desempenhoPor<T extends Aposta>(apostas: T[], chave: (a: T) => string): LinhaDesempenho[] {
+  const g = new Map<string, LinhaDesempenho>();
+  for (const a of apostas) {
+    if (a.status === "pendente" || a.status === "anulada") continue;
+    const nome = chave(a);
+    const l = g.get(nome) ?? { nome, apostas: 0, ganhou: 0, perdeu: 0, acerto: 0, apostado: 0, lucro: 0, roi: 0 };
+    const r = resultadoAposta(a);
+    l.apostas++; l.apostado += r.valor; l.lucro += r.lucro;
+    if (a.status === "ganhou") l.ganhou++; else l.perdeu++;
+    g.set(nome, l);
+  }
+  return [...g.values()].map((l) => ({ ...l, acerto: Math.round((l.ganhou / l.apostas) * 100), roi: l.apostado ? Math.round((l.lucro / l.apostado) * 100) : 0 })).sort((a, b) => b.lucro - a.lucro);
+}

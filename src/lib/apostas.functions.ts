@@ -11,7 +11,10 @@ export const listarApostas = createServerFn({ method: "GET" })
     if (error) throw new Error("Não foi possível carregar suas apostas.");
     const apostas = data ?? [];
     try { await liquidarPendentes(context.supabase, apostas); } catch (e) { console.error("Liquidação automática falhou", e); }
-    return apostas;
+    const ids = [...new Set(apostas.map((a) => a.fixture_id))];
+    const { data: prev } = ids.length ? await context.supabase.from("previsoes").select("fixture_id, liga").in("fixture_id", ids) : { data: [] };
+    const ligas = new Map((prev ?? []).map((p) => [Number(p.fixture_id), p.liga as string]));
+    return apostas.map((a) => ({ ...a, liga: Array.isArray(a.pernas) ? null : ligas.get(Number(a.fixture_id)) ?? null }));
   });
 
 export const salvarAposta = createServerFn({ method: "POST" })
