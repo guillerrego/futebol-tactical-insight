@@ -5,6 +5,11 @@ const agora = Date.parse("2026-11-25T22:00:00Z");
 const jogo: JogoInicio = { id: 1, casa: "Casa", fora: "Fora", status: "NS", hora: "2026-11-25T23:00:00Z", mercados: [{ nome: "Casa ou empate", prob: 75 }] };
 const resposta: AnaliseSalva = { analise: { resumo: "Dados", mando: "Casa", perfilCasa: "Casa", perfilFora: "Fora", desfalques: "Dados", riscos: [], oportunidades: [{ nome: "Casa ou empate", motivo: "Mando e desempenho" }] }, mercados: jogo.mercados, geradaEm: new Date(agora).toISOString(), recebidaEm: agora };
 describe("oportunidades da IA no início", () => {
+  it("mostra análises de amanhã no início mesmo que a lista carregada seja só de hoje", () => {
+    const amanha = { ...jogo, hora: "2026-11-26T20:00:00Z" };
+    expect(oportunidadesNoInicio([], { 1: { ...resposta, jogo: amanha } }, agora)[0]?.jogo.hora).toBe("2026-11-26T20:00:00Z");
+    expect(oportunidadesNoInicio([{ ...amanha, status: "FT" }], { 1: { ...resposta, jogo: amanha } }, agora)).toEqual([]);
+  });
   it("mostra apenas oportunidades efetivamente recomendadas pela IA", () => {
     expect(oportunidadesNoInicio([jogo], {}, agora)).toEqual([]);
     expect(oportunidadesNoInicio([jogo], { 1: resposta }, agora)[0]?.motivo).toBe("Mando e desempenho");

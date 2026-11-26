@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Mostrar no início oportunidades da IA geradas para outras datas, guardando a partida junto à análise
 - [x] Corrigir programação antiga de amanhã que ocultava jogos da Europa League e remover corte global de partidas
 - [x] Retirar a comparação com a 99play do app e cancelar a consulta automática, mantendo as oportunidades da IA
 - [x] Reunir oportunidades da IA no início do app, reapresentando análises recentes e permitindo solicitar novas análises

@@ -23,7 +23,7 @@ export function AnalisePartida({ jogo }: { jogo: DadosAnalise & { id: number } }
     try {
       const r = await analisar({ data: { fixtureId: jogo.id } });
       if ("erro" in r) setErro(r.erro);
-      else registrar(jogo.id, r);
+      else registrar(jogo.id, { ...r, jogo });
     } catch { setErro("Não foi possível concluir a análise. Confira sua conexão e sua conta."); }
     finally { setOcupado(false); }
   }
