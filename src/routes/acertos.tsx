@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { INTERVALO_ESTATISTICAS_MS, opcoesDeAtualizacao } from "@/lib/atualizacao";
 import { INICIO_ESTATISTICAS_PALPITES } from "@/lib/acertos";
+import { Prob } from "@/components/Prob";
 
 const inicioFormatado = INICIO_ESTATISTICAS_PALPITES.split("-").reverse().join("/");
 
@@ -87,7 +88,7 @@ function Acertos() {
                   <div className="mt-2 flex flex-wrap gap-2">
                     {j.itens.map((it) => (
                       <span key={it.nome} className={`rounded-full px-3 py-1 text-sm ${it.ok ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>
-                        {it.ok ? "✓" : "✗"} {it.nome} · {it.prob}%
+                        {it.ok ? "✓" : "✗"} {it.nome} · {it.ok ? <Prob prob={it.prob} sobrePrimario /> : `${it.prob}%`}
                       </span>
                     ))}
                     {j.naFaixa !== null && <span className="rounded-full border border-border px-3 py-1 text-sm">{j.naFaixa ? "✓" : "✗"} faixa de gols</span>}

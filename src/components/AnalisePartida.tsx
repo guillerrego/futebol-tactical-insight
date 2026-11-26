@@ -6,6 +6,7 @@ import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { analisarPartida } from "@/lib/analise-futebol.functions";
 import { contextoDaAnalise, type DadosAnalise } from "@/lib/analise-futebol";
 import { oddDaProb } from "@/lib/odd";
+import { Prob } from "./Prob";
 import { useAnalises } from "./AnalisesProvider";
 
 export function AnalisePartida({ jogo }: { jogo: DadosAnalise & { id: number } }) {
@@ -50,7 +51,7 @@ export function AnalisePartida({ jogo }: { jogo: DadosAnalise & { id: number } }
       {resposta.analise.oportunidades.length ? <ul className="divide-y divide-border">{resposta.analise.oportunidades.map((o) => {
         const m = resposta.mercados.find((m) => m.nome === o.nome);
         if (!m) return null;
-        return <li key={o.nome} className="py-3"><p className="flex flex-wrap items-center gap-2"><strong>{o.nome}</strong><span className="text-primary">{m.prob}%</span><span className="rounded bg-destructive px-1.5 py-0.5 text-xs text-destructive-foreground">odd {oddDaProb(m.prob)}</span></p><p className="mt-1 text-muted-foreground">{o.motivo}</p></li>;
+        return <li key={o.nome} className="py-3"><p className="flex flex-wrap items-center gap-2"><strong>{o.nome}</strong><Prob prob={m.prob} className="text-primary" /><span className="rounded bg-destructive px-1.5 py-0.5 text-xs text-destructive-foreground">odd {oddDaProb(m.prob)}</span></p><p className="mt-1 text-muted-foreground">{o.motivo}</p></li>;
       })}</ul> : <p className="text-muted-foreground">Sem oportunidade pré-jogo recomendada com odd calculada de 1,15 a 1,65 e os mínimos de probabilidade atuais.</p>}
       <div className="border-l-2 border-destructive pl-3"><p className="flex items-center gap-2 font-semibold"><ShieldAlert className="size-4" />Pontos de atenção</p><ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">{resposta.analise.riscos.map((r, i) => <li key={i}>{r}</li>)}</ul></div>
       <p className="text-xs text-muted-foreground">Análise de {new Date(resposta.geradaEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · Probabilidades estimadas, sem garantia de retorno.</p>

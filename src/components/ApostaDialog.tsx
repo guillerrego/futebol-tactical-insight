@@ -9,6 +9,7 @@ import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { salvarAposta, salvarMultipla } from "@/lib/apostas.functions";
 import { multiplaSchema, probMultipla, apostaSchema, dinheiro, nomesStatus, valorAposta, type Aposta, type SelecaoAposta, type StatusAposta } from "@/lib/apostas";
 import { textoOdd } from "@/lib/odd";
+import { Prob } from "./Prob";
 import { useBilhete } from "./Bilhete";
 import { Layers } from "lucide-react";
 
@@ -101,7 +102,7 @@ export function ApostaDialog({ selecao, existente, opcoes, onClose }: { selecao:
               <label className="flex items-center gap-2 text-sm font-medium">
                 <Checkbox checked={marcada} onCheckedChange={(c) => setMarcadas((m) => ({ ...m, [o.mercado]: c === true }))} />
                 <span>{o.mercado}</span>
-                <span className="ml-auto text-xs text-muted-foreground">{o.probabilidade}%{textoOdd(o.probabilidade) && <span className="text-destructive"> · {textoOdd(o.probabilidade)}</span>}</span>
+                <span className="ml-auto text-xs text-muted-foreground"><Prob prob={o.probabilidade} />{textoOdd(o.probabilidade) && <span className="text-destructive"> · {textoOdd(o.probabilidade)}</span>}</span>
               </label>
               {marcada && !unica && <div className="mt-2 grid grid-cols-2 gap-2">
                 <label className="space-y-1 text-xs">Unidades<input required inputMode="decimal" value={d.unidades} onChange={(e) => setDetalhes((x) => ({ ...x, [o.mercado]: { ...d, unidades: e.target.value } }))} className="field w-full" /></label>
@@ -115,7 +116,7 @@ export function ApostaDialog({ selecao, existente, opcoes, onClose }: { selecao:
             <label className="space-y-1 text-sm">Unidades<input required inputMode="decimal" value={unidades} onChange={(e) => setUnidades(e.target.value)} className="field w-full" /></label>
             <label className="space-y-1 text-sm">Cotação total<input required inputMode="decimal" value={odd} onChange={(e) => setOdd(e.target.value)} className="field w-full" placeholder="Ex.: 2,40" /></label>
           </div>
-          <div className="flex justify-between border-y border-border py-3 text-sm"><span>{selecionadas.length} mercados · chance {probMultipla(selecionadas)}%</span><strong>{Number.isFinite(valor) && valor > 0 ? dinheiro(valor) : "—"}</strong></div>
+          <div className="flex justify-between border-y border-border py-3 text-sm"><span>{selecionadas.length} mercados · chance <Prob prob={probMultipla(selecionadas)} /></span><strong>{Number.isFinite(valor) && valor > 0 ? dinheiro(valor) : "—"}</strong></div>
         </> : <div className="flex justify-between border-y border-border py-3 text-sm"><span>Total apostado ({selecionadas.length} {selecionadas.length === 1 ? "aposta" : "apostas"})</span><strong>{totalMultiplo > 0 ? dinheiro(totalMultiplo) : "—"}</strong></div>}
         <label className="block space-y-1 text-sm">Resultado informado<select className="field w-full" value={status} onChange={(e) => setStatus(e.target.value as StatusAposta)}>{Object.entries(nomesStatus).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
         {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}

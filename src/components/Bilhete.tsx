@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { salvarMultipla } from "@/lib/apostas.functions";
 import { dinheiro, multiplaSchema, probMultipla, valorAposta, type Perna } from "@/lib/apostas";
+import { Prob } from "./Prob";
 
 const chave = (p: Perna) => `${p.fixture_id}|${p.mercado}`;
 const Ctx = createContext<{ pernas: Perna[]; adicionar: (p: Perna[]) => void; remover: (p: Perna) => void; limpar: () => void }>({ pernas: [], adicionar: () => {}, remover: () => {}, limpar: () => {} });
@@ -56,11 +57,11 @@ function BilheteDialog({ onClose }: { onClose: () => void }) {
       <DialogHeader><DialogTitle className="flex items-center gap-2"><Layers />Aposta múltipla</DialogTitle><DialogDescription>Todas as seleções precisam acertar para a múltipla ganhar.</DialogDescription></DialogHeader>
       {carregando ? <p>Carregando conta…</p> : !userId ? <EntrarApostas /> : salvo ? <div className="space-y-4"><p role="status" className="flex items-center gap-2 text-primary"><Check />Múltipla salva.</p><Button onClick={onClose}>Concluir</Button></div> : <form className="space-y-4" onSubmit={submit}>
         <ul className="space-y-2">{pernas.map((p) => <li key={chave(p)} className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm">
-          <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{p.jogo}</p><p className="font-medium">{p.mercado} · {p.probabilidade}%</p></div>
+          <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{p.jogo}</p><p className="font-medium">{p.mercado} · <Prob prob={p.probabilidade} /></p></div>
           <Button type="button" size="icon" variant="ghost" aria-label={`Remover ${p.mercado}`} onClick={() => remover(p)}><X /></Button>
         </li>)}</ul>
         {pernas.length < 2 && <p className="text-sm text-muted-foreground">Adicione mais uma seleção de outro jogo pela janela "Apostas".</p>}
-        <p className="text-sm text-muted-foreground">Chance combinada: {probMultipla(pernas)}% · 1 unidade = {dinheiro(2222)}</p>
+        <p className="text-sm text-muted-foreground">Chance combinada: <Prob prob={probMultipla(pernas)} /> · 1 unidade = {dinheiro(2222)}</p>
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1 text-sm">Unidades<input required inputMode="decimal" value={unidades} onChange={(e) => setUnidades(e.target.value)} className="field w-full" /></label>
           <label className="space-y-1 text-sm">Cotação total<input required inputMode="decimal" value={odd} onChange={(e) => setOdd(e.target.value)} className="field w-full" placeholder="Ex.: 3,50" /></label>

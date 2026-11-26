@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ApostaDialog } from "./ApostaDialog";
 import type { SelecaoAposta } from "@/lib/apostas";
 import { mostrarOdd, oddDaProb } from "@/lib/odd";
+import { Prob } from "./Prob";
 import { incluirAmbosMarcam } from "@/lib/ambos-marcam";
 import { AnalisePartida } from "./AnalisePartida";
 import { useServerFn } from "@tanstack/react-start";
@@ -27,10 +28,10 @@ function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
           <div key={x.linha} className={`rounded border p-1 text-center text-xs ${forte ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
             <div className="flex w-full flex-col gap-1 whitespace-normal px-0 py-1 text-inherit">
               <span className="font-bold">{mais ? "Mais" : "Menos"} {String(x.linha).replace(".", ",")}</span>
-              <span className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`}>{probSel}%</span>
+              <Prob prob={probSel} sobrePrimario={forte} className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`} />
               {mostrarOdd(probSel) && <span className="mx-auto rounded bg-destructive px-1.5 py-0.5 text-[10px] font-bold text-destructive-foreground">odd {oddDaProb(probSel)}</span>}
             </div>
-            {!pequeno && <div className={`w-full whitespace-normal p-0 text-xs ${forte ? "opacity-80" : "text-muted-foreground"}`}>{mais ? "menos" : "mais"} {probOutro}%{mostrarOdd(probOutro) && <span className="text-destructive"> · odd {oddDaProb(probOutro)}</span>}</div>}
+            {!pequeno && <div className={`w-full whitespace-normal p-0 text-xs ${forte ? "opacity-80" : "text-muted-foreground"}`}>{mais ? "menos" : "mais"} <Prob prob={probOutro} sobrePrimario={forte} />{mostrarOdd(probOutro) && <span className="text-destructive"> · odd {oddDaProb(probOutro)}</span>}</div>}
           </div>
         );
       })}
@@ -157,7 +158,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
             <p className="text-xs text-muted-foreground">Todos os mercados com odd na 99play · Chance ajustada com a odd da casa, de pelo menos 70% · Chance estimada × odd da 99play acima de 1 · Sem garantia de retorno</p>
             {evs.length ? <ul className="mt-3 divide-y divide-border">{evs.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span className="min-w-0 break-words">{o.jogo} · <strong>{o.resultado}</strong></span>
-              <span className="flex gap-2 text-xs"><span>{o.prob}%</span><span>odd {o.odd.toFixed(2).replace(".", ",")}</span><span className="rounded bg-primary px-2 py-0.5 font-bold text-primary-foreground">EV +{o.ev}%</span></span>
+              <span className="flex gap-2 text-xs"><span><Prob prob={o.prob} /></span><span>odd {o.odd.toFixed(2).replace(".", ",")}</span><span className="rounded bg-primary px-2 py-0.5 font-bold text-primary-foreground">EV +{o.ev}%</span></span>
             </li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">{odds99.isPending ? "Lendo odds da 99play…" : "Nenhuma oportunidade EV+ nos jogos com odds da 99play agora."}</p>}
           </section>); })()}
         <div className="mb-5 flex justify-end"><Button asChild variant="outline"><Link to="/apostas"><Wallet />Minhas apostas</Link></Button></div>
@@ -192,7 +193,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   {opcoes.map(([k, n]) => (
                     <div key={k} className={`rounded-lg border p-2 ${j.percent[k] === j.melhor && j.melhor > 0 ? "border-accent bg-accent/15" : "border-border"}`}>
                       <div className="truncate text-xs text-muted-foreground">{n}</div>
-                      <div className="font-display text-2xl">{j.percent[k]}%</div>
+                      <div className="font-display text-2xl"><Prob prob={j.percent[k]} /></div>
                     </div>
                   ))}
                 </div>
@@ -213,7 +214,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 rounded-md bg-card p-2">
                       <p className="text-sm">
                         <strong>Gols na partida:</strong> cerca de <span className="font-display text-xl">{j.previsaoGols.total}</span>
-                        {" "}· mais provável entre <strong>{j.previsaoGols.min}</strong> e <strong>{j.previsaoGols.max}</strong> gols ({j.previsaoGols.chance}%)
+                        {" "}· mais provável entre <strong>{j.previsaoGols.min}</strong> e <strong>{j.previsaoGols.max}</strong> gols (<Prob prob={j.previsaoGols.chance} />)
                       </p>
                       {j.previsaoGols.linhas && <Linhas l={j.previsaoGols.linhas} />}
                       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -221,7 +222,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                           <div key={nome} className="rounded border border-border p-2 text-sm">
                             <div className="truncate text-xs text-muted-foreground">{nome}</div>
                             <div><span className="font-display text-xl">{f.provavel}</span> gol{f.provavel === 1 ? "" : "s"} (mais provável)</div>
-                            <div className="text-xs text-muted-foreground">entre {f.min} e {f.max} ({f.chance}%) · média {f.media}</div>
+                            <div className="text-xs text-muted-foreground">entre {f.min} e {f.max} (<Prob prob={f.chance} />) · média {f.media}</div>
                             {ls && <Linhas l={ls} pequeno />}
                           </div>
                         ))}
@@ -232,7 +233,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.principais.map((m) => (
                         <span key={m.nome} className="inline-flex h-auto max-w-full items-center gap-1 whitespace-normal rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">
-                          {m.nome} · <strong>{m.prob}%</strong>{mostrarOdd(m.prob) && <span className="rounded bg-destructive px-1.5 py-0.5 text-[11px] font-bold text-destructive-foreground">odd {oddDaProb(m.prob)}</span>}
+                          {m.nome} · <strong><Prob prob={m.prob} sobrePrimario /></strong>{mostrarOdd(m.prob) && <span className="rounded bg-destructive px-1.5 py-0.5 text-[11px] font-bold text-destructive-foreground">odd {oddDaProb(m.prob)}</span>}
                         </span>
                       ))}
                     </div>
@@ -252,7 +253,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.mercados.map((m) => (
                         <span key={m.nome} className="inline-flex h-auto max-w-full items-center gap-1 whitespace-normal rounded-md border border-accent bg-accent/15 px-3 py-2 text-sm">
-                          {m.nome} · <strong>{m.prob}%</strong>{mostrarOdd(m.prob) && <span className="rounded bg-destructive px-1.5 py-0.5 text-[11px] font-bold text-destructive-foreground">odd {oddDaProb(m.prob)}</span>}
+                          {m.nome} · <strong><Prob prob={m.prob} /></strong>{mostrarOdd(m.prob) && <span className="rounded bg-destructive px-1.5 py-0.5 text-[11px] font-bold text-destructive-foreground">odd {oddDaProb(m.prob)}</span>}
                         </span>
                       ))}
                     </div>
