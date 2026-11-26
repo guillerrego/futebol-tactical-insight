@@ -3,6 +3,7 @@ import { lerEvento99, oddsDoJogo, oportunidadesEV, type Evento99 } from "./odds-
 const ev: Evento99 = { id: 1, competitors: [{ name: "Viktoria Plzen" }, { name: "Benfica" }], markets: [
   { name: "1x2", odds: [{ label: "Viktoria Plzen", price: 5.5 }, { label: "Empate", price: 4.5 }, { label: "Benfica", price: 1.45 }] },
   { name: "Total", odds: [{ label: "Menos de 4,5", price: 1.3 }, { label: "Mais de 1,5", price: 1.2 }, { label: "Mais de 2,25", price: 1.4 }] },
+  { name: "Handicap", odds: [{ label: "Benfica (-1,5)", price: 2.1 }, { label: "Viktoria Plzen (+1,5)", price: 1.7 }, { label: "Benfica (-1,25)", price: 1.9 }] },
   { name: "Ambas equipes marcam", odds: [{ label: "Sim", price: 1.9 }, { label: "Não", price: 1.8 }] },
   { name: "Benfica para marcar", odds: [{ label: "Sim", price: 1.1 }, { label: "Não", price: 6 }] },
 ] };
@@ -10,7 +11,7 @@ const lista = [lerEvento99(ev)!];
 describe("odds 99play", () => {
   it("lê 1X2 e outros mercados com os nomes do app", () => {
     expect(lista[0]).toMatchObject({ um: 5.5, empate: 4.5, dois: 1.45 });
-    expect(lista[0]!.mercados).toMatchObject({ "Menos de 4.5 gols": 1.3, "Mais de 1.5 gols": 1.2, "Ambos marcam: sim": 1.9, "{F} marca": 1.1 });
+    expect(lista[0]!.mercados).toMatchObject({ "Menos de 4.5 gols": 1.3, "Mais de 1.5 gols": 1.2, "Ambos marcam: sim": 1.9, "{F} marca": 1.1, "Handicap {F} -1.5": 2.1, "Handicap {C} +1.5": 1.7 });
     expect(lista[0]!.mercados!["Mais de 2.25 gols"]).toBeUndefined();
   });
   it("encontra o jogo mesmo com nomes diferentes", () => {

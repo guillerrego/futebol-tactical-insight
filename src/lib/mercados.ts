@@ -33,9 +33,23 @@ export function calcularMercados(p: any, casa: string, fora: string, limite = LI
     }
     out.push({ nome: "Ambos marcam: sim", prob: ambos * 100 }, { nome: "Ambos marcam: não", prob: (1 - ambos) * 100 });
     out.push({ nome: `${casa} marca`, prob: (1 - Math.exp(-lc)) * 100 }, { nome: `${fora} marca`, prob: (1 - Math.exp(-lf)) * 100 });
+    out.push(...handicaps(lc, lf, casa, fora));
   }
   return out
     .map((m) => ({ ...m, prob: Math.round(Math.min(m.prob, 99)) }))
     .filter((m) => m.prob >= limite)
     .sort((x, y) => y.prob - x.prob);
+}
+
+/** Handicap de linhas inteiras e meia (±1.5, ±2.5), sem devolução, pela diferença de gols de Poisson. */
+export function handicaps(lc: number, lf: number, casa: string, fora: string): Mercado[] {
+  const dif: Record<number, number> = {};
+  for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) dif[i - j] = (dif[i - j] ?? 0) + poisson(lc, i) * poisson(lf, j);
+  const p = (f: (d: number) => boolean) => Object.entries(dif).reduce((s, [d, v]) => (f(Number(d)) ? s + v : s), 0) * 100;
+  return [1.5, 2.5].flatMap((l) => [
+    { nome: `Handicap ${casa} -${l}`, prob: p((d) => d > l) },
+    { nome: `Handicap ${casa} +${l}`, prob: p((d) => d > -l) },
+    { nome: `Handicap ${fora} -${l}`, prob: p((d) => -d > l) },
+    { nome: `Handicap ${fora} +${l}`, prob: p((d) => -d > -l) },
+  ]);
 }

@@ -18,6 +18,10 @@ export function lerEvento99(e: Evento99): Odd99 | null {
     if (mk.name === "1x2") { um = por(casa) ?? 0; empate = por("Empate") ?? 0; dois = por(fora) ?? 0; p("Vitória {C}", um); p("Vitória {F}", dois); }
     else if (mk.name === "Chance dupla") { p("{C} ou empate", por(`${casa} ou empate`)); p("{F} ou empate", por(`Empate ou ${fora}`)); p("{C} ou {F} (sem empate)", por(`${casa} ou ${fora}`)); }
     else if (mk.name === "Total") for (const o of ok) { const r = linha(o.label); if (r) p(`${r[1]} de ${r[2]}.5 gols`, o.price); }
+    else if (mk.name === "Handicap") for (const o of ok) for (const [nome, tag] of [[casa, "{C}"], [fora, "{F}"]] as const) {
+      const r = o.label.match(/^(.+) \(([+-]\d+),5\)$/);
+      if (r && r[1] === nome) p(`Handicap ${tag} ${r[2]}.5`, o.price);
+    }
     else if (mk.name === "Ambas equipes marcam") { p("Ambos marcam: sim", por("Sim")); p("Ambos marcam: não", por("Não")); }
     else for (const [nome, tag] of [[casa, "{C}"], [fora, "{F}"]] as const) {
       if (mk.name === `${nome} para marcar`) { p(`${tag} marca`, por("Sim")); p(`${tag} não marca`, por("Não")); }
