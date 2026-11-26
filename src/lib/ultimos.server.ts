@@ -44,7 +44,7 @@ export async function ultimosDosTimes(admin: Admin, ids: number[]) {
   if (!ids.length) return {};
   const lista = ids.join(",");
   const { data } = await admin.from("resultados").select("*")
-    .or(`casa_id.in.(${lista}),fora_id.in.(${lista})`).order("data", { ascending: false }).limit(2000);
+    .or(`casa_id.in.(${lista}),fora_id.in.(${lista})`).order("data", { ascending: false }).limit(5000);
   const rows = (data ?? []) as Resultado[];
   return Object.fromEntries(ids.map((id) => [id, resumoUltimos(rows, id)]));
 }
@@ -55,12 +55,14 @@ export async function buscarUltimos(admin: Admin, api: Api, ids: number[]) {
   const agora = Date.now();
   const faltam = [...new Set(ids)].filter((id) => id && agora - (buscados.get(id) ?? 0) > 60 * 60_000);
   const todos: any[] = [];
-  await Promise.all(faltam.map(async (id) => {
-    const res = await api(`fixtures?team=${id}&last=7&timezone=America/Sao_Paulo`).catch(() => null);
-    if (!res?.response?.length) return;
-    todos.push(...res.response);
-    buscados.set(id, agora);
-  }));
+  // Poucas consultas por vez: dezenas em paralelo estouravam o limite por minuto e alguns times ficavam sem histórico.
+  for (let i = 0; i < faltam.length; i += 5) {
+    await Promise.all(faltam.slice(i, i + 5).map(async (id) => {
+      const res = await api(`fixtures?team=${id}&last=7&timezone=America/Sao_Paulo`).catch(() => null);
+      buscados.set(id, agora);
+      if (res?.response?.length) todos.push(...res.response);
+    }));
+  }
   // Grava tudo de uma vez: dois times que se enfrentaram trazem a mesma partida,
   // e salvá-las ao mesmo tempo faz uma das duas gravações ser rejeitada.
   const vistos = new Set<number>();

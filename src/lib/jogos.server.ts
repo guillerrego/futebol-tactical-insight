@@ -25,7 +25,13 @@ export async function handleJogos(request: Request, forcar = false) {
   const comUltimos = async (jogos: any[], buscar = false) => {
     const ids = jogos.flatMap((j) => [j.casaId, j.foraId]);
     if (buscar) await buscarUltimos(supabaseAdmin, api, ids).catch((e) => console.error("Últimos", e));
-    const u = await ultimosDosTimes(supabaseAdmin, jogos.flatMap((j) => [j.casaId, j.foraId]));
+    let u = await ultimosDosTimes(supabaseAdmin, ids);
+    // Times com menos de 7 jogos salvos: busca o histórico também quando a lista veio do cache.
+    const incompletos = ids.filter((id) => id && (u[id]?.jogos.length ?? 0) < 7);
+    if (incompletos.length) {
+      await buscarUltimos(supabaseAdmin, api, incompletos).catch((e) => console.error("Últimos", e));
+      u = await ultimosDosTimes(supabaseAdmin, ids);
+    }
     return jogos.map((j) => ({ ...j, ultimosCasa: u[j.casaId], ultimosFora: u[j.foraId],
       ...(() => {
         const e = { casa: j.casa, fora: j.fora, lc: j.lc ?? 0, lf: j.lf ?? 0, ultCasa: u[j.casaId], ultFora: u[j.foraId],
