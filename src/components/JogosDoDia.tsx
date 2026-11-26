@@ -6,7 +6,6 @@ import { INTERVALO_JOGOS_MS, intervaloDe, opcoesDeAtualizacao } from "@/lib/atua
 import { Button } from "@/components/ui/button";
 import { ApostaDialog } from "./ApostaDialog";
 import type { SelecaoAposta } from "@/lib/apostas";
-import { mostrarOdd, oddDaProb } from "@/lib/odd";
 import { Prob } from "./Prob";
 import { incluirAmbosMarcam } from "@/lib/ambos-marcam";
 import { AnalisePartida } from "./AnalisePartida";
@@ -29,9 +28,8 @@ function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
             <div className="flex w-full flex-col gap-1 whitespace-normal px-0 py-1 text-inherit">
               <span className="font-bold">{mais ? "Mais" : "Menos"} {String(x.linha).replace(".", ",")}</span>
               <Prob prob={probSel} sobrePrimario={forte} className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`} />
-              {mostrarOdd(probSel) && <span className="mx-auto rounded bg-destructive px-1.5 py-0.5 text-[10px] font-bold text-destructive-foreground">odd {oddDaProb(probSel)}</span>}
             </div>
-            {!pequeno && <div className={`w-full whitespace-normal p-0 text-xs ${forte ? "opacity-80" : "text-muted-foreground"}`}>{mais ? "menos" : "mais"} <Prob prob={probOutro} sobrePrimario={forte} />{mostrarOdd(probOutro) && <span className="text-destructive"> · odd {oddDaProb(probOutro)}</span>}</div>}
+            {!pequeno && <div className={`w-full whitespace-normal p-0 text-xs ${forte ? "opacity-80" : "text-muted-foreground"}`}>{mais ? "menos" : "mais"} <Prob prob={probOutro} sobrePrimario={forte} /></div>}
           </div>
         );
       })}
@@ -233,7 +231,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.principais.map((m) => (
                         <span key={m.nome} className="inline-flex h-auto max-w-full items-center gap-1 whitespace-normal rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">
-                          {m.nome} · <strong><Prob prob={m.prob} sobrePrimario /></strong>{mostrarOdd(m.prob) && <span className="rounded bg-destructive px-1.5 py-0.5 text-[11px] font-bold text-destructive-foreground">odd {oddDaProb(m.prob)}</span>}
+                          {m.nome} · <strong><Prob prob={m.prob} sobrePrimario /></strong>
                         </span>
                       ))}
                     </div>
@@ -253,7 +251,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {j.mercados.map((m) => (
                         <span key={m.nome} className="inline-flex h-auto max-w-full items-center gap-1 whitespace-normal rounded-md border border-accent bg-accent/15 px-3 py-2 text-sm">
-                          {m.nome} · <strong><Prob prob={m.prob} /></strong>{mostrarOdd(m.prob) && <span className="rounded bg-destructive px-1.5 py-0.5 text-[11px] font-bold text-destructive-foreground">odd {oddDaProb(m.prob)}</span>}
+                          {m.nome} · <strong><Prob prob={m.prob} /></strong>
                         </span>
                       ))}
                     </div>
