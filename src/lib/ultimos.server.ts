@@ -1,8 +1,8 @@
 import { resumoUltimos, type Resultado } from "./ultimos";
 
 // 71/72 Brasileirão A/B · 2 Champions · 3 Europa League · 140 LaLiga · 78 Bundesliga · 39 Premier · 13/11 Libertadores/Sula
-// 135 Serie A · 475 Paulista A1 · 73 Copa do Brasil · 128 Argentina · 239 Colômbia · 61 Ligue 1 · 207 Suíça · 94 Portugal
-export const IDS = [71, 72, 2, 3, 140, 78, 39, 13, 11, 135, 475, 73, 128, 239, 61, 207, 94];
+// 135 Serie A · 475 Paulista A1 · 73 Copa do Brasil · 128 Argentina · 239 Colômbia · 61 Ligue 1 · 207 Suíça · 94 Portugal · 262 Liga MX
+export const IDS = [71, 72, 2, 3, 140, 78, 39, 13, 11, 135, 475, 73, 128, 239, 61, 207, 94, 262];
 const DIAS_ATRAS = 60;
 const MAX_POR_VEZ = 5;
 
