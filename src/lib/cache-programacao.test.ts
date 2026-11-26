@@ -10,3 +10,12 @@ describe("programação futura", () => {
     expect(programacaoValida("2026-11-24", "2026-11-25", 0, PRAZO_PROGRAMACAO_MS)).toBe(true);
   });
 });
+import { dataPermitidaNaFonte } from "./cache-programacao";
+describe("janela de datas da fonte", () => {
+  it("permite até 7 dias à frente e 30 para trás, bloqueia fora", () => {
+    expect(dataPermitidaNaFonte("2026-12-03", "2026-11-26")).toBe(true);
+    expect(dataPermitidaNaFonte("2026-12-04", "2026-11-26")).toBe(false);
+    expect(dataPermitidaNaFonte("2026-10-27", "2026-11-26")).toBe(true);
+    expect(dataPermitidaNaFonte("2026-10-26", "2026-11-26")).toBe(false);
+  });
+});

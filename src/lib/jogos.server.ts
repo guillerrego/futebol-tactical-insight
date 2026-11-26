@@ -2,7 +2,7 @@ import { calcularMercados } from "./mercados";
 import { oddsMercados } from "./odds";
 import { mercadosPrincipais, previsaoGols } from "./principais";
 import { IDS as LIGAS, salvarResultados, buscarUltimos, ultimosDosTimes } from "./ultimos.server";
-import { programacaoValida } from "./cache-programacao";
+import { programacaoValida, dataPermitidaNaFonte } from "./cache-programacao";
 
 const IDS = LIGAS;
 
@@ -55,6 +55,11 @@ export async function handleJogos(request: Request, forcar = false) {
     }
   }
 
+  // Only server-approved dates may spend the external statistics quota.
+  if (!dataPermitidaNaFonte(data, hoje)) {
+    if (salvos?.length) return Response.json({ data, jogos: await comUltimos(salvos.map((r) => r.payload as any)), salvo: true });
+    return Response.json({ erro: "Data fora do período disponível." }, { status: 400 });
+  }
   const fx = await api(`fixtures?date=${data}&timezone=America/Sao_Paulo`);
   await salvarResultados(supabaseAdmin, fx.response).catch(() => {});
   const jogos = (fx.response as Fx[]).filter((f) => IDS.includes(f.league.id));
