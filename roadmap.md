@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Comparar a odd estatística com a cotação informada da 99play, sem alterar filtros nem buscar cotações automaticamente
 - [x] Reunir oportunidades da IA no início do app, reapresentando análises recentes e permitindo solicitar novas análises
 - [ ] Atualizar odds da 99play.io no app — cotações públicas localizadas, aguardando documentação ou acesso oficial para integração contínua
 - [x] Selecionar oportunidades da IA com odd calculada da probabilidade entre 1,15 e 1,55, sem reduzir os mínimos de 75% e 85%
