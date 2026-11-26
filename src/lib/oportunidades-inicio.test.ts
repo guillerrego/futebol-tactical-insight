@@ -14,7 +14,7 @@ describe("oportunidades da IA no início", () => {
     expect(oportunidadesNoInicio([jogo], {}, agora)).toEqual([]);
     expect(oportunidadesNoInicio([jogo], { 1: resposta }, agora)[0]?.motivo).toBe("Mando e desempenho");
   });
-  it("mantém a faixa de odd 1,15 a 1,55 e o mínimo de 75%", () => {
+  it("mantém a faixa de odd 1,15 a 1,65 e o mínimo de 75%", () => {
     for (const prob of [74, 90]) {
       expect(oportunidadesNoInicio([{ ...jogo, mercados: [{ nome: "Casa ou empate", prob }] }], { 1: { ...resposta, mercados: [{ nome: "Casa ou empate", prob }] } }, agora)).toEqual([]);
     }

@@ -1,9 +1,10 @@
 # Roadmap
+- [x] Ajustar oportunidades da IA para odd calculada 1,15–1,65 e mostrar no início da página inicial e dos jogos
 - [x] Mostrar no início oportunidades da IA geradas para outras datas, guardando a partida junto à análise
 - [x] Corrigir programação antiga de amanhã que ocultava jogos da Europa League e remover corte global de partidas
 - [x] Retirar a comparação com a 99play do app e cancelar a consulta automática, mantendo as oportunidades da IA
 - [x] Reunir oportunidades da IA no início do app, reapresentando análises recentes e permitindo solicitar novas análises
-- [x] Selecionar oportunidades da IA com odd calculada da probabilidade entre 1,15 e 1,55, sem reduzir os mínimos de 75% e 85%
+- [x] Selecionar oportunidades da IA com odd calculada da probabilidade entre 1,15 e 1,65, sem reduzir os mínimos de 75% e 85%
 - [x] Avisos de oportunidades somente dentro do app; sem notificações externas
 - [x] Analisar oportunidades com IA cruzando desfalques, mando, temporada e formações mais utilizadas, respeitando os limites dos mercados
 - [x] Conferir automaticamente resultados de apostas somente após duas horas do início de cada jogo, inclusive placares já salvos

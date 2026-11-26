@@ -40,7 +40,7 @@ export function OportunidadesInicio({ jogos, agora, carregando }: { jogos: JogoI
   }
   return <section aria-label="Oportunidades da IA" className="mb-8 border-y border-border py-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="flex items-center gap-2 font-display text-2xl uppercase"><BrainCircuit className="size-5 text-primary" />Melhores oportunidades da IA</h2><p className="mt-1 text-xs text-muted-foreground">Odd calculada 1,15–1,55 · Desfalques, mando e desempenho</p></div>
+      <div className="min-w-0"><h2 className="flex items-center gap-2 font-display text-2xl uppercase"><BrainCircuit className="size-5 shrink-0 text-primary" />Melhores oportunidades da IA</h2><p className="mt-1 text-xs text-muted-foreground">Odd calculada 1,15–1,65 · Desfalques, mando e desempenho</p></div>
       <Button variant="outline" disabled={ocupado || carregando || agora === null || candidatos.length === 0} onClick={gerar}>{ocupado ? <LoaderCircle className="motion-safe:animate-spin" /> : <BrainCircuit />}{ocupado ? "Analisando…" : "Buscar oportunidades"}</Button>
     </div>
     <div aria-live="polite" className="mt-4">

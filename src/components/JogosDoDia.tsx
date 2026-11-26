@@ -143,13 +143,13 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
 
   return (
     <section>
+        <OportunidadesInicio jogos={jogos ?? []} agora={agora} carregando={consulta.isPending} />
         <div className="mb-5 flex justify-end"><Button asChild variant="outline"><Link to="/apostas"><Wallet />Minhas apostas</Link></Button></div>
         {comData && (
           <div className="mb-6 text-center">
             <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="field mx-auto w-48" />
           </div>
         )}
-        {!comData && <OportunidadesInicio jogos={jogos ?? []} agora={agora} carregando={consulta.isPending} />}
         {erro && <p className="text-center text-destructive">{erro}</p>}
         {!jogos && !erro && <p className="animate-pulse text-center text-muted-foreground">Calculando probabilidades…</p>}
         {jogos?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo dos seus campeonatos nesta data.</p>}

@@ -39,9 +39,9 @@ describe("faixa da odd calculada para a IA", () => {
     expect(oddNaFaixaDaIA(100 / 1.15)).toBe(true);
     expect(oddNaFaixaDaIA(100 / 1.149)).toBe(false);
   });
-  it("inclui o limite superior 1,55, mas rejeita odds maiores", () => {
-    expect(oddNaFaixaDaIA(100 / 1.55)).toBe(true);
-    expect(oddNaFaixaDaIA(100 / 1.551)).toBe(false);
+  it("inclui o limite superior 1,65, mas rejeita odds maiores", () => {
+    expect(oddNaFaixaDaIA(100 / 1.65)).toBe(true);
+    expect(oddNaFaixaDaIA(100 / 1.651)).toBe(false);
   });
   it("mantém o mínimo de 75% mesmo quando uma probabilidade menor tem odd na faixa", () => {
     expect(oportunidadesDaIA({ mercados: [
