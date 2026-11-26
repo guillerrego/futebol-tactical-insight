@@ -22,3 +22,4 @@
 - [x] Apostas múltiplas: bilhete com seleções de vários jogos, cotação total, conferência automática (perde se uma perde)
 - [ ] Estatística das apostas incorreta — aguarda exemplo do usuário
 - [x] Ler automaticamente as odds 1X2 da 99play (destaques da página de esportes) e mostrar nos jogos, para quem está logado
+- [x] Oportunidades EV+ no início comparando chance estimada com odds da 99play

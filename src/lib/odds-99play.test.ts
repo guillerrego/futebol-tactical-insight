@@ -10,3 +10,10 @@ describe("odds 99play", () => {
     expect(oddsDoJogo(lerOdds99(md), "Plzen", "Porto")).toBeNull();
   });
 });
+import { oportunidadesEV } from "./odds-99play";
+describe("EV+", () => {
+  it("mostra só resultados com valor esperado positivo", () => {
+    const r = oportunidadesEV([{ id: 1, casa: "Plzen", fora: "Benfica", percent: { casa: 20, empate: 20, fora: 60 } }], lerOdds99(md));
+    expect(r).toEqual([{ id: 1, jogo: "Plzen × Benfica", resultado: "Plzen", prob: 20, odd: 5.5, ev: 10 }]);
+  });
+});

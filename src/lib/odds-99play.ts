@@ -18,3 +18,16 @@ export function mesmoTime(a: string, b: string) {
 export function oddsDoJogo(lista: Odd99[], casa: string, fora: string) {
   return lista.find((o) => mesmoTime(o.casa, casa) && mesmoTime(o.fora, fora)) ?? null;
 }
+
+export type OportunidadeEV = { id: number; jogo: string; resultado: string; prob: number; odd: number; ev: number };
+type JogoEV = { id: number; casa: string; fora: string; placar?: string | null; percent: { casa: number; empate: number; fora: number } };
+/** EV+ = chance estimada × odd da 99play − 1 acima de zero. */
+export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV[] {
+  return jogos.flatMap((j) => {
+    const o = j.placar ? null : oddsDoJogo(lista, j.casa, j.fora);
+    if (!o) return [];
+    return ([[j.casa, j.percent.casa, o.um], ["Empate", j.percent.empate, o.empate], [j.fora, j.percent.fora, o.dois]] as const)
+      .map(([resultado, prob, odd]) => ({ id: j.id, jogo: `${j.casa} × ${j.fora}`, resultado, prob, odd, ev: Math.round((prob / 100 * odd - 1) * 100) }))
+      .filter((x) => x.prob > 0 && x.ev > 0);
+  }).sort((a, b) => b.ev - a.ev);
+}
