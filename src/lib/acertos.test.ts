@@ -26,3 +26,13 @@ describe("acertos", () => {
     expect(r.total).toBe(2); expect(r.acertos).toBe(1); expect(r.taxa).toBe(50); expect(r.faixa.taxa).toBe(100);
   });
 });
+describe("acertos EV+", () => {
+  it("confere 1X2, chance dupla, handicap e ambos marcam", () => {
+    expect(acertou("Vitória A", "A", "B", 2, 1)).toBe(true);
+    expect(acertou("Empate", "A", "B", 2, 1)).toBe(false);
+    expect(acertou("B ou empate", "A", "B", 1, 1)).toBe(true);
+    expect(acertou("Handicap A -1.5", "A", "B", 2, 1)).toBe(false);
+    expect(acertou("Handicap B +1.5", "A", "B", 2, 1)).toBe(true);
+    expect(acertou("Ambos marcam: sim", "A", "B", 2, 1)).toBe(true);
+  });
+});

@@ -12,6 +12,7 @@ import { AnalisePartida } from "./AnalisePartida";
 import { useServerFn } from "@tanstack/react-start";
 import { buscarOdds99 } from "@/lib/odds-99play.functions";
 import { oddsDoJogo, oportunidadesEV } from "@/lib/odds-99play";
+import { registrarEV } from "@/lib/ev-palpites.functions";
 import { useContaApostas } from "./ContaApostas";
 
 type Linha = { linha: number; mais: number; menos: number };
@@ -142,6 +143,13 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   const times99 = (jogos ?? []).filter((j) => !j.placar).map((j) => ({ casa: j.casa, fora: j.fora }));
   const odds99 = useQuery({ queryKey: ["odds-99play", userId, times99.map((t) => `${t.casa}-${t.fora}`).join("|")], queryFn: () => lerOdds({ data: { jogos: times99.slice(0, 150) } }), enabled: !!userId && times99.length > 0, refetchInterval: 10 * 60 * 1000, refetchOnWindowFocus: false, retry: 0 });
   const lista99 = odds99.data && "odds" in odds99.data ? odds99.data.odds : [];
+  const gravarEV = useServerFn(registrarEV);
+  const evAtuais = userId && jogos ? oportunidadesEV(jogos, lista99) : [];
+  const assinaturaEV = evAtuais.map((o) => `${o.id}:${o.resultado}`).join("|");
+  useEffect(() => {
+    if (evAtuais.length) gravarEV({ data: { itens: evAtuais.slice(0, 300) } }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assinaturaEV]);
   const erro = consulta.isError
     ? consulta.error instanceof Error && consulta.error.message
       ? consulta.error.message
@@ -150,7 +158,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
 
   return (
     <section>
-        {userId && jogos && (() => { const evs = oportunidadesEV(jogos, lista99); return (
+        {userId && jogos && (() => { const evs = evAtuais; return (
           <section aria-label="Oportunidades EV+" className="mb-6 rounded-2xl border-2 border-primary bg-primary/10 p-4">
             <h2 className="font-display text-xl uppercase">Oportunidades EV+ · 99play</h2>
             <p className="text-xs text-muted-foreground">Todos os mercados com odd na 99play · Chance ajustada com a odd da casa, de pelo menos 70% · Chance estimada × odd da 99play acima de 1 · Sem garantia de retorno</p>

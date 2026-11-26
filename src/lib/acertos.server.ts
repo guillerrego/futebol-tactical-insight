@@ -1,20 +1,24 @@
 import { INICIO_ESTATISTICAS_PALPITES, palpitesDoPeriodo, resumoAcertos, type JogoAvaliado } from "./acertos";
 import { salvarResultados } from "./ultimos.server";
 
+type PalpiteEV = { id: number; data: string; hora: string; casa: string; fora: string; liga: string; nome: string; prob: number };
+
+/** Estatísticas dos palpites: somente as oportunidades EV+ da 99play registradas antes do jogo. */
 export async function handleAcertos() {
   const key = process.env["API_FOOTBALL_KEY"];
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: prev, error } = await supabaseAdmin.from("previsoes").select("fixture_id, data, hora, payload").gte("data", INICIO_ESTATISTICAS_PALPITES).limit(1000);
+  const { data: rows, error } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").like("chave", "ev-palpite:%").limit(5000);
   if (error) return Response.json({ erro: "Não foi possível carregar os palpites." }, { status: 500 });
-  const comPalpite = palpitesDoPeriodo(prev ?? []).filter((r) => (r.payload as any)?.palpites);
-  const ids = comPalpite.map((r) => r.fixture_id);
+  const palpites = palpitesDoPeriodo((rows ?? []).map((r) => r.resposta as unknown as PalpiteEV).filter((p) => p?.data && p.casa && p.fora));
+  const porJogo = new Map<number, PalpiteEV[]>();
+  for (const p of palpites) porJogo.set(p.id, [...(porJogo.get(p.id) ?? []), p]);
+  const ids = [...porJogo.keys()];
   const buscar = async () => {
     const { data } = await supabaseAdmin.from("resultados").select("*").in("fixture_id", ids.length ? ids : [0]);
     return new Map((data ?? []).map((r) => [r.fixture_id, r]));
   };
   let res = await buscar();
-  // Busca placares que ainda faltam (jogos que já devem ter terminado).
-  const faltam = comPalpite.filter((r) => !res.has(r.fixture_id) && new Date(r.hora ?? r.data).getTime() < Date.now() - 2.5 * 3600_000).map((r) => r.fixture_id);
+  const faltam = ids.filter((id) => !res.has(id) && new Date(porJogo.get(id)![0]!.hora).getTime() < Date.now() - 2.5 * 3600_000);
   if (key && faltam.length) {
     for (let i = 0; i < faltam.length; i += 20) {
       const r = await fetch(`https://v3.football.api-sports.io/fixtures?ids=${faltam.slice(i, i + 20).join("-")}`, { headers: { "x-apisports-key": key } })
@@ -24,18 +28,14 @@ export async function handleAcertos() {
     res = await buscar();
   }
   const jogos: (JogoAvaliado & { data: string; liga: string })[] = [];
-  for (const r of comPalpite) {
-    const f = res.get(r.fixture_id);
+  for (const [id, lista] of porJogo) {
+    const f = res.get(id);
+    const p = lista[0]!;
     if (!f) continue;
-    const p = r.payload as any;
-    jogos.push({ data: r.data, liga: p.liga, casa: p.casa, fora: p.fora, gc: f.gols_casa, gf: f.gols_fora,
-      palpites: p.palpites, previsto: p.previsaoGols ? { min: p.previsaoGols.min, max: p.previsaoGols.max } : null });
+    jogos.push({ data: p.data, liga: p.liga, casa: p.casa, fora: p.fora, gc: f.gols_casa, gf: f.gols_fora, palpites: lista.map((x) => ({ nome: x.nome, prob: x.prob })), previsto: null });
   }
   jogos.sort((a, b) => b.data.localeCompare(a.data));
   const resumo = resumoAcertos(jogos);
-  return Response.json({ ...resumo, desde: INICIO_ESTATISTICAS_PALPITES, pendentes: comPalpite.length - jogos.length,
-    detalhes: resumo.detalhes.flatMap((d, i) => {
-      const jogo = jogos[i];
-      return jogo ? [{ ...d, data: jogo.data, liga: jogo.liga }] : [];
-    }) });
+  return Response.json({ ...resumo, desde: INICIO_ESTATISTICAS_PALPITES, pendentes: porJogo.size - jogos.length,
+    detalhes: resumo.detalhes.flatMap((d, i) => { const j = jogos[i]; return j ? [{ ...d, data: j.data, liga: j.liga }] : []; }) });
 }

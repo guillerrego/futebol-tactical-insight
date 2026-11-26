@@ -10,9 +10,9 @@ export const Route = createFileRoute("/acertos")({
   head: () => ({
     meta: [
       { title: "Estatísticas dos palpites — Craque IA" },
-      { name: "description", content: `Taxa de acerto dos palpites principais (85%+) desde ${inicioFormatado}.` },
+      { name: "description", content: `Taxa de acerto das oportunidades EV+ desde ${inicioFormatado}.` },
       { property: "og:title", content: "Estatísticas dos palpites — Craque IA" },
-      { property: "og:description", content: `Acompanhe os acertos dos palpites de gols desde ${inicioFormatado}.` },
+      { property: "og:description", content: `Acompanhe os acertos das oportunidades EV+ desde ${inicioFormatado}.` },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -49,15 +49,14 @@ function Acertos() {
         <header className="mb-6 text-center">
           <Link to="/" className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</Link>
           <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-6xl">Estatísticas dos palpites</h1>
-          <p className="mt-3 text-muted-foreground">Acertos dos mercados principais (85%+) desde {inicioFormatado}.</p>
+          <p className="mt-3 text-muted-foreground">Acertos das oportunidades EV+ da 99play desde {inicioFormatado}.</p>
         </header>
         {erro && <p className="text-center text-destructive">Não foi possível carregar.</p>}
         {!d && !erro && <p className="text-center text-muted-foreground">Carregando…</p>}
         {d && (
           <>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               {[["Taxa de acerto", `${d.taxa}%`, `${d.acertos} de ${d.total} palpites`],
-                ["Gols na faixa prevista", `${d.faixa.taxa}%`, `${d.faixa.acertos} de ${d.faixa.total} jogos`],
                 ["Aguardando resultado", String(d.pendentes), "jogos"]].map(([t, v, s]) => (
                 <div key={t} className="scoreboard rounded-xl border border-border bg-card p-4 text-center">
                   <div className="text-xs uppercase tracking-wider text-muted-foreground">{t}</div>
@@ -88,7 +87,7 @@ function Acertos() {
                   <div className="mt-2 flex flex-wrap gap-2">
                     {j.itens.map((it) => (
                       <span key={it.nome} className={`rounded-full px-3 py-1 text-sm ${it.ok ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>
-                        {it.ok ? "✓" : "✗"} {it.nome} · {it.ok ? <Prob prob={it.prob} sobrePrimario /> : `${it.prob}%`}
+                        {it.ok ? "✓" : "✗"} {it.nome} · <Prob prob={it.prob} sobrePrimario={it.ok} />
                       </span>
                     ))}
                     {j.naFaixa !== null && <span className="rounded-full border border-border px-3 py-1 text-sm">{j.naFaixa ? "✓" : "✗"} faixa de gols</span>}
