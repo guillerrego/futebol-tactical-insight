@@ -23,10 +23,10 @@ describe("EV+", () => {
   it("calcula EV+ em todos os mercados com odd, só com chance de 70%+", () => {
     const r = oportunidadesEV([{ id: 1, casa: "Plzen", fora: "Benfica", percent: { casa: 10, empate: 10, fora: 80 },
       mercados: [{ nome: "Menos de 4.5 gols", prob: 90 }, { nome: "Ambos marcam: sim", prob: 60 }], principais: [{ nome: "Benfica marca", prob: 85 }] }], lista);
-    expect(r.map((x) => [x.resultado, x.ev])).toEqual([["Menos de 4.5 gols", 17], ["Vitória Benfica", 16]]);
+    expect(r.map((x) => [x.resultado, x.ev])).toEqual([["Menos de 4.5 gols", 8], ["Vitória Benfica", 7]]);
   });
-  it("inclui 70% e descarta 69%", () => {
+  it("inclui chance ajustada de 70% e descarta 69%", () => {
     const j = (id: number, p: number) => ({ id, casa: "Plzen", fora: "Benfica", percent: { casa: 0, empate: 0, fora: p } });
-    expect(oportunidadesEV([j(1, 70), j(2, 69)], lista).map((x) => x.prob)).toEqual([70]);
+    expect(oportunidadesEV([j(1, 73), j(2, 72)], lista).map((x) => x.prob)).toEqual([70]);
   });
 });

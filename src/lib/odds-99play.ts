@@ -45,6 +45,14 @@ export type OportunidadeEV = { id: number; jogo: string; resultado: string; prob
 type JogoEV = { id: number; casa: string; fora: string; placar?: string | null; percent: { casa: number; empate: number; fora: number }; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[] };
 /** Só entram na lista resultados com probabilidade estimada a partir de 70%. */
 export const PROB_MINIMA_EV = 70;
+/** Peso da chance do app na mistura com a chance que a odd da casa indica. */
+export const PESO_APP_EV = 0.6;
+/** Diferença máxima (pontos) entre a chance do app e a da casa; acima disso o número do app é tratado como erro. */
+export const DIFERENCA_MAXIMA_EV = 20;
+/** Chance indicada pela odd, descontando a margem (~5%) da casa. */
+export const chanceDaCasa = (odd: number) => 100 / odd / 1.05;
+/** Mistura a chance do app com a da casa, reduzindo chances exageradas da fonte. */
+export const chanceAjustada = (prob: number, odd: number) => Math.round(PESO_APP_EV * prob + (1 - PESO_APP_EV) * chanceDaCasa(odd));
 /** EV+ = chance estimada × odd da 99play − 1 acima de zero, em todos os mercados com odd na 99play. */
 export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV[] {
   return jogos.flatMap((j) => {
@@ -59,7 +67,11 @@ export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV
     const vistos = new Set<string>();
     return cands
       .filter(([nome, , od]) => od > 1 && !vistos.has(nome) && vistos.add(nome))
-      .map(([resultado, prob, od]) => ({ id: j.id, jogo: `${j.casa} × ${j.fora}`, resultado, prob, odd: od, ev: Math.round((prob / 100 * od - 1) * 100) }))
+      .filter(([, prob, od]) => Math.abs(prob - chanceDaCasa(od)) <= DIFERENCA_MAXIMA_EV)
+      .map(([resultado, p, od]) => {
+        const prob = chanceAjustada(p, od);
+        return { id: j.id, jogo: `${j.casa} × ${j.fora}`, resultado, prob, odd: od, ev: Math.round((prob / 100 * od - 1) * 100) };
+      })
       .filter((x) => x.prob >= PROB_MINIMA_EV && x.ev > 0);
   }).sort((a, b) => b.ev - a.ev);
 }
