@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Mostrar no início somente as oportunidades EV+ da 99play, retirando os blocos da IA da página de jogos
+- [x] Manter o botão "Analisar com IA" em cada partida, sem o bloco de oportunidades da IA no topo
 - [x] Mostrar na lista EV+ somente resultados com probabilidade estimada de pelo menos 75%
 - [x] Ajustar oportunidades da IA para odd calculada 1,15–1,65 e mostrar no início da página inicial e dos jogos
 - [x] Mostrar no início oportunidades da IA geradas para outras datas, guardando a partida junto à análise

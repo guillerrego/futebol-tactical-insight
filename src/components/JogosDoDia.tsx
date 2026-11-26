@@ -9,7 +9,6 @@ import type { SelecaoAposta } from "@/lib/apostas";
 import { mostrarOdd, oddDaProb } from "@/lib/odd";
 import { incluirAmbosMarcam } from "@/lib/ambos-marcam";
 import { AnalisePartida } from "./AnalisePartida";
-import { OportunidadesInicio } from "./OportunidadesInicio";
 import { useServerFn } from "@tanstack/react-start";
 import { buscarOdds99 } from "@/lib/odds-99play.functions";
 import { oddsDoJogo, oportunidadesEV } from "@/lib/odds-99play";
@@ -152,7 +151,6 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
 
   return (
     <section>
-        <OportunidadesInicio jogos={jogos ?? []} agora={agora} carregando={consulta.isPending} />
         {userId && jogos && (() => { const evs = oportunidadesEV(jogos, lista99); return (
           <section aria-label="Oportunidades EV+" className="mb-6 rounded-2xl border-2 border-primary bg-primary/10 p-4">
             <h2 className="font-display text-xl uppercase">Oportunidades EV+ · 99play</h2>
