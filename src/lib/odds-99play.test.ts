@@ -1,26 +1,31 @@
 import { describe, it, expect } from "vitest";
-import { lerOdds99, oddsDoJogo, oportunidadesEV } from "./odds-99play";
-const md = "Europa League\n\n**FC Viktoria Plzen**Hoje · 14:45 **VS** Europa**Benfica**\n\n1 **5.50**X **4.50**2 **1.45**\n\n**FC Salzburgo**Hoje · 14:45 **VS** Europa**FC Ararat-Armenia**\n\n1 **1.12**X **7.50**2 **15.00**";
+import { lerEvento99, oddsDoJogo, oportunidadesEV, type Evento99 } from "./odds-99play";
+const ev: Evento99 = { id: 1, competitors: [{ name: "Viktoria Plzen" }, { name: "Benfica" }], markets: [
+  { name: "1x2", odds: [{ label: "Viktoria Plzen", price: 5.5 }, { label: "Empate", price: 4.5 }, { label: "Benfica", price: 1.45 }] },
+  { name: "Total", odds: [{ label: "Menos de 4,5", price: 1.3 }, { label: "Mais de 1,5", price: 1.2 }, { label: "Mais de 2,25", price: 1.4 }] },
+  { name: "Ambas equipes marcam", odds: [{ label: "Sim", price: 1.9 }, { label: "Não", price: 1.8 }] },
+  { name: "Benfica para marcar", odds: [{ label: "Sim", price: 1.1 }, { label: "Não", price: 6 }] },
+] };
+const lista = [lerEvento99(ev)!];
 describe("odds 99play", () => {
-  it("lê as três odds de cada jogo", () => {
-    expect(lerOdds99(md)[0]).toEqual({ casa: "FC Viktoria Plzen", fora: "Benfica", um: 5.5, empate: 4.5, dois: 1.45 });
+  it("lê 1X2 e outros mercados com os nomes do app", () => {
+    expect(lista[0]).toMatchObject({ um: 5.5, empate: 4.5, dois: 1.45 });
+    expect(lista[0]!.mercados).toMatchObject({ "Menos de 4.5 gols": 1.3, "Mais de 1.5 gols": 1.2, "Ambos marcam: sim": 1.9, "{F} marca": 1.1 });
+    expect(lista[0]!.mercados!["Mais de 2.25 gols"]).toBeUndefined();
   });
   it("encontra o jogo mesmo com nomes diferentes", () => {
-    expect(oddsDoJogo(lerOdds99(md), "Salzburg", "Ararat-Armenia")?.um).toBe(1.12);
-    expect(oddsDoJogo(lerOdds99(md), "Plzen", "Porto")).toBeNull();
+    expect(oddsDoJogo(lista, "Plzen", "Benfica")?.um).toBe(5.5);
+    expect(oddsDoJogo(lista, "Plzen", "Porto")).toBeNull();
   });
 });
 describe("EV+", () => {
-  it("mostra só resultados com probabilidade alta e valor esperado positivo", () => {
-    const r = oportunidadesEV([{ id: 1, casa: "Plzen", fora: "Benfica", percent: { casa: 15, empate: 45, fora: 80 } }], lerOdds99(md));
-    expect(r).toEqual([{ id: 1, jogo: "Plzen × Benfica", resultado: "Benfica", prob: 80, odd: 1.45, ev: 16 }]);
+  it("calcula EV+ em todos os mercados com odd, só com chance de 75%+", () => {
+    const r = oportunidadesEV([{ id: 1, casa: "Plzen", fora: "Benfica", percent: { casa: 10, empate: 10, fora: 80 },
+      mercados: [{ nome: "Menos de 4.5 gols", prob: 90 }, { nome: "Ambos marcam: sim", prob: 50 }], principais: [{ nome: "Benfica marca", prob: 85 }] }], lista);
+    expect(r.map((x) => [x.resultado, x.ev])).toEqual([["Menos de 4.5 gols", 17], ["Vitória Benfica", 16]]);
   });
   it("inclui 75% e descarta 74%", () => {
-    const jogos = [
-      { id: 1, casa: "Plzen", fora: "Benfica", percent: { casa: 0, empate: 0, fora: 75 } },
-      { id: 2, casa: "Plzen", fora: "Benfica", percent: { casa: 0, empate: 0, fora: 74 } },
-    ];
-    const r = oportunidadesEV(jogos, lerOdds99(md));
-    expect(r.map((x) => x.prob)).toEqual([75]);
+    const j = (id: number, p: number) => ({ id, casa: "Plzen", fora: "Benfica", percent: { casa: 0, empate: 0, fora: p } });
+    expect(oportunidadesEV([j(1, 75), j(2, 74)], lista).map((x) => x.prob)).toEqual([75]);
   });
 });

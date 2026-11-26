@@ -1,12 +1,30 @@
-/** Odds 1X2 lidas da página da 99play; não alteram recomendações nem apostas. */
-export type Odd99 = { casa: string; fora: string; um: number; empate: number; dois: number };
+/** Odds lidas da 99play; não alteram recomendações nem apostas. Chaves de mercados usam {C} (mandante) e {F} (visitante). */
+export type Odd99 = { casa: string; fora: string; um: number; empate: number; dois: number; mercados?: Record<string, number> };
 
-export function lerOdds99(markdown: string): Odd99[] {
-  const limpo = markdown.replace(/!\[[^\]]*\]\([^)]*\)/g, "");
-  const re = /\*\*([^*]+)\*\*[^*]*?\*\*VS\*\*[^*]*?\*\*([^*]+)\*\*\s*1 \*\*([\d.]+)\*\*X \*\*([\d.]+)\*\*2 \*\*([\d.]+)\*\*/g;
-  const out: Odd99[] = [];
-  for (const m of limpo.matchAll(re)) out.push({ casa: m[1]!.trim(), fora: m[2]!.trim(), um: Number(m[3]), empate: Number(m[4]), dois: Number(m[5]) });
-  return out;
+type OddApi = { label: string; typeId?: number; price: number; status?: number };
+export type Evento99 = { id: number; competitors: { name: string }[]; markets: { name: string; odds: OddApi[] }[] };
+
+const linha = (t: string) => t.match(/(Mais|Menos) de (\d+),5$/);
+/** Converte um jogo da 99play para os nomes de mercado usados no app. */
+export function lerEvento99(e: Evento99): Odd99 | null {
+  const casa = e.competitors?.[0]?.name, fora = e.competitors?.[1]?.name;
+  if (!casa || !fora) return null;
+  const m: Record<string, number> = {};
+  const p = (k: string, v: number | undefined) => { if (v && v > 1) m[k] = v; };
+  let um = 0, empate = 0, dois = 0;
+  for (const mk of e.markets ?? []) {
+    const ok = (mk.odds ?? []).filter((o) => (o.status ?? 0) === 0);
+    const por = (l: string) => ok.find((o) => o.label === l)?.price;
+    if (mk.name === "1x2") { um = por(casa) ?? 0; empate = por("Empate") ?? 0; dois = por(fora) ?? 0; p("Vitória {C}", um); p("Vitória {F}", dois); }
+    else if (mk.name === "Chance dupla") { p("{C} ou empate", por(`${casa} ou empate`)); p("{F} ou empate", por(`Empate ou ${fora}`)); p("{C} ou {F} (sem empate)", por(`${casa} ou ${fora}`)); }
+    else if (mk.name === "Total") for (const o of ok) { const r = linha(o.label); if (r) p(`${r[1]} de ${r[2]}.5 gols`, o.price); }
+    else if (mk.name === "Ambas equipes marcam") { p("Ambos marcam: sim", por("Sim")); p("Ambos marcam: não", por("Não")); }
+    else for (const [nome, tag] of [[casa, "{C}"], [fora, "{F}"]] as const) {
+      if (mk.name === `${nome} para marcar`) { p(`${tag} marca`, por("Sim")); p(`${tag} não marca`, por("Não")); }
+      if (mk.name === `${nome} total`) p(`${tag} marca 2+`, por("Mais de 1,5"));
+    }
+  }
+  return { casa, fora, um, empate, dois, mercados: m };
 }
 
 const IGNORAR = new Set(["fc", "sc", "ac", "cf", "cd", "afc", "club", "clube", "de", "the", "sk", "fk", "as", "us", "ss"]);
@@ -15,21 +33,29 @@ export function mesmoTime(a: string, b: string) {
   const ta = tokens(a), tb = tokens(b);
   return ta.some((x) => tb.some((y) => x === y || (x.length >= 5 && y.length >= 5 && (x.startsWith(y) || y.startsWith(x)))));
 }
-export function oddsDoJogo(lista: Odd99[], casa: string, fora: string) {
+export function oddsDoJogo<T extends { casa: string; fora: string }>(lista: T[], casa: string, fora: string) {
   return lista.find((o) => mesmoTime(o.casa, casa) && mesmoTime(o.fora, fora)) ?? null;
 }
 
 export type OportunidadeEV = { id: number; jogo: string; resultado: string; prob: number; odd: number; ev: number };
-type JogoEV = { id: number; casa: string; fora: string; placar?: string | null; percent: { casa: number; empate: number; fora: number } };
+type JogoEV = { id: number; casa: string; fora: string; placar?: string | null; percent: { casa: number; empate: number; fora: number }; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[] };
 /** Só entram na lista resultados com probabilidade estimada a partir de 75%. */
 export const PROB_MINIMA_EV = 75;
-/** EV+ = chance estimada × odd da 99play − 1 acima de zero. */
+/** EV+ = chance estimada × odd da 99play − 1 acima de zero, em todos os mercados com odd na 99play. */
 export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV[] {
   return jogos.flatMap((j) => {
     const o = j.placar ? null : oddsDoJogo(lista, j.casa, j.fora);
     if (!o) return [];
-    return ([[j.casa, j.percent.casa, o.um], ["Empate", j.percent.empate, o.empate], [j.fora, j.percent.fora, o.dois]] as const)
-      .map(([resultado, prob, odd]) => ({ id: j.id, jogo: `${j.casa} × ${j.fora}`, resultado, prob, odd, ev: Math.round((prob / 100 * odd - 1) * 100) }))
+    const odd = (nome: string) => {
+      for (const [k, v] of Object.entries(o.mercados ?? {})) if (k.replaceAll("{C}", j.casa).replaceAll("{F}", j.fora) === nome) return v;
+      return 0;
+    };
+    const cands: [string, number, number][] = [[`Vitória ${j.casa}`, j.percent.casa, o.um], ["Empate", j.percent.empate, o.empate], [`Vitória ${j.fora}`, j.percent.fora, o.dois]];
+    for (const m of [...(j.principais ?? []), ...(j.mercados ?? [])]) cands.push([m.nome, m.prob, odd(m.nome)]);
+    const vistos = new Set<string>();
+    return cands
+      .filter(([nome, , od]) => od > 1 && !vistos.has(nome) && vistos.add(nome))
+      .map(([resultado, prob, od]) => ({ id: j.id, jogo: `${j.casa} × ${j.fora}`, resultado, prob, odd: od, ev: Math.round((prob / 100 * od - 1) * 100) }))
       .filter((x) => x.prob >= PROB_MINIMA_EV && x.ev > 0);
   }).sort((a, b) => b.ev - a.ev);
 }

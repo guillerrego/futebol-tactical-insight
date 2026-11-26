@@ -141,7 +141,8 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   const jogos = consulta.data?.jogos ?? null;
   const { userId } = useContaApostas();
   const lerOdds = useServerFn(buscarOdds99);
-  const odds99 = useQuery({ queryKey: ["odds-99play", userId], queryFn: () => lerOdds(), enabled: !!userId, refetchInterval: 10 * 60 * 1000, refetchOnWindowFocus: false, retry: 0 });
+  const times99 = (jogos ?? []).filter((j) => !j.placar).map((j) => ({ casa: j.casa, fora: j.fora }));
+  const odds99 = useQuery({ queryKey: ["odds-99play", userId, times99.map((t) => `${t.casa}-${t.fora}`).join("|")], queryFn: () => lerOdds({ data: { jogos: times99.slice(0, 150) } }), enabled: !!userId && times99.length > 0, refetchInterval: 10 * 60 * 1000, refetchOnWindowFocus: false, retry: 0 });
   const lista99 = odds99.data && "odds" in odds99.data ? odds99.data.odds : [];
   const erro = consulta.isError
     ? consulta.error instanceof Error && consulta.error.message
@@ -155,7 +156,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
         {userId && jogos && (() => { const evs = oportunidadesEV(jogos, lista99); return (
           <section aria-label="Oportunidades EV+" className="mb-6 rounded-2xl border-2 border-primary bg-primary/10 p-4">
             <h2 className="font-display text-xl uppercase">Oportunidades EV+ · 99play</h2>
-            <p className="text-xs text-muted-foreground">Somente chances de pelo menos 75% · Chance estimada × odd da 99play acima de 1 · Sem garantia de retorno</p>
+            <p className="text-xs text-muted-foreground">Todos os mercados com odd na 99play · Somente chances de pelo menos 75% · Chance estimada × odd da 99play acima de 1 · Sem garantia de retorno</p>
             {evs.length ? <ul className="mt-3 divide-y divide-border">{evs.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span className="min-w-0 break-words">{o.jogo} · <strong>{o.resultado}</strong></span>
               <span className="flex gap-2 text-xs"><span>{o.prob}%</span><span>odd {o.odd.toFixed(2).replace(".", ",")}</span><span className="rounded bg-primary px-2 py-0.5 font-bold text-primary-foreground">EV +{o.ev}%</span></span>
@@ -197,7 +198,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     </div>
                   ))}
                 </div>
-                {(() => { const o = j.placar ? null : oddsDoJogo(lista99, j.casa, j.fora); return o && (
+                {(() => { const o = j.placar ? null : oddsDoJogo(lista99, j.casa, j.fora); return o && o.um > 0 && (
                   <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="font-semibold text-foreground">99play</span>
                     <span>{j.casa} <strong className="text-foreground">{o.um.toFixed(2).replace(".", ",")}</strong></span>
                     <span>Empate <strong className="text-foreground">{o.empate.toFixed(2).replace(".", ",")}</strong></span>
