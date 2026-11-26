@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Mostrar na lista EV+ somente resultados com probabilidade estimada de pelo menos 75%
 - [x] Ajustar oportunidades da IA para odd calculada 1,15–1,65 e mostrar no início da página inicial e dos jogos
 - [x] Mostrar no início oportunidades da IA geradas para outras datas, guardando a partida junto à análise
 - [x] Corrigir programação antiga de amanhã que ocultava jogos da Europa League e remover corte global de partidas
