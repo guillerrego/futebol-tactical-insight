@@ -1,5 +1,4 @@
 # Roadmap
-- [x] Contabilizar nas estatísticas somente os palpites enviados pela IA, sem mercados automáticos
 - [x] Destacar visualmente as porcentagens acima de 74% em toda tela
 - [x] Reinício pessoal cancelado pelo usuário, sem alterar sua conta
 - [x] Reiniciar somente as estatísticas dos palpites a partir dos jogos de 26/11/2026
