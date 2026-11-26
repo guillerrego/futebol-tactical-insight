@@ -10,6 +10,10 @@ import { mostrarOdd, oddDaProb } from "@/lib/odd";
 import { incluirAmbosMarcam } from "@/lib/ambos-marcam";
 import { AnalisePartida } from "./AnalisePartida";
 import { OportunidadesInicio } from "./OportunidadesInicio";
+import { useServerFn } from "@tanstack/react-start";
+import { buscarOdds99 } from "@/lib/odds-99play.functions";
+import { oddsDoJogo } from "@/lib/odds-99play";
+import { useContaApostas } from "./ContaApostas";
 
 type Linha = { linha: number; mais: number; menos: number };
 function Linhas({ l, pequeno }: { l: Linha[]; pequeno?: boolean }) {
@@ -135,6 +139,10 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
     retry: 1,
   });
   const jogos = consulta.data?.jogos ?? null;
+  const { userId } = useContaApostas();
+  const lerOdds = useServerFn(buscarOdds99);
+  const odds99 = useQuery({ queryKey: ["odds-99play", userId], queryFn: () => lerOdds(), enabled: !!userId, refetchInterval: 10 * 60 * 1000, refetchOnWindowFocus: false, retry: 0 });
+  const lista99 = odds99.data && "odds" in odds99.data ? odds99.data.odds : [];
   const erro = consulta.isError
     ? consulta.error instanceof Error && consulta.error.message
       ? consulta.error.message
@@ -180,6 +188,12 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     </div>
                   ))}
                 </div>
+                {(() => { const o = j.placar ? null : oddsDoJogo(lista99, j.casa, j.fora); return o && (
+                  <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="font-semibold text-foreground">99play</span>
+                    <span>{j.casa} <strong className="text-foreground">{o.um.toFixed(2).replace(".", ",")}</strong></span>
+                    <span>Empate <strong className="text-foreground">{o.empate.toFixed(2).replace(".", ",")}</strong></span>
+                    <span>{j.fora} <strong className="text-foreground">{o.dois.toFixed(2).replace(".", ",")}</strong></span>
+                  </p>); })()}
                 <div className="mt-3 space-y-2 rounded-lg border border-border p-3">
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">Últimos 7 jogos</p>
                   <Forma nome={j.casa} u={j.ultimosCasa} />
