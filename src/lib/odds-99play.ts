@@ -39,8 +39,8 @@ export function oddsDoJogo<T extends { casa: string; fora: string }>(lista: T[],
 
 export type OportunidadeEV = { id: number; jogo: string; resultado: string; prob: number; odd: number; ev: number };
 type JogoEV = { id: number; casa: string; fora: string; placar?: string | null; percent: { casa: number; empate: number; fora: number }; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[] };
-/** Só entram na lista resultados com probabilidade estimada a partir de 75%. */
-export const PROB_MINIMA_EV = 75;
+/** Só entram na lista resultados com probabilidade estimada a partir de 70%. */
+export const PROB_MINIMA_EV = 70;
 /** EV+ = chance estimada × odd da 99play − 1 acima de zero, em todos os mercados com odd na 99play. */
 export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV[] {
   return jogos.flatMap((j) => {
