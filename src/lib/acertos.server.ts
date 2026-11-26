@@ -1,12 +1,12 @@
-import { resumoAcertos, type JogoAvaliado } from "./acertos";
+import { INICIO_ESTATISTICAS_PALPITES, palpitesDoPeriodo, resumoAcertos, type JogoAvaliado } from "./acertos";
 import { salvarResultados } from "./ultimos.server";
 
 export async function handleAcertos() {
   const key = process.env["API_FOOTBALL_KEY"];
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const desde = new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
-  const { data: prev } = await supabaseAdmin.from("previsoes").select("fixture_id, data, hora, payload").gte("data", desde).limit(1000);
-  const comPalpite = (prev ?? []).filter((r) => (r.payload as any)?.palpites);
+  const { data: prev, error } = await supabaseAdmin.from("previsoes").select("fixture_id, data, hora, payload").gte("data", INICIO_ESTATISTICAS_PALPITES).limit(1000);
+  if (error) return Response.json({ erro: "Não foi possível carregar os palpites." }, { status: 500 });
+  const comPalpite = palpitesDoPeriodo(prev ?? []).filter((r) => (r.payload as any)?.palpites);
   const ids = comPalpite.map((r) => r.fixture_id);
   const buscar = async () => {
     const { data } = await supabaseAdmin.from("resultados").select("*").in("fixture_id", ids.length ? ids : [0]);
@@ -33,6 +33,9 @@ export async function handleAcertos() {
   }
   jogos.sort((a, b) => b.data.localeCompare(a.data));
   const resumo = resumoAcertos(jogos);
-  return Response.json({ ...resumo, pendentes: comPalpite.length - jogos.length,
-    detalhes: resumo.detalhes.map((d, i) => ({ ...d, data: jogos[i]!.data, liga: jogos[i]!.liga })) });
+  return Response.json({ ...resumo, desde: INICIO_ESTATISTICAS_PALPITES, pendentes: comPalpite.length - jogos.length,
+    detalhes: resumo.detalhes.flatMap((d, i) => {
+      const jogo = jogos[i];
+      return jogo ? [{ ...d, data: jogo.data, liga: jogo.liga }] : [];
+    }) });
 }

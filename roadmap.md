@@ -1,5 +1,6 @@
 # Roadmap
-- [ ] Reiniciar o balanço e desempenho pessoal em 26/11/2026, preservando o histórico
+- [x] Reinício pessoal cancelado pelo usuário, sem alterar sua conta
+- [x] Reiniciar somente as estatísticas dos palpites a partir dos jogos de 26/11/2026
 - [x] Mostrar no início somente as oportunidades EV+ da 99play, retirando os blocos da IA da página de jogos
 - [x] Manter o botão "Analisar com IA" em cada partida, sem o bloco de oportunidades da IA no topo
 - [x] Mostrar na lista EV+ somente resultados com probabilidade estimada de pelo menos 75%

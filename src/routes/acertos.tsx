@@ -1,14 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { INTERVALO_ESTATISTICAS_MS, opcoesDeAtualizacao } from "@/lib/atualizacao";
+import { INICIO_ESTATISTICAS_PALPITES } from "@/lib/acertos";
+
+const inicioFormatado = INICIO_ESTATISTICAS_PALPITES.split("-").reverse().join("/");
 
 export const Route = createFileRoute("/acertos")({
   head: () => ({
     meta: [
       { title: "Estatísticas dos palpites — Craque IA" },
-      { name: "description", content: "Taxa de acerto dos palpites principais (85%+) dos últimos 30 dias." },
+      { name: "description", content: `Taxa de acerto dos palpites principais (85%+) desde ${inicioFormatado}.` },
       { property: "og:title", content: "Estatísticas dos palpites — Craque IA" },
-      { property: "og:description", content: "Quanto os palpites de gols acertaram nos últimos 30 dias." },
+      { property: "og:description", content: `Acompanhe os acertos dos palpites de gols desde ${inicioFormatado}.` },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -45,7 +48,7 @@ function Acertos() {
         <header className="mb-6 text-center">
           <Link to="/" className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</Link>
           <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-6xl">Estatísticas dos palpites</h1>
-          <p className="mt-3 text-muted-foreground">Acertos dos mercados principais (85%+) nos últimos 30 dias.</p>
+          <p className="mt-3 text-muted-foreground">Acertos dos mercados principais (85%+) desde {inicioFormatado}.</p>
         </header>
         {erro && <p className="text-center text-destructive">Não foi possível carregar.</p>}
         {!d && !erro && <p className="text-center text-muted-foreground">Carregando…</p>}

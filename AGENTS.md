@@ -32,6 +32,7 @@ use the editor.
 - Keep wager records owner-scoped in Cloud and use authenticated server functions for all operations; financial history must never be publicly accessible.
 - Calculate wager amounts and net results in integer cents using each record's unit-value snapshot; pending bets do not count as losses and pending bets are settled automatically from stored final scores when listed (user can still override).
 - Store personal statistics cutoffs as non-privileged account metadata through authenticated server functions; filter balances and breakdowns by wager creation time while retaining the full ledger, so a reset never deletes financial history or affects other accounts.
+- Keep the public pick-statistics epoch in a browser-safe helper shared by the score read and statistics page; exclude earlier fixture dates before fetching results, so resets preserve football history and private wagers.
 - Filter settlement score reads through the shared kickoff eligibility helper, including cached scores, so every automatic settlement path obeys the same timing gate.
 - Share the account session through one root provider and keep wagering actions inline on public match pages; reading football statistics must not require signing in.
 - Complete wager-selection options in a browser-safe helper using the match's goal-rate inputs; this lets registration expose additional choices without changing recommended markets or stored wagers.

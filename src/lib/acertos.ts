@@ -1,3 +1,9 @@
+/** Data dos jogos que inaugura o novo acompanhamento de palpites. */
+export const INICIO_ESTATISTICAS_PALPITES = "2026-11-26";
+export function palpitesDoPeriodo<T extends { data: string }>(jogos: T[]): T[] {
+  return jogos.filter((j) => j.data >= INICIO_ESTATISTICAS_PALPITES);
+}
+
 /** Confere se um palpite acertou dado o placar final. null = mercado desconhecido. */
 export function acertou(nome: string, casa: string, fora: string, gc: number, gf: number): boolean | null {
   const total = gc + gf;
