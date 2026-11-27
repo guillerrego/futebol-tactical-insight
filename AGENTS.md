@@ -48,3 +48,4 @@ use the editor.
 - Keep installability manifest-only (`public/manifest.json` + icons in `public/`, head tags in the root route): no service worker, offline cache, or `vite-plugin-pwa` unless the user explicitly asks for offline use, because a stale worker can strand the preview and installed apps on old code.
 - NBA lives in its own `/nba` page fed by the public ESPN scoreboard (the API-Sports free plan blocks current basketball seasons); it never shows bookmaker odds from that feed and stays separate from football wagers.
 - Filter football cards and EV+ inputs through the browser-safe visibility helper using the ticking page clock, stored scores and terminal statuses; stale cached status must not leave completed games on screen.
+- Render the shared EV+ section on both football pages regardless of session, with explicit sign-in, loading, failure and empty states; odds reads remain authenticated so missing access never looks like a missing feature.

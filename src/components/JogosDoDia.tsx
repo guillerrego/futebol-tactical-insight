@@ -139,16 +139,30 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
     retry: 1,
   });
   const jogos = consulta.data?.jogos && agora !== null ? consulta.data.jogos.filter((j) => jogoVisivel(j, agora)) : null;
-  const { userId } = useContaApostas();
+  const { userId, carregando: carregandoConta } = useContaApostas();
   const lerOdds = useServerFn(buscarOdds99);
   const queryClient = useQueryClient();
   const times99 = (jogos ?? []).filter((j) => !j.placar).map((j) => ({ casa: j.casa, fora: j.fora }));
-  const odds99 = useQuery({ queryKey: ["odds-99play", userId, times99.map((t) => `${t.casa}-${t.fora}`).join("|")], queryFn: () => lerOdds({ data: { jogos: times99.slice(0, 150) } }), enabled: !!userId && times99.length > 0, refetchInterval: 10 * 60 * 1000, refetchOnWindowFocus: false, retry: 0 });
+  const chaveOdds = ["odds-99play", userId, times99.map((t) => `${t.casa}-${t.fora}`).join("|")];
+  const odds99 = useQuery({ queryKey: chaveOdds, queryFn: async () => {
+    const resposta = await lerOdds({ data: { jogos: times99.slice(0, 150) } });
+    if ("erro" in resposta) throw new Error(resposta.erro);
+    return resposta;
+  }, enabled: !!userId && times99.length > 0, refetchInterval: 10 * 60 * 1000, refetchOnWindowFocus: true, retry: 0 });
   const [atualizandoEV, setAtualizandoEV] = useState(false);
+  const [erroEV, setErroEV] = useState("");
   const atualizarEV = async () => {
+    if (!userId || times99.length === 0) return;
     setAtualizandoEV(true);
-    try { const novo = await lerOdds({ data: { jogos: times99.slice(0, 150), forcar: true } }); queryClient.setQueryData(["odds-99play", userId, times99.map((t) => `${t.casa}-${t.fora}`).join("|")], novo); } catch { /* mantém lista atual */ } finally { setAtualizandoEV(false); }
+    setErroEV("");
+    try {
+      const novo = await lerOdds({ data: { jogos: times99.slice(0, 150), forcar: true } });
+      if ("erro" in novo) throw new Error(novo.erro);
+      queryClient.setQueryData(chaveOdds, novo);
+    } catch { setErroEV("Não foi possível atualizar as odds da 99play. Tente novamente."); }
+    finally { setAtualizandoEV(false); }
   };
+  useEffect(() => { setErroEV(""); }, [data, userId]);
   const lista99 = odds99.data && "odds" in odds99.data ? odds99.data.odds : [];
   const gravarEV = useServerFn(registrarEV);
   const evAtuais = userId && jogos ? oportunidadesEV(jogos, lista99) : [];
@@ -165,14 +179,15 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
 
   return (
     <section>
-        {userId && jogos && (() => { const evs = evAtuais; return (
+        {(() => { const evs = evAtuais; return (
           <section aria-label="Oportunidades EV+" className="mb-6 rounded-2xl border-2 border-primary bg-primary/10 p-4">
-            <div className="flex items-center justify-between gap-2"><h2 className="font-display text-xl uppercase">Oportunidades EV+ · 99play</h2><Button size="sm" variant="outline" onClick={atualizarEV} disabled={atualizandoEV}><RefreshCw className={atualizandoEV ? "animate-spin" : ""} />Atualizar</Button></div>
+            <div className="flex items-center justify-between gap-2"><h2 className="font-display text-xl uppercase">Oportunidades EV+ · 99play</h2><Button size="sm" variant="outline" onClick={atualizarEV} disabled={!userId || !times99.length || atualizandoEV || odds99.isFetching}><RefreshCw className={atualizandoEV || odds99.isFetching ? "animate-spin" : ""} />Atualizar</Button></div>
             <p className="text-xs text-muted-foreground">Todos os mercados com odd na 99play · Chance ajustada com a odd da casa, de pelo menos 70% · Chance estimada × odd da 99play acima de 1 · Sem garantia de retorno</p>
-            {evs.length ? <ul className="mt-3 divide-y divide-border">{evs.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            {erroEV && <p role="alert" className="mt-2 text-sm text-destructive">{erroEV}</p>}
+            {carregandoConta ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p> : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para consultar as oportunidades EV+ da 99play.</p><Button asChild size="sm" variant="outline"><Link to="/apostas">Entrar para ver EV+</Link></Button></div> : evs.length ? <ul className="mt-3 divide-y divide-border">{evs.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span className="min-w-0 break-words">{o.jogo} · <strong>{o.resultado}</strong></span>
               <span className="flex gap-2 text-xs"><span><Prob prob={o.prob} /></span><span>odd {o.odd.toFixed(2).replace(".", ",")}</span><span className="rounded bg-primary px-2 py-0.5 font-bold text-primary-foreground">EV +{o.ev}%</span></span>
-            </li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">{odds99.isPending ? "Lendo odds da 99play…" : "Nenhuma oportunidade EV+ nos jogos com odds da 99play agora."}</p>}
+            </li>)}</ul> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
           </section>); })()}
         <div className="mb-5 flex justify-end"><Button asChild variant="outline"><Link to="/apostas"><Wallet />Minhas apostas</Link></Button></div>
         {comData && (
