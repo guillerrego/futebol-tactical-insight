@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Incluir Superliga da Dinamarca e MLS
 - [x] Incluir Championship da Inglaterra, Bundesliga 2 e Pro League da Arábia Saudita
 - [x] Retirar da lista jogos com placar guardado mesmo quando o status está desatualizado, mantendo a remoção automática após duas horas
 - [x] Destacar visualmente as porcentagens acima de 74% em toda tela
