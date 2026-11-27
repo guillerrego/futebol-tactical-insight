@@ -6,7 +6,7 @@ import { programacaoValida, dataPermitidaNaFonte } from "./cache-programacao";
 
 const IDS = LIGAS;
 // Muda quando a cobertura de campeonatos muda, para renovar também as listas já guardadas.
-const COBERTURA_V = 2;
+const COBERTURA_V = 3;
 
 type Fx = { fixture: { id: number; date: string; status: { short: string } };
   league: { id: number; name: string; logo: string };

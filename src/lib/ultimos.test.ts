@@ -26,6 +26,9 @@ describe("campeonatos cobertos", () => {
   it("inclui a Liga MX, que contém a fase Apertura", () => {
     expect(IDS).toContain(262);
   });
+  it("inclui Championship, Bundesliga 2 e a Pro League da Arábia Saudita", () => {
+    for (const id of [40, 79, 307]) expect(IDS).toContain(id);
+  });
   it("mantém as ligas que já estavam", () => {
     for (const id of [71, 72, 2, 140, 78, 39, 13, 11, 135, 475, 73]) expect(IDS).toContain(id);
   });
