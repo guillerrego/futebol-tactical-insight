@@ -13,7 +13,6 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ContaApostasProvider } from "@/components/ContaApostas";
-import { BilheteProvider } from "@/components/Bilhete";
 import { AnalisesProvider } from "@/components/AnalisesProvider";
 import { InstalarApp } from "@/components/InstalarApp";
 
@@ -137,7 +136,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <ContaApostasProvider><AnalisesProvider><BilheteProvider><Outlet /></BilheteProvider></AnalisesProvider></ContaApostasProvider>
+      <ContaApostasProvider><AnalisesProvider><Outlet /></AnalisesProvider></ContaApostasProvider>
       <InstalarApp />
     </QueryClientProvider>
   );

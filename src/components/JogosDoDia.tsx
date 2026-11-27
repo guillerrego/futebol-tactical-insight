@@ -1,19 +1,15 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, TicketPlus, Wallet } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { INTERVALO_JOGOS_MS, intervaloDe, opcoesDeAtualizacao } from "@/lib/atualizacao";
 import { Button } from "@/components/ui/button";
-import { ApostaDialog } from "./ApostaDialog";
-import type { SelecaoAposta } from "@/lib/apostas";
 import { Prob } from "./Prob";
-import { incluirAmbosMarcam } from "@/lib/ambos-marcam";
 import { AnalisePartida } from "./AnalisePartida";
 import { useServerFn } from "@tanstack/react-start";
 import { buscarOdds99 } from "@/lib/odds-99play.functions";
 import { oddsDoJogo, oportunidadesEV } from "@/lib/odds-99play";
 import { registrarEV } from "@/lib/ev-palpites.functions";
-import { useContaApostas } from "./ContaApostas";
+import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { jogoVisivel } from "@/lib/jogos-visiveis";
 
 type Linha = { linha: number; mais: number; menos: number };
@@ -103,26 +99,6 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   }, []);
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const [data, setData] = useState(hoje);
-  const [selecao, setSelecao] = useState<{ fixture_id: number; jogo: string; mercado: string; probabilidade: number } | null>(null);
-  const [opcoesJogo, setOpcoesJogo] = useState<{ fixture_id: number; jogo: string; mercado: string; probabilidade: number }[] | null>(null);
-  const opcoesAposta = (j: Jogo) => {
-    const base = { fixture_id: j.id, jogo: `${j.casa} × ${j.fora}` };
-    let lista: SelecaoAposta[] = [];
-    for (const m of j.principais ?? []) lista.push({ ...base, mercado: m.nome, probabilidade: m.prob });
-    for (const m of j.mercados) lista.push({ ...base, mercado: m.nome, probabilidade: m.prob });
-    const pg = j.previsaoGols;
-    lista = incluirAmbosMarcam(lista, base, j.lc ?? pg?.casa, j.lf ?? pg?.fora);
-    const linhas = (ls: Linha[] | undefined, prefixo: string) => {
-      for (const x of ls ?? []) {
-        lista.push({ ...base, mercado: `${prefixo}Mais de ${x.linha} gols`, probabilidade: x.mais });
-        lista.push({ ...base, mercado: `${prefixo}Menos de ${x.linha} gols`, probabilidade: x.menos });
-      }
-    };
-    linhas(pg?.linhas, "");
-    linhas(pg?.linhasCasa, `${j.casa}: `);
-    linhas(pg?.linhasFora, `${j.fora}: `);
-    return lista;
-  };
 
   // A lista se renova sozinha a cada 30s enquanto a aba está aberta, e sempre ao
   // voltar para ela ou reconectar a internet.
@@ -184,12 +160,11 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
             <div className="flex items-center justify-between gap-2"><h2 className="font-display text-xl uppercase">Oportunidades EV+ · 99play</h2><Button size="sm" variant="outline" onClick={atualizarEV} disabled={!userId || !times99.length || atualizandoEV || odds99.isFetching}><RefreshCw className={atualizandoEV || odds99.isFetching ? "animate-spin" : ""} />Atualizar</Button></div>
             <p className="text-xs text-muted-foreground">Todos os mercados com odd na 99play · Chance ajustada com a odd da casa, de pelo menos 70% · Chance estimada × odd da 99play acima de 1 · Sem garantia de retorno</p>
             {erroEV && <p role="alert" className="mt-2 text-sm text-destructive">{erroEV}</p>}
-            {carregandoConta ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p> : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para consultar as oportunidades EV+ da 99play.</p><Button asChild size="sm" variant="outline"><Link to="/apostas">Entrar para ver EV+</Link></Button></div> : evs.length ? <ul className="mt-3 divide-y divide-border">{evs.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            {carregandoConta ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p> : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para consultar as oportunidades EV+ da 99play.</p><EntrarApostas /></div> : evs.length ? <ul className="mt-3 divide-y divide-border">{evs.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span className="min-w-0 break-words">{o.jogo} · <strong>{o.resultado}</strong></span>
               <span className="flex gap-2 text-xs"><span><Prob prob={o.prob} /></span><span>odd {o.odd.toFixed(2).replace(".", ",")}</span><span className="rounded bg-primary px-2 py-0.5 font-bold text-primary-foreground">EV +{o.ev}%</span></span>
             </li>)}</ul> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
           </section>); })()}
-        <div className="mb-5 flex justify-end"><Button asChild variant="outline"><Link to="/apostas"><Wallet />Minhas apostas</Link></Button></div>
         {comData && (
           <div className="mb-6 text-center">
             <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="field mx-auto w-48" />
@@ -206,9 +181,6 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                 <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span>{j.liga}</span>
                   <span className="flex items-center gap-2">
-                    <Button size="sm" variant="outline" title="Registrar várias apostas deste jogo" aria-label={`Apostas de ${j.casa} contra ${j.fora}`} onClick={() => { setSelecao({ fixture_id: j.id, jogo: `${j.casa} × ${j.fora}`, mercado: "", probabilidade: 0 }); setOpcoesJogo(opcoesAposta(j)); }}>
-                      <TicketPlus />Apostas
-                    </Button>
                     <span>{j.placar ? `Encerrado · ${j.placar}` : new Date(j.hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}</span>
                   </span>
                 </div>
@@ -296,7 +268,6 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
           })}
         </div>
         <p className="mt-8 text-center text-xs text-muted-foreground">Probabilidades são estimativas, não garantia de resultado.</p>
-        {selecao && <ApostaDialog key={`${selecao.fixture_id}-${selecao.mercado}`} selecao={selecao} opcoes={opcoesJogo ?? undefined} onClose={() => { setSelecao(null); setOpcoesJogo(null); }} />}
     </section>
   );
 }

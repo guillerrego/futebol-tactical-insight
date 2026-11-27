@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Retirar a área de apostas das telas (botão por jogo, página de apostas e bilhete), mantendo os registros guardados no banco
 - [x] Corrigir quadro EV+ oculto sem login e distinguir falta de odds de falhas de consulta
 - [x] Incluir Superliga da Dinamarca e MLS
 - [x] Incluir Championship da Inglaterra, Bundesliga 2 e Pro League da Arábia Saudita
