@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { lerEvento99, oddsDoJogo, oportunidadesEV, type Evento99 } from "./odds-99play";
+import { lerEvento99, linkEvento99, oddsDoJogo, oportunidadesEV, type Evento99 } from "./odds-99play";
 const ev: Evento99 = { id: 1, competitors: [{ name: "Viktoria Plzen" }, { name: "Benfica" }], markets: [
   { name: "1x2", odds: [{ label: "Viktoria Plzen", price: 5.5 }, { label: "Empate", price: 4.5 }, { label: "Benfica", price: 1.45 }] },
   { name: "Total", odds: [{ label: "Menos de 4,5", price: 1.3 }, { label: "Mais de 1,5", price: 1.2 }, { label: "Mais de 2,25", price: 1.4 }] },
@@ -10,7 +10,7 @@ const ev: Evento99 = { id: 1, competitors: [{ name: "Viktoria Plzen" }, { name: 
 const lista = [lerEvento99(ev)!];
 describe("odds 99play", () => {
   it("lê 1X2 e outros mercados com os nomes do app", () => {
-    expect(lista[0]).toMatchObject({ um: 5.5, empate: 4.5, dois: 1.45 });
+    expect(lista[0]).toMatchObject({ eventoId: 1, um: 5.5, empate: 4.5, dois: 1.45 });
     expect(lista[0]!.mercados).toMatchObject({ "Menos de 4.5 gols": 1.3, "Mais de 1.5 gols": 1.2, "Ambos marcam: sim": 1.9, "{F} marca": 1.1, "Handicap {F} -1.5": 2.1, "Handicap {C} +1.5": 1.7 });
     expect(lista[0]!.mercados!["Mais de 2.25 gols"]).toBeUndefined();
   });
@@ -19,11 +19,17 @@ describe("odds 99play", () => {
     expect(oddsDoJogo(lista, "Plzen", "Porto")).toBeNull();
   });
 });
+describe("link da 99play", () => {
+  it("abre a partida correspondente à oportunidade", () => {
+    expect(linkEvento99(18305474)).toBe("https://99play.io/sports?bt-path=%2Fupcoming#/event/18305474");
+  });
+});
 describe("EV+", () => {
   it("calcula EV+ em todos os mercados com odd, só com chance de 70%+", () => {
     const r = oportunidadesEV([{ id: 1, casa: "Plzen", fora: "Benfica", percent: { casa: 10, empate: 10, fora: 80 },
       mercados: [{ nome: "Menos de 4.5 gols", prob: 90 }, { nome: "Ambos marcam: sim", prob: 60 }], principais: [{ nome: "Benfica marca", prob: 85 }] }], lista);
     expect(r.map((x) => [x.resultado, x.ev])).toEqual([["Menos de 4.5 gols", 8], ["Vitória Benfica", 7]]);
+    expect(r.every((x) => x.eventoId === 1)).toBe(true);
   });
   it("inclui chance ajustada de 70% e descarta 69%", () => {
     const j = (id: number, p: number) => ({ id, casa: "Plzen", fora: "Benfica", percent: { casa: 0, empate: 0, fora: p } });

@@ -1,5 +1,8 @@
 /** Odds lidas da 99play; não alteram recomendações nem apostas. Chaves de mercados usam {C} (mandante) e {F} (visitante). */
-export type Odd99 = { casa: string; fora: string; um: number; empate: number; dois: number; mercados?: Record<string, number> };
+export type Odd99 = { eventoId: number; casa: string; fora: string; um: number; empate: number; dois: number; mercados?: Record<string, number> };
+
+/** Abre a partida na 99play, onde o mercado indicado na oportunidade pode ser selecionado. */
+export const linkEvento99 = (eventoId: number) => `https://99play.io/sports?bt-path=%2Fupcoming#/event/${eventoId}`;
 
 type OddApi = { label: string; typeId?: number; price: number; status?: number };
 export type Evento99 = { id: number; competitors: { name: string }[]; markets: { name: string; odds: OddApi[] }[] };
@@ -28,7 +31,7 @@ export function lerEvento99(e: Evento99): Odd99 | null {
       if (mk.name === `${nome} total`) p(`${tag} marca 2+`, por("Mais de 1,5"));
     }
   }
-  return { casa, fora, um, empate, dois, mercados: m };
+  return { eventoId: e.id, casa, fora, um, empate, dois, mercados: m };
 }
 
 const IGNORAR = new Set(["fc", "sc", "ac", "cf", "cd", "afc", "club", "clube", "de", "the", "sk", "fk", "as", "us", "ss"]);
@@ -41,7 +44,7 @@ export function oddsDoJogo<T extends { casa: string; fora: string }>(lista: T[],
   return lista.find((o) => mesmoTime(o.casa, casa) && mesmoTime(o.fora, fora)) ?? null;
 }
 
-export type OportunidadeEV = { id: number; jogo: string; resultado: string; prob: number; odd: number; ev: number };
+export type OportunidadeEV = { id: number; eventoId: number; jogo: string; resultado: string; prob: number; odd: number; ev: number };
 type JogoEV = { id: number; casa: string; fora: string; placar?: string | null; percent: { casa: number; empate: number; fora: number }; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[] };
 /** Só entram na lista resultados com probabilidade estimada a partir de 70%. */
 export const PROB_MINIMA_EV = 70;
@@ -70,7 +73,7 @@ export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV
       .filter(([, prob, od]) => Math.abs(prob - chanceDaCasa(od)) <= DIFERENCA_MAXIMA_EV)
       .map(([resultado, p, od]) => {
         const prob = chanceAjustada(p, od);
-        return { id: j.id, jogo: `${j.casa} × ${j.fora}`, resultado, prob, odd: od, ev: Math.round((prob / 100 * od - 1) * 100) };
+        return { id: j.id, eventoId: o.eventoId, jogo: `${j.casa} × ${j.fora}`, resultado, prob, odd: od, ev: Math.round((prob / 100 * od - 1) * 100) };
       })
       .filter((x) => x.prob >= PROB_MINIMA_EV && x.ev > 0);
   }).sort((a, b) => b.ev - a.ev);

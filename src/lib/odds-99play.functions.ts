@@ -56,7 +56,8 @@ export const buscarOdds99 = createServerFn({ method: "POST" })
           const e = r?.data.event ?? (r?.data as Evento99 | undefined);
           return e ? lerEvento99(e) : null;
         }, data.forcar ? 60 * 1000 : PRAZO_MS); // manual: no máximo 1 leitura por minuto
-        if (o) odds.push(o);
+        // Também completa respostas antigas do cache, gravadas antes de o link existir.
+        if (o) odds.push({ ...o, eventoId: id });
       }
     }));
     return { odds, lidoEm: new Date().toISOString() };

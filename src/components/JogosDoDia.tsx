@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
 import { INTERVALO_JOGOS_MS, intervaloDe, opcoesDeAtualizacao } from "@/lib/atualizacao";
 import { Button } from "@/components/ui/button";
 import { Prob } from "./Prob";
 import { AnalisePartida } from "./AnalisePartida";
 import { useServerFn } from "@tanstack/react-start";
 import { buscarOdds99 } from "@/lib/odds-99play.functions";
-import { oddsDoJogo, oportunidadesEV } from "@/lib/odds-99play";
+import { linkEvento99, oddsDoJogo, oportunidadesEV } from "@/lib/odds-99play";
 import { registrarEV } from "@/lib/ev-palpites.functions";
 import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { jogoVisivel } from "@/lib/jogos-visiveis";
@@ -162,7 +162,13 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
             {erroEV && <p role="alert" className="mt-2 text-sm text-destructive">{erroEV}</p>}
             {carregandoConta ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p> : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para consultar as oportunidades EV+ da 99play.</p><EntrarApostas /></div> : evs.length ? <ul className="mt-3 divide-y divide-border">{evs.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span className="min-w-0 break-words">{o.jogo} · <strong>{o.resultado}</strong></span>
-              <span className="flex gap-2 text-xs"><span><Prob prob={o.prob} /></span><span>odd {o.odd.toFixed(2).replace(".", ",")}</span><span className="rounded bg-primary px-2 py-0.5 font-bold text-primary-foreground">EV +{o.ev}%</span></span>
+              <span className="flex flex-wrap items-center gap-2 text-xs"><span><Prob prob={o.prob} /></span><span>odd {o.odd.toFixed(2).replace(".", ",")}</span><span className="rounded bg-primary px-2 py-0.5 font-bold text-primary-foreground">EV +{o.ev}%</span>
+                <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs">
+                  <a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" title={`Abrir ${o.resultado} na 99play`} aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}>
+                    <ExternalLink aria-hidden="true" />Abrir na 99play
+                  </a>
+                </Button>
+              </span>
             </li>)}</ul> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
           </section>); })()}
         {comData && (
