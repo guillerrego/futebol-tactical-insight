@@ -91,3 +91,14 @@ export async function carregarNBA(data: string): Promise<JogoNBA[]> {
     return { id: e.id, hora: e.date, status: e.status?.type?.shortDetail ?? "", encerrado: Boolean(e.status?.type?.completed), casa, fora };
   })).then((lista) => lista.sort((a, b) => a.hora.localeCompare(b.hora)));
 }
+/** Placar final (soma dos pontos) dos jogos encerrados de uma data do scoreboard. */
+export async function totaisFinaisNBA(data: string): Promise<Record<string, number>> {
+  const placar = await ler<{ events?: EventoESPN[] }>(`scoreboard?dates=${data.replaceAll("-", "")}`, 10 * 60_000);
+  const out: Record<string, number> = {};
+  for (const e of placar.events ?? []) {
+    if (!e.status?.type?.completed) continue;
+    const pts = (e.competitions?.[0]?.competitors ?? []).map((t) => typeof t.score === "object" ? t.score?.value ?? NaN : Number(t.score));
+    if (pts.length === 2 && pts.every(Number.isFinite)) out[e.id] = pts.reduce((a, b) => a + b, 0);
+  }
+  return out;
+}

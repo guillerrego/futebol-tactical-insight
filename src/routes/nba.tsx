@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { registrarPalpitesNBA } from "@/lib/nba-palpites.functions";
 import { jogosNBA } from "@/lib/nba.functions";
 import { mercadosNBA, totalPrevisto, chanceCasa, type JogoNBA } from "@/lib/nba";
 import { Prob } from "@/components/Prob";
@@ -38,22 +39,31 @@ function PaginaNBA() {
         <Link to="/" className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</Link>
         <h1 className="mt-2 font-display text-4xl text-foreground">NBA</h1>
         <p className="mt-1 text-sm text-muted-foreground">Últimos 15 jogos · Desfalques · ESPN</p>
+        <Link to="/nba-acertos" className="mt-2 inline-block text-sm text-accent underline">Histórico dos palpites →</Link>
         <div className="mx-auto mt-4 w-48"><Input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} /></div>
       </header>
       {q.isLoading && <p className="text-center text-muted-foreground">Carregando jogos…</p>}
       {q.isError && <p className="text-center text-destructive">Não foi possível carregar os jogos da NBA.</p>}
       {q.data?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo da NBA nesta data.</p>}
-      <TotaisNBA jogos={q.data ?? []} />
+      <TotaisNBA jogos={q.data ?? []} data={data} />
       <div className="space-y-4">{q.data?.map((j) => <Cartao key={j.id} j={j} />)}</div>
     </main>
   );
 }
 
-function TotaisNBA({ jogos }: { jogos: JogoNBA[] }) {
+function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
   const { userId, carregando } = useContaApostas();
   const ler = useServerFn(buscarTotaisNBA99);
   const t = useQuery({ queryKey: ["nba", "totais-99play", userId], queryFn: () => ler(), enabled: !!userId, refetchInterval: 5 * 60_000, refetchOnWindowFocus: true });
   const lista = t.data && "totais" in t.data ? oportunidadesTotalNBA(jogos, t.data.totais) : [];
+  const gravar = useServerFn(registrarPalpitesNBA);
+  const assinatura = lista.map((o) => `${o.id}:${o.resultado}`).join("|");
+  useEffect(() => {
+    if (!userId || !lista.length) return;
+    const hora = new Map(jogos.map((j) => [j.id, j.hora]));
+    void gravar({ data: { palpites: lista.map((o) => ({ ...o, data, hora: hora.get(o.id) ?? "" })) } }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assinatura, userId]);
   return (
     <section className="mb-6 rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold text-foreground">Total de pontos · 99play</h2>

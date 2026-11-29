@@ -51,3 +51,4 @@ use the editor.
 - Filter football cards and EV+ inputs through the browser-safe visibility helper using the ticking page clock, stored scores and terminal statuses; stale cached status must not leave completed games on screen.
 - Render the shared EV+ section on both football pages regardless of session, with explicit sign-in, loading, failure and empty states; odds reads remain authenticated so missing access never looks like a missing feature.
 - NBA total-points picks read only the 99play main total line (championship 2980) through an authenticated server function with a 10-minute cache, scored by the app's NBA model and shown only at ≥70%; no paid AI call, to keep the page free of inference cost.
+- NBA total-points picks are stored once pre-tipoff in the internal cache (`nba-palpite:{espnId}`) via an authenticated server function and graded publicly from ESPN final scores on `/nba-acertos`, keeping them separate from football pick statistics.

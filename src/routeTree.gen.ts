@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcertosRouteImport } from './routes/acertos'
 import { Route as JogosRouteImport } from './routes/jogos'
 import { Route as NbaRouteImport } from './routes/nba'
+import { Route as NbaAcertosRouteImport } from './routes/nba-acertos'
 import { Route as ApiAcertosRouteImport } from './routes/api/acertos'
 import { Route as ApiJogosRouteImport } from './routes/api/jogos'
 import { Route as ApiPublicJobsAtualizarJogosRouteImport } from './routes/api/public/jobs/atualizar-jogos'
@@ -37,6 +38,11 @@ const NbaRoute = NbaRouteImport.update({
   path: '/nba',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NbaAcertosRoute = NbaAcertosRouteImport.update({
+  id: '/nba-acertos',
+  path: '/nba-acertos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAcertosRoute = ApiAcertosRouteImport.update({
   id: '/api/acertos',
   path: '/api/acertos',
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/acertos': typeof AcertosRoute
   '/jogos': typeof JogosRoute
   '/nba': typeof NbaRoute
+  '/nba-acertos': typeof NbaAcertosRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/acertos': typeof AcertosRoute
   '/jogos': typeof JogosRoute
   '/nba': typeof NbaRoute
+  '/nba-acertos': typeof NbaAcertosRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/acertos': typeof AcertosRoute
   '/jogos': typeof JogosRoute
   '/nba': typeof NbaRoute
+  '/nba-acertos': typeof NbaAcertosRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/acertos'
     | '/jogos'
     | '/nba'
+    | '/nba-acertos'
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/acertos'
     | '/jogos'
     | '/nba'
+    | '/nba-acertos'
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/acertos'
     | '/jogos'
     | '/nba'
+    | '/nba-acertos'
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   AcertosRoute: typeof AcertosRoute
   JogosRoute: typeof JogosRoute
   NbaRoute: typeof NbaRoute
+  NbaAcertosRoute: typeof NbaAcertosRoute
   ApiAcertosRoute: typeof ApiAcertosRoute
   ApiJogosRoute: typeof ApiJogosRoute
   ApiPublicJobsAtualizarJogosRoute: typeof ApiPublicJobsAtualizarJogosRoute
@@ -152,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NbaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/nba-acertos': {
+      id: '/nba-acertos'
+      path: '/nba-acertos'
+      fullPath: '/nba-acertos'
+      preLoaderRoute: typeof NbaAcertosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/acertos': {
       id: '/api/acertos'
       path: '/api/acertos'
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcertosRoute: AcertosRoute,
   JogosRoute: JogosRoute,
   NbaRoute: NbaRoute,
+  NbaAcertosRoute: NbaAcertosRoute,
   ApiAcertosRoute: ApiAcertosRoute,
   ApiJogosRoute: ApiJogosRoute,
   ApiPublicJobsAtualizarJogosRoute: ApiPublicJobsAtualizarJogosRoute,
