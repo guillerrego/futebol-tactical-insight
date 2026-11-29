@@ -6,7 +6,10 @@ describe("nba", () => {
   it("times iguais dão 50%", () => { expect(chanceCasa({ id: "1", hora: "", status: "", encerrado: false, casa: t("5-5"), fora: t("5-5") })).toBeCloseTo(0.5); });
   it("total de pontos: linhas mais baixas têm chance maior", () => {
     const m = mercadosNBA({ id: "1", hora: "", status: "", encerrado: false, casa: t("5-5"), fora: t("5-5") });
-    expect(m[2]!.prob).toBeGreaterThan(m[3]!.prob);
-    expect(m[2]!.prob).toBeGreaterThanOrEqual(80);
+    const maisBaixa = m[2], maisAlta = m[3];
+    expect(maisBaixa).toBeDefined(); expect(maisAlta).toBeDefined();
+    if (!maisBaixa || !maisAlta) throw new Error("Linhas ausentes");
+    expect(maisBaixa.prob).toBeGreaterThan(maisAlta.prob);
+    expect(maisBaixa.prob).toBeGreaterThanOrEqual(80);
   });
 });

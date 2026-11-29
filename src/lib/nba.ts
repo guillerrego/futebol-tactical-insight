@@ -1,5 +1,6 @@
-// Modelo simples da NBA a partir das campanhas e médias de pontos da temporada (sem odds de casas).
-export type TimeNBA = { nome: string; logo?: string; campanha: string; campanhaLocal: string; mediaPontos: number; placar?: number };
+import { estatisticaAjustadaNBA, type HistoricoNBA } from "./nba-historico";
+// Recent form and empirical absence samples, without bookmaker odds.
+export type TimeNBA = { nome: string; logo?: string; campanha: string; campanhaLocal: string; mediaPontos: number; placar?: number; historico?: HistoricoNBA };
 export type JogoNBA = { id: string; hora: string; status: string; encerrado: boolean; casa: TimeNBA; fora: TimeNBA };
 
 export function aproveitamento(c: string): number | null {
@@ -14,20 +15,33 @@ function normal(x: number) {
   return x > 0 ? 1 - p : p;
 }
 
-/** Chance de vitória do mandante: log5 das campanhas (mandante em casa, visitante fora) + vantagem de casa. */
+function taxaTime(t: TimeNBA): number {
+  if (!t.historico) return aproveitamento(t.campanhaLocal) ?? aproveitamento(t.campanha) ?? 0.5;
+  const h = t.historico, a = estatisticaAjustadaNBA(h);
+  const geral = (a.vitorias + 1) / (a.jogos + 2);
+  const local = (h.local.vitorias + 1) / (h.local.jogos + 2);
+  const pesoLocal = 0.3 * h.local.jogos / Math.max(1, h.geral.jogos);
+  return geral * (1 - pesoLocal) + local * pesoLocal;
+}
+/** Log5 using the last fifteen completed pre-tipoff games and a shrunk venue sample. */
 export function chanceCasa(j: JogoNBA): number {
-  const a = aproveitamento(j.casa.campanhaLocal) ?? aproveitamento(j.casa.campanha) ?? 0.5;
-  const b = aproveitamento(j.fora.campanhaLocal) ?? aproveitamento(j.fora.campanha) ?? 0.5;
+  const a = taxaTime(j.casa);
+  const b = taxaTime(j.fora);
   const p = (a - a * b) / (a + b - 2 * a * b);
   return Math.min(0.97, Math.max(0.03, Number.isFinite(p) ? p : 0.5));
 }
 
 export const DESVIO_TOTAL = 18;
-export function totalPrevisto(j: JogoNBA) { return j.casa.mediaPontos + j.fora.mediaPontos; }
+export function totalPrevisto(j: JogoNBA) {
+  if (!j.casa.historico || !j.fora.historico) return j.casa.mediaPontos + j.fora.mediaPontos;
+  const a = estatisticaAjustadaNBA(j.casa.historico), b = estatisticaAjustadaNBA(j.fora.historico);
+  return (a.feitos + b.sofridos + b.feitos + a.sofridos) / 2;
+}
 export function chanceMais(j: JogoNBA, linha: number) { return 1 - normal((linha - totalPrevisto(j)) / DESVIO_TOTAL); }
 
 export type MercadoNBA = { nome: string; prob: number };
 export function mercadosNBA(j: JogoNBA): MercadoNBA[] {
+  if ([j.casa, j.fora].some((t) => t.historico && t.historico.geral.jogos < 3)) return [];
   const pc = chanceCasa(j);
   const out: MercadoNBA[] = [
     { nome: `Vitória ${j.casa.nome}`, prob: Math.round(pc * 100) },

@@ -1,0 +1,93 @@
+import { historicoNBA, ultimos15NBA, type DesfalqueNBA, type EventoESPN, type PartidaRecenteNBA } from "./nba-historico";
+import type { JogoNBA, TimeNBA } from "./nba";
+
+const BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
+// Bounded per-isolate cache, shared in-flight reads and six concurrent ESPN requests.
+const cache = new Map<string, { expira: number; valor: Promise<unknown> }>();
+let ativos = 0;
+const fila: (() => void)[] = [];
+async function ler<T>(caminho: string, ttl: number): Promise<T> {
+  const antigo = cache.get(caminho);
+  if (antigo && antigo.expira > Date.now()) return antigo.valor as Promise<T>;
+  const valor = (async () => {
+    if (ativos >= 6) await new Promise<void>((resolve) => fila.push(resolve));
+    else ativos++;
+    try {
+      const r = await fetch(`${BASE}/${caminho}`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; CraqueIA/1.0)", Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+      if (!r.ok) throw new Error("Dados da ESPN indisponíveis.");
+      return await r.json() as T;
+    } finally {
+      const proximo = fila.shift();
+      if (proximo) proximo(); else ativos--;
+    }
+  })();
+  if (cache.size >= 400) {
+    const primeira = cache.keys().next().value;
+    if (primeira !== undefined) cache.delete(primeira);
+  }
+  cache.set(caminho, { expira: Date.now() + ttl, valor });
+  try { return await valor; } catch (e) { cache.delete(caminho); throw e; }
+}
+
+type LesoesESPN = { injuries?: { id: string; injuries?: { status?: string; date?: string; shortComment?: string; athlete?: { id?: string; uid?: string; displayName?: string; links?: { href: string }[] }; details?: { type?: string; fantasyStatus?: { abbreviation?: string } } }[] }[] };
+function desfalquesDoTime(j: LesoesESPN, id: string): DesfalqueNBA[] {
+  return (j.injuries?.find((t) => t.id === id)?.injuries ?? []).map((i) => {
+    const aid = i.athlete?.id ?? i.athlete?.links?.map((l) => l.href.match(/\/_\/id\/(\d+)/)?.[1]).find(Boolean) ?? "";
+    const estado = (i.status ?? "").toLowerCase();
+    const confirmado = ["out", "suspension", "suspended"].includes(estado) && i.details?.fantasyStatus?.abbreviation !== "GTD";
+    return { id: aid, nome: i.athlete?.displayName ?? "Jogador", status: confirmado ? "Fora" : "Dúvida", confirmado: confirmado && Boolean(aid), detalhe: i.details?.type ?? "", data: i.date ?? "" };
+  });
+}
+
+async function partidas(id: string, inicio: string): Promise<PartidaRecenteNBA[]> {
+  const d = new Date(inicio), ano = d.getUTCFullYear() + (d.getUTCMonth() >= 8 ? 1 : 0);
+  const eventos: EventoESPN[] = [];
+  // Regular season + playoffs; prior season fills the sample at the start of a season.
+  for (const temporada of [ano, ano - 1]) {
+    const listas = await Promise.all([2, 3].map((tipo) => ler<{ events?: EventoESPN[] }>(`teams/${id}/schedule?season=${temporada}&seasontype=${tipo}`, 30 * 60_000)));
+    for (const l of listas) eventos.push(...(l.events ?? []));
+    const recentes = ultimos15NBA(eventos, id, inicio);
+    if (recentes.length >= 15) return recentes;
+  }
+  return ultimos15NBA(eventos, id, inicio);
+}
+
+type BoxscoreESPN = { boxscore?: { players?: { team?: { id?: string }; statistics?: { names?: string[]; athletes?: { athlete?: { id?: string }; didNotPlay?: boolean; stats?: string[] }[] }[] }[] } };
+async function participantes(p: PartidaRecenteNBA, id: string): Promise<PartidaRecenteNBA> {
+  try {
+    const j = await ler<BoxscoreESPN>(`summary?event=${p.id}`, 24 * 3600_000);
+    const t = j.boxscore?.players?.find((x) => x.team?.id === id);
+    if (!t?.statistics?.length) return p;
+    const ids = t.statistics.flatMap((s) => {
+      const min = s.names?.indexOf("MIN") ?? -1;
+      return (s.athletes ?? []).filter((a) => !a.didNotPlay && min >= 0 && Number.parseFloat(a.stats?.[min] ?? "0") > 0).flatMap((a) => a.athlete?.id ? [a.athlete.id] : []);
+    });
+    return ids.length ? { ...p, participantes: ids } : p;
+  } catch { return p; }
+}
+
+export async function carregarNBA(data: string): Promise<JogoNBA[]> {
+  const agora = Date.now();
+  const placar = await ler<{ events?: EventoESPN[] }>(`scoreboard?dates=${data.replaceAll("-", "")}`, 60_000);
+  const lesoes = await ler<LesoesESPN>("injuries", 10 * 60_000).catch(() => null);
+  return await Promise.all((placar.events ?? []).map(async (e): Promise<JogoNBA> => {
+    const c = e.competitions?.[0];
+    const time = async (lado: "home" | "away"): Promise<TimeNBA> => {
+      const t = c?.competitors?.find((x) => x.homeAway === lado);
+      const id = t?.team?.id ?? t?.id ?? "";
+      // Current injury reports must not leak into past fixtures or distant future predictions.
+      const lesoesDisponiveis = lesoes !== null && Date.parse(e.date) > agora && Date.parse(e.date) < agora + 48 * 3600_000;
+      const desfalques = lesoesDisponiveis ? desfalquesDoTime(lesoes, id) : [];
+      let historicoDisponivel = true;
+      let recentes = await partidas(id, e.date).catch(() => { historicoDisponivel = false; return []; });
+      if (desfalques.some((d) => d.confirmado)) recentes = await Promise.all(recentes.map((p) => participantes(p, id)));
+      const h = historicoNBA(recentes, lado === "home", desfalques, lesoesDisponiveis, historicoDisponivel);
+      const campanha = `${h.geral.vitorias}-${h.geral.derrotas}`;
+      const campanhaLocal = h.local.jogos ? `${h.local.vitorias}-${h.local.derrotas}` : "";
+      const score = t?.score;
+      return { nome: t?.team?.displayName ?? "—", ...(t?.team?.logo ? { logo: t.team.logo } : {}), campanha, campanhaLocal, mediaPontos: h.geral.feitos, historico: h, ...(e.status?.type?.state !== "pre" && score !== undefined ? { placar: typeof score === "object" ? score.value ?? 0 : Number(score) } : {}) };
+    };
+    const [casa, fora] = await Promise.all([time("home"), time("away")]);
+    return { id: e.id, hora: e.date, status: e.status?.type?.shortDetail ?? "", encerrado: Boolean(e.status?.type?.completed), casa, fora };
+  })).then((lista) => lista.sort((a, b) => a.hora.localeCompare(b.hora)));
+}
