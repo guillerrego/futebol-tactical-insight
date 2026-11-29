@@ -5,6 +5,13 @@ import { jogosNBA } from "@/lib/nba.functions";
 import { mercadosNBA, totalPrevisto, chanceCasa, type JogoNBA } from "@/lib/nba";
 import { Prob } from "@/components/Prob";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { ExternalLink } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { buscarTotaisNBA99 } from "@/lib/odds-99play-nba.functions";
+import { oportunidadesTotalNBA } from "@/lib/odds-99play-nba";
+import { linkEvento99 } from "@/lib/odds-99play";
+import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 
 export const Route = createFileRoute("/nba")({
   head: () => ({
@@ -36,8 +43,31 @@ function PaginaNBA() {
       {q.isLoading && <p className="text-center text-muted-foreground">Carregando jogos…</p>}
       {q.isError && <p className="text-center text-destructive">Não foi possível carregar os jogos da NBA.</p>}
       {q.data?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo da NBA nesta data.</p>}
+      <TotaisNBA jogos={q.data ?? []} />
       <div className="space-y-4">{q.data?.map((j) => <Cartao key={j.id} j={j} />)}</div>
     </main>
+  );
+}
+
+function TotaisNBA({ jogos }: { jogos: JogoNBA[] }) {
+  const { userId, carregando } = useContaApostas();
+  const ler = useServerFn(buscarTotaisNBA99);
+  const t = useQuery({ queryKey: ["nba", "totais-99play", userId], queryFn: () => ler(), enabled: !!userId, refetchInterval: 5 * 60_000, refetchOnWindowFocus: true });
+  const lista = t.data && "totais" in t.data ? oportunidadesTotalNBA(jogos, t.data.totais) : [];
+  return (
+    <section className="mb-6 rounded-xl border border-border bg-card p-4">
+      <h2 className="font-semibold text-foreground">Total de pontos · 99play</h2>
+      <p className="text-xs text-muted-foreground">Linha principal da 99play comparada com os últimos 15 jogos e desfalques · só chances de 70% ou mais</p>
+      {carregando ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p>
+        : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para ver as linhas da 99play.</p><EntrarApostas /></div>
+        : t.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Lendo a 99play…</p>
+        : t.isError || (t.data && "erro" in t.data) ? <p className="mt-2 text-sm text-destructive">Não foi possível ler a 99play agora.</p>
+        : lista.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data com 70% ou mais na linha da 99play.</p>
+        : <ul className="mt-3 divide-y divide-border">{lista.map((o) => <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <div className="min-w-0"><p className="text-foreground">{o.jogo}</p><p className="text-muted-foreground">{o.resultado} · odd {o.odd.toFixed(2)}</p></div>
+            <div className="flex items-center gap-2"><Prob prob={o.prob} /><Button asChild size="sm" variant="outline"><a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button></div>
+          </li>)}</ul>}
+    </section>
   );
 }
 
