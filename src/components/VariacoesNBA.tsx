@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Prob } from "@/components/Prob";
-import { compararVariacoesNBA } from "@/lib/nba-variacoes";
+import { compararVariacoesNBA, palpitesVariacoesNBA } from "@/lib/nba-variacoes";
+import { registrarPalpitesNBA } from "@/lib/nba-palpites.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import type { JogoNBA } from "@/lib/nba";
 import type { TotalNBA99 } from "@/lib/odds-99play-nba";
 import { linkEvento99 } from "@/lib/odds-99play";
@@ -10,12 +13,31 @@ import { linkEvento99 } from "@/lib/odds-99play";
 export function VariacoesNBA({ jogos, totais }: { jogos: JogoNBA[]; totais: TotalNBA99[] }) {
   const [agora, setAgora] = useState(0);
   const [todas, setTodas] = useState(false);
+  const [erroRegistro, setErroRegistro] = useState(false);
+  const gravar = useServerFn(registrarPalpitesNBA);
+  const queryClient = useQueryClient();
   useEffect(() => {
     setAgora(Date.now());
     const timer = setInterval(() => setAgora(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
   const comparacoes = agora ? compararVariacoesNBA(jogos, totais, agora) : [];
+  const palpites = palpitesVariacoesNBA(comparacoes);
+  const assinatura = JSON.stringify(palpites);
+  useEffect(() => {
+    if (!palpites.length) return;
+    let ativo = true;
+    async function registrar() {
+      try {
+        for (let i = 0; i < palpites.length; i += 100) await gravar({ data: { palpites: palpites.slice(i, i + 100) } });
+        if (ativo) setErroRegistro(false);
+        await queryClient.invalidateQueries({ queryKey: ["nba", "historico-palpites"] });
+      } catch { if (ativo) setErroRegistro(true); }
+    }
+    void registrar();
+    return () => { ativo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assinatura, gravar, queryClient]);
   return <section className="mb-6 border-y border-border py-5" aria-label="Variações de total de pontos">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="font-semibold text-foreground">Variações de total de pontos · 99play · −6 a +6</h2>
@@ -25,6 +47,7 @@ export function VariacoesNBA({ jogos, totais }: { jogos: JogoNBA[]; totais: Tota
       </div>
     </div>
     <p className="mt-2 text-xs text-muted-foreground">Probabilidade estimada com os últimos 15 jogos e desfalques. Histórico: vezes em que o total da partida passou ou ficou abaixo da linha, separado por equipe — não é taxa de acerto do modelo.</p>
+    {erroRegistro && <p className="mt-2 text-sm text-destructive">Não foi possível guardar as variações no histórico. Tente novamente ao atualizar a página.</p>}
     {comparacoes.length === 0 && <p className="mt-3 text-sm text-muted-foreground">Sem linhas alternativas disponíveis para os jogos não iniciados desta data.</p>}
     {comparacoes.map((c) => {
       const linhas = c.linhas.filter((l) => todas || l.elegivel);
@@ -45,6 +68,6 @@ export function VariacoesNBA({ jogos, totais }: { jogos: JogoNBA[]; totais: Tota
         </table></div>}
       </div>;
     })}
-    {comparacoes.some((c) => c.linhas.some((l) => Number.isInteger(l.linha))) && <p className="mt-3 text-xs text-muted-foreground">Linha inteira: total igual à linha é devolução, não acerto. As linhas alternativas não alteram o histórico de palpites da linha principal.</p>}
+    {comparacoes.some((c) => c.linhas.some((l) => Number.isInteger(l.linha))) && <p className="mt-3 text-xs text-muted-foreground">Linha inteira: total igual à linha é devolução, não acerto nem perda.</p>}
   </section>;
 }

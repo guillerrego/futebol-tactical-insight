@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compararVariacoesNBA, frequenciaTotalNBA } from "./nba-variacoes";
+import { compararVariacoesNBA, frequenciaTotalNBA, palpitesVariacoesNBA } from "./nba-variacoes";
 import { lerVariacoesTotalNBA99, type TotalNBA99 } from "./odds-99play-nba";
 import { historicoNBA, type PartidaRecenteNBA } from "./nba-historico";
 import type { JogoNBA } from "./nba";
@@ -53,5 +53,13 @@ describe("variações de total NBA", () => {
     expect(compararVariacoesNBA([{ ...j, encerrado: true }], totais, agora)).toEqual([]);
     expect(compararVariacoesNBA([{ ...j, fora: { ...j.fora, placar: 0 } }], totais, agora)).toEqual([]);
     expect(compararVariacoesNBA([{ ...j, casa: { ...j.casa, historico: historicoNBA([], true, [], true) } }], totais, agora)).toEqual([]);
+  });
+  it("registra só variações recomendadas de pelo menos 70%, sem duplicar a principal", () => {
+    const c = compararVariacoesNBA([j], [{ ...totais[0], eventoId: 7, casa: j.casa.nome, fora: j.fora.nome, linha: 200.5, mais: 1.9, menos: 1.9,
+      variacoes: [194, 194.5, 200.5, 206.5, 207].map((linha) => ({ linha, mais: 1.9, menos: 1.9 })) }], agora);
+    const palpites = palpitesVariacoesNBA(c);
+    expect(palpites.map((p) => p.linha)).toEqual([194.5, 206.5]);
+    expect(palpites.every((p) => p.tipo === "variacao" && p.prob >= 70 && p.id === j.id && p.hora === j.hora)).toBe(true);
+    expect(palpitesVariacoesNBA(compararVariacoesNBA([j], totais, Date.parse(j.hora)))).toEqual([]);
   });
 });

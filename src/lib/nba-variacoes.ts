@@ -2,6 +2,7 @@ import { chanceMais, totalPrevisto, type JogoNBA } from "./nba";
 import { AMOSTRA_NBA, type PartidaRecenteNBA } from "./nba-historico";
 import { mesmoTime } from "./odds-99play";
 import { PROB_MINIMA_TOTAL_NBA, type TotalNBA99 } from "./odds-99play-nba";
+import type { PalpiteNBA } from "./nba-palpites";
 
 export function frequenciaTotalNBA(partidas: PartidaRecenteNBA[], linha: number, sentido: "mais" | "menos") {
   const amostra = partidas.slice(0, AMOSTRA_NBA);
@@ -12,7 +13,7 @@ export function frequenciaTotalNBA(partidas: PartidaRecenteNBA[], linha: number,
   };
 }
 
-/** Reference comparisons only: alternative lines never enter the principal pick ledger. */
+/** Alternative lines are compared independently of the principal pick. */
 export function compararVariacoesNBA(jogos: JogoNBA[], totais: TotalNBA99[], agora: number) {
   return jogos.flatMap((j) => {
     if (j.encerrado || j.casa.placar !== undefined || j.fora.placar !== undefined || !(Date.parse(j.hora) > agora)) return [];
@@ -29,6 +30,14 @@ export function compararVariacoesNBA(jogos: JogoNBA[], totais: TotalNBA99[], ago
           casa: frequenciaTotalNBA(a.partidas, l.linha, sentido), fora: frequenciaTotalNBA(b.partidas, l.linha, sentido) };
       });
     });
-    return [{ id: j.id, eventoId: t.eventoId, casa: j.casa.nome, fora: j.fora.nome, previsto: totalPrevisto(j), principal: t.linha, linhas }];
+    return [{ id: j.id, hora: j.hora, eventoId: t.eventoId, casa: j.casa.nome, fora: j.fora.nome, previsto: totalPrevisto(j), principal: t.linha, linhas }];
   });
+}
+
+export function palpitesVariacoesNBA(comparacoes: ReturnType<typeof compararVariacoesNBA>): PalpiteNBA[] {
+  return comparacoes.flatMap((c) => c.linhas.filter((l) => l.elegivel && l.linha !== c.principal).map((l) => ({
+    id: c.id, hora: c.hora, data: new Date(Date.parse(c.hora) - 3 * 3600_000).toISOString().slice(0, 10),
+    eventoId: c.eventoId, jogo: `${c.fora} @ ${c.casa}`, resultado: `${l.sentido === "mais" ? "Mais" : "Menos"} de ${l.linha} pontos`,
+    linha: l.linha, prob: l.prob, odd: l.odd, tipo: "variacao" as const,
+  })));
 }

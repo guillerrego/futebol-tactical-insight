@@ -1,20 +1,31 @@
 /** Palpite de total de pontos da NBA guardado antes do início do jogo. */
-export type PalpiteNBA = { id: string; data: string; hora: string; eventoId: number; jogo: string; resultado: string; linha: number; prob: number; odd: number };
-export type PalpiteNBAConferido = PalpiteNBA & { total?: number; ok?: boolean };
+export type PalpiteNBA = { id: string; data: string; hora: string; eventoId: number; jogo: string; resultado: string; linha: number; prob: number; odd: number; tipo?: "principal" | "variacao" };
+export type PalpiteNBAConferido = PalpiteNBA & { total?: number; ok?: boolean; devolucao?: boolean };
+
+export function chavePalpiteNBA(p: PalpiteNBA): string {
+  return p.tipo === "variacao" ? `nba-palpite:${p.id}:variacao:${p.linha}:${p.resultado.startsWith("Mais") ? "mais" : "menos"}` : `nba-palpite:${p.id}`;
+}
+
+export function conferirPalpiteNBA(p: PalpiteNBA, total: number): PalpiteNBAConferido {
+  return total === p.linha ? { ...p, total, devolucao: true } : { ...p, total, ok: acertouTotalNBA(p, total) };
+}
 
 export function acertouTotalNBA(p: Pick<PalpiteNBA, "resultado" | "linha">, total: number): boolean {
   return p.resultado.startsWith("Mais") ? total > p.linha : total < p.linha;
 }
 
-export type ResumoPeriodo = { nome: string; palpites: number; acertos: number; taxa: number | null };
+export type ResumoPeriodo = { nome: string; palpites: number; acertos: number; taxa: number | null; devolucoes: number; pendentes: number; jogos: number };
 const DIA = 24 * 3600_000;
 /** Taxa de acerto por período, contando só palpites já conferidos. `hoje` é a data de Brasília (AAAA-MM-DD). */
 export function resumoPorPeriodo(lista: PalpiteNBAConferido[], hoje: string): ResumoPeriodo[] {
   const base = Date.parse(hoje);
   const periodos: [string, number][] = [["Últimos 7 dias", 7], ["Últimos 30 dias", 30], ["Desde o início", Infinity]];
   return periodos.map(([nome, dias]) => {
-    const r = lista.filter((p) => p.ok !== undefined && base - Date.parse(p.data) < dias * DIA);
+    const periodo = lista.filter((p) => base - Date.parse(p.data) < dias * DIA);
+    const r = periodo.filter((p) => p.ok !== undefined && !p.devolucao);
     const acertos = r.filter((p) => p.ok).length;
-    return { nome, palpites: r.length, acertos, taxa: r.length ? Math.round((acertos / r.length) * 100) : null };
+    return { nome, palpites: r.length, acertos, taxa: r.length ? Math.round((acertos / r.length) * 100) : null,
+      devolucoes: periodo.filter((p) => p.devolucao).length, pendentes: periodo.filter((p) => p.ok === undefined && !p.devolucao).length,
+      jogos: new Set(r.map((p) => p.id)).size };
   });
 }

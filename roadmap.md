@@ -1,4 +1,5 @@
 # Roadmap
+- [x] NBA: registrar variações recomendadas e conferir acertos por período, sem contar devoluções como perdas
 - [x] NBA: comparar linhas alternativas de total de pontos da 99play com os últimos 15 jogos
 - [x] NBA: últimos 15 jogos por equipe, cruzamento com desfalques da ESPN e conferência na tela
 - [x] Retirar a área de apostas das telas (botão por jogo, página de apostas e bilhete), mantendo os registros guardados no banco
