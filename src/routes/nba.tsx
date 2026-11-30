@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ExternalLink } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { buscarTotaisNBA99 } from "@/lib/odds-99play-nba.functions";
+import { AMOSTRA_NBA } from "@/lib/nba-historico";
 import { oportunidadesPontosTimeNBA, oportunidadesTotalNBA } from "@/lib/odds-99play-nba";
 import { linkEvento99 } from "@/lib/odds-99play";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/nba")({
   head: () => ({
     meta: [
       { title: "NBA — Craque IA" },
-      { name: "description", content: "Jogos da NBA com estatísticas dos últimos 15 jogos por equipe e desfalques da ESPN." },
+      { name: "description", content: "Jogos da NBA com estatísticas dos últimos 10 jogos por equipe e desfalques da ESPN." },
       { property: "og:title", content: "NBA — Craque IA" },
       { property: "og:description", content: "Forma recente, pontos marcados e sofridos e cruzamento dos desfalques da NBA." },
       { property: "og:type", content: "website" },
@@ -32,13 +33,13 @@ const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10
 
 function PaginaNBA() {
   const [data, setData] = useState(hoje);
-  const q = useQuery({ queryKey: ["nba", "ultimos15", data], queryFn: () => jogosNBA({ data: { data } }), refetchInterval: 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true });
+  const q = useQuery({ queryKey: ["nba", "amostra", data], queryFn: () => jogosNBA({ data: { data } }), refetchInterval: 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true });
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
       <header className="mb-6 text-center">
         <Link to="/" className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</Link>
         <h1 className="mt-2 font-display text-4xl text-foreground">NBA</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Últimos 15 jogos · Desfalques · ESPN</p>
+        <p className="mt-1 text-sm text-muted-foreground">Últimos {AMOSTRA_NBA} jogos · Desfalques · ESPN</p>
         <Link to="/nba-acertos" className="mt-2 inline-block text-sm text-accent underline">Histórico dos palpites →</Link>
         <div className="mx-auto mt-4 w-48"><Input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} /></div>
       </header>
@@ -68,7 +69,7 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
   return (
     <section className="mb-6 rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold text-foreground">Total de pontos · 99play</h2>
-      <p className="text-xs text-muted-foreground">Linha principal da 99play comparada com os últimos 15 jogos e desfalques · só chances de 70% ou mais</p>
+      <p className="text-xs text-muted-foreground">Linha principal da 99play comparada com os últimos {AMOSTRA_NBA} jogos e desfalques · só chances de 70% ou mais</p>
       {carregando ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p>
         : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para ver as linhas da 99play.</p><EntrarApostas /></div>
         : t.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Lendo a 99play…</p>
@@ -97,7 +98,7 @@ function Lado({ t, chance }: { t: JogoNBA["casa"]; chance: number }) {
     <div className="flex flex-1 flex-col items-center gap-1 text-center">
       {t.logo && <img src={t.logo} alt="" className="h-12 w-12" loading="lazy" />}
       <span className="font-semibold text-foreground">{t.nome}</span>
-      <span className="text-xs text-muted-foreground">{h?.geral.jogos ?? 0}/15 jogos · {t.campanha} V–D</span>
+      <span className="text-xs text-muted-foreground">{h?.geral.jogos ?? 0}/{AMOSTRA_NBA} jogos · {t.campanha} V–D</span>
       {h && h.geral.jogos > 0 && <span className="text-xs text-muted-foreground">{h.geral.feitos.toFixed(1)} marcados · {h.geral.sofridos.toFixed(1)} sofridos</span>}
       {t.placar !== undefined ? <span className="text-2xl font-bold text-foreground">{t.placar}</span> : h && h.geral.jogos < 3 ? <span className="text-sm text-muted-foreground">Amostra insuficiente</span> : <Prob prob={Math.round(chance * 100)} className="text-lg" />}
     </div>
@@ -111,7 +112,7 @@ function HistoricoTime({ t }: { t: JogoNBA["casa"] }) {
     <summary className="cursor-pointer text-sm font-medium text-foreground">{t.nome} · Histórico e desfalques</summary>
     <div className="mt-3 space-y-3 text-xs">
       {!h.historicoDisponivel && <p className="text-destructive">Histórico indisponível na ESPN. Nova consulta na próxima atualização.</p>}
-      {h.historicoDisponivel && h.geral.jogos < 15 && <p className="text-muted-foreground">{h.geral.jogos} dos 15 jogos disponíveis.</p>}
+      {h.historicoDisponivel && h.geral.jogos < AMOSTRA_NBA && <p className="text-muted-foreground">{h.geral.jogos} de {AMOSTRA_NBA} jogos disponíveis.</p>}
       <p className="text-muted-foreground">Mando desta partida: {h.local.jogos} jogos · {h.local.vitorias} V / {h.local.derrotas} D</p>
       <h3 className="font-semibold text-foreground">Desfalques</h3>
       {!h.lesoesDisponiveis ? <p className="text-muted-foreground">Boletim atual indisponível para esta partida.</p> : h.desfalques.length === 0 ? <p className="text-muted-foreground">Nenhum desfalque informado pela ESPN.</p> : <ul className="space-y-1">{h.desfalques.map((d) => <li key={`${d.id}-${d.nome}`} className="flex flex-wrap justify-between gap-2 text-foreground"><span>{d.nome}</span><span className={d.confirmado ? "text-destructive" : "text-muted-foreground"}>{d.status}{d.detalhe ? ` · ${d.detalhe}` : ""}</span></li>)}</ul>}

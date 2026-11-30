@@ -23,7 +23,7 @@ function taxaTime(t: TimeNBA): number {
   const pesoLocal = 0.3 * h.local.jogos / Math.max(1, h.geral.jogos);
   return geral * (1 - pesoLocal) + local * pesoLocal;
 }
-/** Log5 using the last fifteen completed pre-tipoff games and a shrunk venue sample. */
+/** Log5 using the last AMOSTRA_NBA completed pre-tipoff games and a shrunk venue sample. */
 export function chanceCasa(j: JogoNBA): number {
   const a = taxaTime(j.casa);
   const b = taxaTime(j.fora);
