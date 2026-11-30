@@ -1,7 +1,7 @@
 {
   "name": "Craque IA",
   "short_name": "Craque IA",
-  "description": "Palpites de futebol com IA: jogos do dia, probabilidades, oportunidades EV+ da 99play e controle das suas apostas.",
+  "description": "Palpites de futebol e NBA com IA: jogos do dia, probabilidades, oportunidades EV+ e histórico de acertos.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -10,10 +10,64 @@
   "theme_color": "#051b0e",
   "lang": "pt-BR",
   "dir": "ltr",
-  "categories": ["sports", "news"],
+  "categories": [
+    "sports",
+    "news"
+  ],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "prefer_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "Jogos do dia",
+      "short_name": "Jogos",
+      "url": "/jogos",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "NBA",
+      "short_name": "NBA",
+      "url": "/nba",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Estatísticas dos palpites",
+      "short_name": "Acertos",
+      "url": "/acertos",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }
