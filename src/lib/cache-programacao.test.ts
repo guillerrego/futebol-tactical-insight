@@ -5,8 +5,11 @@ describe("programação futura", () => {
     expect(programacaoValida("2026-11-26", "2026-11-25", 0, PRAZO_PROGRAMACAO_MS)).toBe(false);
     expect(programacaoValida("2026-11-26", "2026-11-25", 0, PRAZO_PROGRAMACAO_MS - 1)).toBe(true);
   });
-  it("preserva o cache de hoje e do histórico", () => {
-    expect(programacaoValida("2026-11-25", "2026-11-25", 0, PRAZO_PROGRAMACAO_MS)).toBe(true);
+  it("renova a lista de hoje depois do prazo, para pegar odds e desfalques novos", () => {
+    expect(programacaoValida("2026-11-25", "2026-11-25", 0, PRAZO_PROGRAMACAO_MS)).toBe(false);
+    expect(programacaoValida("2026-11-25", "2026-11-25", 0, PRAZO_PROGRAMACAO_MS - 1)).toBe(true);
+  });
+  it("preserva o cache do histórico", () => {
     expect(programacaoValida("2026-11-24", "2026-11-25", 0, PRAZO_PROGRAMACAO_MS)).toBe(true);
   });
 });

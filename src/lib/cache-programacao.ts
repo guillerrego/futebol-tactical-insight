@@ -1,6 +1,10 @@
 export const PRAZO_PROGRAMACAO_MS = 60 * 60 * 1000;
+/**
+ * Datas passadas não mudam. Hoje e datas futuras são renovadas a cada prazo, para pegar
+ * odds e desfalques publicados depois da primeira busca e o andamento dos jogos.
+ */
 export function programacaoValida(data: string, hoje: string, atualizadoEm: number, agora: number) {
-  return data <= hoje || (Number.isFinite(atualizadoEm) && agora - atualizadoEm < PRAZO_PROGRAMACAO_MS);
+  return data < hoje || (Number.isFinite(atualizadoEm) && agora - atualizadoEm < PRAZO_PROGRAMACAO_MS);
 }
 export const DIAS_PASSADOS_FONTE = 30;
 export const DIAS_FUTUROS_FONTE = 7;

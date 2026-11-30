@@ -3,6 +3,7 @@ import { oddsMercados } from "./odds";
 import { mercadosPrincipais, previsaoGols } from "./principais";
 import { IDS as LIGAS, salvarResultados, buscarUltimos, ultimosDosTimes } from "./ultimos.server";
 import { programacaoValida, dataPermitidaNaFonte } from "./cache-programacao";
+import { ErroFonte, mensagemErroFonte, emLotes, naoComecou, dadosIncompletos } from "./fonte-futebol";
 
 const IDS = LIGAS;
 // Muda quando a cobertura de campeonatos muda, para renovar também as listas já guardadas.
@@ -20,9 +21,20 @@ export async function handleJogos(request: Request, forcar = false) {
   const data = new URL(request.url).searchParams.get("data") ?? hoje;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return Response.json({ erro: "Data inválida." }, { status: 400 });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const api = async (path: string) => {
+  // Falhas da fonte viram erro (antes uma resposta com `errors` passava como "nenhum jogo").
+  const api = async (path: string, tentativa = 0): Promise<{ response: any[]; errors: unknown }> => {
     const r = await fetch(`https://v3.football.api-sports.io/${path}`, { headers: { "x-apisports-key": key } });
-    return (await r.json()) as { response: any[]; errors: unknown };
+    const corpo = (await r.json().catch(() => null)) as { response?: any[]; errors?: unknown } | null;
+    const msg = mensagemErroFonte(r.status, corpo?.errors) ?? (Array.isArray(corpo?.response) ? null : "Resposta inválida da API-Football.");
+    if (msg) {
+      const porMinuto = msg.includes("por minuto");
+      if (porMinuto && tentativa === 0) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        return api(path, 1);
+      }
+      throw new ErroFonte(msg, porMinuto);
+    }
+    return corpo as { response: any[]; errors: unknown };
   };
   const comUltimos = async (jogos: any[], buscar = false) => {
     const ids = jogos.flatMap((j) => [j.casaId, j.foraId]);
@@ -38,7 +50,7 @@ export async function handleJogos(request: Request, forcar = false) {
       ...(() => {
         const e = { casa: j.casa, fora: j.fora, lc: j.lc ?? 0, lf: j.lf ?? 0, ultCasa: u[j.casaId], ultFora: u[j.foraId],
           desfCasa: j.desfalques?.casa?.length ?? 0, desfFora: j.desfalques?.fora?.length ?? 0 };
-        return { principais: mercadosPrincipais(e), previsaoGols: previsaoGols(e) };
+        return { principais: mercadosPrincipais(e), previsaoGols: previsaoGols(e), dadosIncompletos: dadosIncompletos(j) };
       })() }));
   };
   // Guarda os palpites principais (85%+) e a previsão de gols, para medir acertos depois.
@@ -68,16 +80,46 @@ export async function handleJogos(request: Request, forcar = false) {
     if (salvos?.length) return Response.json({ data, jogos: await comUltimos(salvos.map((r) => r.payload as any)), salvo: true });
     return Response.json({ erro: "Data fora do período disponível." }, { status: 400 });
   }
-  const fx = await api(`fixtures?date=${data}&timezone=America/Sao_Paulo`);
+  let fx: { response: any[] };
+  try {
+    fx = await api(`fixtures?date=${data}&timezone=America/Sao_Paulo`);
+  } catch (e) {
+    const msg = e instanceof ErroFonte ? e.message : "Não foi possível consultar a API-Football.";
+    console.error("Jogos", msg);
+    // Sem a fonte, mostra a última lista guardada com um aviso, em vez de "nenhum jogo".
+    if (salvos?.length) return Response.json({ data, jogos: await comUltimos(salvos.map((r) => r.payload as any)), salvo: true, aviso: `${msg} Mostrando os dados guardados.` });
+    return Response.json({ erro: msg }, { status: 502 });
+  }
   await salvarResultados(supabaseAdmin, fx.response).catch(() => {});
   const jogos = (fx.response as Fx[]).filter((f) => IDS.includes(f.league.id));
-  const out = await Promise.all(
-    jogos.map(async (f) => {
-      const raw = (await api(`predictions?fixture=${f.fixture.id}`).catch(() => null))?.response?.[0];
+  const anteriores = new Map((salvos ?? []).map((r) => [(r.payload as any)?.id, r.payload as any]));
+  const agora = Date.now();
+  const falhas = new Set<string>();
+  const consultar = (path: string) => api(path).catch((e) => {
+    falhas.add(e instanceof ErroFonte ? e.message : "Falha ao consultar a API-Football.");
+    return null;
+  });
+  const out = await emLotes(jogos, 5, async (f) => {
+      const atual = { id: f.fixture.id, hora: f.fixture.date, status: f.fixture.status.short,
+        placar: f.goals.home === null ? null : `${f.goals.home} × ${f.goals.away}` };
+      const anterior = anteriores.get(f.fixture.id);
+      const reaproveitavel = anterior?.desfalques && anterior?.oddsV === 2 && anterior?.coberturaV === COBERTURA_V;
+      // Jogo já iniciado: mantém a análise feita antes do apito e atualiza só status e placar.
+      if (reaproveitavel && !naoComecou(f.fixture.status.short, f.fixture.date, agora)) return { ...anterior, ...atual };
+      const [predR, injR, oddsR] = await Promise.all([
+        consultar(`predictions?fixture=${f.fixture.id}`),
+        consultar(`injuries?fixture=${f.fixture.id}`),
+        consultar(`odds?fixture=${f.fixture.id}`),
+      ]);
+      const raw = predR?.response?.[0];
       const p = raw?.predictions;
-      const inj = (await api(`injuries?fixture=${f.fixture.id}`).catch(() => null))?.response ?? [];
-      const oddsRaw = (await api(`odds?fixture=${f.fixture.id}`).catch(() => null))?.response?.[0];
-      const desf = (id: number) => inj.filter((x: any) => x.team?.id === id).map((x: any) => ({ nome: x.player?.name, motivo: x.player?.reason }));
+      const inj = injR ? injR.response ?? [] : null;
+      const oddsRaw = oddsR?.response?.[0];
+      const desf = (id: number) => (inj ?? []).filter((x: any) => x.team?.id === id).map((x: any) => ({ nome: x.player?.name, motivo: x.player?.reason }));
+      // Previsão indisponível agora, mas já guardada antes: mantém a análise e renova só odds e desfalques.
+      if (!raw && reaproveitavel && !dadosIncompletos(anterior)) return { ...anterior, ...atual,
+        oddsMercados: oddsRaw ? oddsMercados(oddsRaw, f.teams.home.name, f.teams.away.name) : anterior.oddsMercados,
+        desfalques: inj ? { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) } : anterior.desfalques };
       const num = (v: unknown) => Number(String(v ?? "").replace("%", "")) || 0;
       const h = raw?.teams?.home?.league?.goals, a = raw?.teams?.away?.league?.goals;
       const lc = (num(h?.for?.average?.home) + num(a?.against?.average?.away)) / 2;
@@ -89,18 +131,19 @@ export async function handleJogos(request: Request, forcar = false) {
         liga: f.league.name, ligaLogo: f.league.logo,
         casaId: f.teams.home.id, foraId: f.teams.away.id,
         casa: f.teams.home.name, casaLogo: f.teams.home.logo, fora: f.teams.away.name, foraLogo: f.teams.away.logo,
-        placar: f.goals.home === null ? null : `${f.goals.home} × ${f.goals.away}`,
-        lc, lf, desfalques: { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) },
+        placar: atual.placar,
+        lc, lf, desfalques: inj === null && anterior?.desfalques ? anterior.desfalques : { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) },
         dadosColetadosEm: new Date().toISOString(),
         contextoEstatistico: { casa: raw?.teams?.home?.league ?? null, fora: raw?.teams?.away?.league ?? null },
-        percent, oddsV: 2, coberturaV: COBERTURA_V, oddsMercados: oddsMercados(oddsRaw, f.teams.home.name, f.teams.away.name), dica: p?.advice ?? null, gols: p?.under_over ?? null,
+        percent, oddsV: 2, coberturaV: COBERTURA_V, oddsMercados: !oddsRaw && anterior?.oddsMercados ? anterior.oddsMercados : oddsMercados(oddsRaw, f.teams.home.name, f.teams.away.name), dica: p?.advice ?? null, gols: p?.under_over ?? null,
         mercados: calcularMercados(raw, f.teams.home.name, f.teams.away.name),
         melhor: Math.max(percent.casa, percent.empate, percent.fora),
       };
-    }),
-  );
+  });
   out.sort((a, b) => String(a.hora ?? "").localeCompare(String(b.hora ?? "")));
-  const res = { data, jogos: out };
+  const aviso = falhas.size ? `Parte dos dados não foi atualizada: ${[...falhas].join(" ")}` : undefined;
+  if (aviso) console.error("Jogos", aviso);
+  const res = { data, jogos: out, ...(aviso ? { aviso } : {}) };
   if (out.length) {
     const { error } = await supabaseAdmin.from("previsoes").upsert(
       out.map((j) => ({ fixture_id: j.id, data, liga: j.liga, casa: j.casa, fora: j.fora, hora: j.hora,
@@ -109,6 +152,7 @@ export async function handleJogos(request: Request, forcar = false) {
     if (error) console.error("Erro ao salvar previsões", error.message);
   }
   const finais = await comUltimos(out, true);
-  await salvarPalpites(finais);
+  // Palpites só são (re)gravados antes do jogo começar.
+  await salvarPalpites(finais.filter((j) => naoComecou(j.status, j.hora, agora)));
   return Response.json({ ...res, jogos: finais });
 }

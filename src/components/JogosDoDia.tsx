@@ -79,7 +79,7 @@ function Forma({ nome, u }: { nome: string; u?: Ultimos | undefined }) {
 
 type Jogo = {
   lc?: number; lf?: number;
-  contextoEstatistico?: unknown; dadosColetadosEm?: string;
+  contextoEstatistico?: unknown; dadosColetadosEm?: string; dadosIncompletos?: boolean;
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
   placar: string | null; oddsMercados?: Record<string, { odd: number; casa: string }>; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa; linhas?: Linha[]; linhasCasa?: Linha[]; linhasFora?: Linha[] } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
 };
@@ -108,7 +108,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
       const r = await fetch(`/api/jogos?data=${data}`);
       const j = await r.json();
       if (j.erro) throw new Error(j.erro);
-      return j as { data: string; jogos: Jogo[]; salvo?: boolean };
+      return j as { data: string; jogos: Jogo[]; salvo?: boolean; aviso?: string };
     },
     refetchInterval: (q) => intervaloDe(q.state.data),
     ...opcoesDeAtualizacao,
@@ -186,7 +186,8 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
             <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="field mx-auto w-48" />
           </div>
         )}
-        {erro && <p className="text-center text-destructive">{erro}</p>}
+        {erro && <p role="alert" className="text-center text-destructive">{erro}</p>}
+        {consulta.data?.aviso && <p role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-center text-sm text-amber-200">{consulta.data.aviso}</p>}
         {!jogos && !erro && <p className="animate-pulse text-center text-muted-foreground">Calculando probabilidades…</p>}
         {jogos?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo dos seus campeonatos nesta data.</p>}
         <div className="space-y-3">
@@ -205,6 +206,11 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   <span className="text-accent">×</span>
                   <span className="flex items-center gap-2 text-right">{j.fora}<img src={j.foraLogo} alt="" className="h-6 w-6" /></span>
                 </div>
+                {j.dadosIncompletos && (
+                  <p className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-200">
+                    Dados incompletos: a API-Football ainda não publicou a previsão deste jogo. Os palpites abaixo usam só os últimos jogos dos times.
+                  </p>
+                )}
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   {opcoes.map(([k, n]) => (
                     <div key={k} className={`rounded-lg border p-2 ${j.percent[k] === j.melhor && j.melhor > 0 ? "border-accent bg-accent/15" : "border-border"}`}>
