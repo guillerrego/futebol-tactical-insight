@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
-import { lerTotalNBA99, type TotalNBA99 } from "./odds-99play-nba";
+import { lerPontosTimes99, lerTotalNBA99, type EventoNBA99, type TotalNBA99 } from "./odds-99play-nba";
 
 const API = "https://sports.multiplas.dev/api/v2";
 const NBA_99 = 2980; // campeonato NBA (basquete, sportId 67) na 99play
@@ -11,7 +11,7 @@ export const buscarTotaisNBA99 = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<{ totais: TotalNBA99[]; lidoEm: string } | { erro: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const chave = "odds-99play-nba-totais";
+    const chave = "odds-99play-nba-totais-v2";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", chave).maybeSingle();
     if (c && Date.now() - Date.parse(c.atualizado_em) < PRAZO_MS) return { totais: c.resposta as unknown as TotalNBA99[], lidoEm: c.atualizado_em };
     const totais: TotalNBA99[] = [];
@@ -26,6 +26,16 @@ export const buscarTotaisNBA99 = createServerFn({ method: "POST" })
       for (const e of d.data.events ?? []) { const t = lerTotalNBA99(e); if (t) totais.push(t); }
       if (!d.data.hasMore) break;
     }
+    // Team points markets only appear in each event's detail.
+    await Promise.all(totais.map(async (t) => {
+      try {
+        const r = await fetch(`${API}/events/${t.eventoId}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+        if (!r.ok) return;
+        const d = (await r.json()) as { data?: EventoNBA99 & { event?: EventoNBA99 } };
+        const ev = d.data?.markets ? d.data : d.data?.event;
+        if (ev) t.times = lerPontosTimes99(ev);
+      } catch { /* sem linhas por time */ }
+    }));
     const agora = new Date().toISOString();
     await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: totais as unknown as Json, atualizado_em: agora });
     return { totais, lidoEm: agora };

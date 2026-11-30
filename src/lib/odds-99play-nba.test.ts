@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lerTotalNBA99, oportunidadesTotalNBA } from "./odds-99play-nba";
+import { lerPontosTimes99, lerTotalNBA99, oportunidadesPontosTimeNBA, oportunidadesTotalNBA } from "./odds-99play-nba";
 import type { JogoNBA } from "./nba";
 
 const ev = { id: 7, competitors: [{ name: "Cleveland Cavaliers" }, { name: "Miami Heat" }], markets: [{ name: "Total  (incluindo Prorrogação)", odds: [{ label: "Mais de 240,5", price: 1.9, status: 0 }, { label: "Menos de 240,5", price: 1.83, status: 0 }] }] };
@@ -15,5 +15,17 @@ describe("total de pontos NBA da 99play", () => {
     expect(o?.resultado).toBe("Mais de 240.5 pontos");
     expect(o!.prob).toBeGreaterThanOrEqual(70);
     expect(oportunidadesTotalNBA([jogo(105)], t)[0]?.resultado).toBe("Menos de 240.5 pontos");
+  });
+});
+
+describe("pontos de cada time NBA da 99play", () => {
+  const det = { ...ev, markets: [{ name: "Miami Heat Pontos Totais (incluindo Prorrogação)", odds: [{ label: "Mais de 110,5", price: 1.5 }, { label: "Menos de 110,5", price: 2.4 }, { label: "Mais de 112,5", price: 1.85 }, { label: "Menos de 112,5", price: 1.88 }] }] };
+  it("escolhe a linha mais equilibrada", () => expect(lerPontosTimes99(det)).toEqual([{ nome: "Miami Heat", linha: 112.5, mais: 1.85, menos: 1.88 }]));
+  it("mostra só times com 70% ou mais", () => {
+    const t = [{ ...lerTotalNBA99(ev)!, times: lerPontosTimes99(det) }];
+    expect(oportunidadesPontosTimeNBA([jogo(113)], t)).toEqual([]);
+    const [o] = oportunidadesPontosTimeNBA([jogo(125)], t);
+    expect(o?.resultado).toBe("Miami Heat: mais de 112.5 pontos");
+    expect(o!.prob).toBeGreaterThanOrEqual(70);
   });
 });

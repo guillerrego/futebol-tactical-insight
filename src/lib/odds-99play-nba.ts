@@ -1,9 +1,10 @@
-import { chanceMais, type JogoNBA } from "./nba";
+import { chanceMais, chanceMaisTime, type JogoNBA } from "./nba";
 import { mesmoTime } from "./odds-99play";
 
 /** Linha principal de total de pontos da 99play para um jogo da NBA. */
-export type TotalNBA99 = { eventoId: number; casa: string; fora: string; linha: number; mais: number; menos: number };
-type EventoNBA99 = { id: number; competitors?: { name: string }[]; markets?: { name: string; odds?: { label: string; price?: number; status?: number }[] }[] };
+export type LinhaTimeNBA99 = { nome: string; linha: number; mais: number; menos: number };
+export type TotalNBA99 = { eventoId: number; casa: string; fora: string; linha: number; mais: number; menos: number; times?: LinhaTimeNBA99[] };
+export type EventoNBA99 = { id: number; competitors?: { name: string }[]; markets?: { name: string; odds?: { label: string; price?: number; status?: number }[] }[] };
 
 export const PROB_MINIMA_TOTAL_NBA = 70;
 
@@ -31,6 +32,46 @@ export function oportunidadesTotalNBA(jogos: JogoNBA[], totais: TotalNBA99[]): O
     const pm = Math.round(chanceMais(j, t.linha) * 100);
     const [resultado, prob, odd] = pm >= 50 ? [`Mais de ${t.linha} pontos`, pm, t.mais] as const : [`Menos de ${t.linha} pontos`, 100 - pm, t.menos] as const;
     if (prob >= PROB_MINIMA_TOTAL_NBA) out.push({ id: j.id, eventoId: t.eventoId, jogo: `${j.fora.nome} @ ${j.casa.nome}`, resultado, linha: t.linha, prob, odd });
+  }
+  return out.sort((a, b) => b.prob - a.prob);
+}
+
+/** Linha principal de pontos de cada time: a linha com odds de "mais" e "menos" mais equilibradas. */
+export function lerPontosTimes99(e: EventoNBA99): LinhaTimeNBA99[] {
+  const out: LinhaTimeNBA99[] = [];
+  for (const nome of (e.competitors ?? []).map((c) => c.name)) {
+    const mk = e.markets?.find((m) => m.name.replace(/\s+/g, " ").trim().startsWith(`${nome} Pontos Totais (incluindo`));
+    if (!mk) continue;
+    const linhas = new Map<number, { mais?: number; menos?: number }>();
+    for (const o of mk.odds ?? []) {
+      const r = o.label.match(/^(Mais|Menos) de (\d+)(?:,(\d))?$/);
+      if (!r || (o.status ?? 0) !== 0 || !o.price || o.price <= 1) continue;
+      const l = Number(`${r[2]}.${r[3] ?? 0}`), v = linhas.get(l) ?? {};
+      v[r[1] === "Mais" ? "mais" : "menos"] = o.price; linhas.set(l, v);
+    }
+    let melhor: LinhaTimeNBA99 | null = null;
+    for (const [linha, v] of linhas) if (v.mais && v.menos && (!melhor || Math.abs(v.mais - v.menos) < Math.abs(melhor.mais - melhor.menos))) melhor = { nome, linha, mais: v.mais, menos: v.menos };
+    if (melhor) out.push(melhor);
+  }
+  return out;
+}
+
+export type OportunidadePontosTimeNBA = OportunidadeTotalNBA & { time: string };
+
+/** Pontos de cada time contra a linha principal da 99play; só jogos não iniciados com 70% ou mais. */
+export function oportunidadesPontosTimeNBA(jogos: JogoNBA[], totais: TotalNBA99[]): OportunidadePontosTimeNBA[] {
+  const out: OportunidadePontosTimeNBA[] = [];
+  for (const j of jogos) {
+    if (j.encerrado || j.casa.placar !== undefined || !(j.casa.mediaPontos > 0 && j.fora.mediaPontos > 0)) continue;
+    if ([j.casa, j.fora].some((t) => t.historico && t.historico.geral.jogos < 3)) continue;
+    const t = totais.find((o) => (mesmoTime(o.casa, j.casa.nome) && mesmoTime(o.fora, j.fora.nome)) || (mesmoTime(o.casa, j.fora.nome) && mesmoTime(o.fora, j.casa.nome)));
+    for (const lt of t?.times ?? []) {
+      const lado = mesmoTime(lt.nome, j.casa.nome) ? "casa" : mesmoTime(lt.nome, j.fora.nome) ? "fora" : null;
+      if (!lado || !t) continue;
+      const pm = Math.round(chanceMaisTime(j, lado, lt.linha) * 100);
+      const [sentido, prob, odd] = pm >= 50 ? ["Mais", pm, lt.mais] as const : ["Menos", 100 - pm, lt.menos] as const;
+      if (prob >= PROB_MINIMA_TOTAL_NBA) out.push({ id: `${j.id}:${lado}`, eventoId: t.eventoId, jogo: `${j.fora.nome} @ ${j.casa.nome}`, time: j[lado].nome, resultado: `${j[lado].nome}: ${sentido.toLowerCase()} de ${lt.linha} pontos`, linha: lt.linha, prob, odd });
+    }
   }
   return out.sort((a, b) => b.prob - a.prob);
 }

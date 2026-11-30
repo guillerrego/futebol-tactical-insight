@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ExternalLink } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { buscarTotaisNBA99 } from "@/lib/odds-99play-nba.functions";
-import { oportunidadesTotalNBA } from "@/lib/odds-99play-nba";
+import { oportunidadesPontosTimeNBA, oportunidadesTotalNBA } from "@/lib/odds-99play-nba";
 import { linkEvento99 } from "@/lib/odds-99play";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 
@@ -56,6 +56,7 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
   const ler = useServerFn(buscarTotaisNBA99);
   const t = useQuery({ queryKey: ["nba", "totais-99play", userId], queryFn: () => ler(), enabled: !!userId, refetchInterval: 5 * 60_000, refetchOnWindowFocus: true });
   const lista = t.data && "totais" in t.data ? oportunidadesTotalNBA(jogos, t.data.totais) : [];
+  const porTime = t.data && "totais" in t.data ? oportunidadesPontosTimeNBA(jogos, t.data.totais) : [];
   const gravar = useServerFn(registrarPalpitesNBA);
   const assinatura = lista.map((o) => `${o.id}:${o.resultado}`).join("|");
   useEffect(() => {
@@ -77,6 +78,15 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
             <div className="min-w-0"><p className="text-foreground">{o.jogo}</p><p className="text-muted-foreground">{o.resultado} · odd {o.odd.toFixed(2)}</p></div>
             <div className="flex items-center gap-2"><Prob prob={o.prob} /><Button asChild size="sm" variant="outline"><a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button></div>
           </li>)}</ul>}
+      {userId && t.data && "totais" in t.data && <div className="mt-4 border-t border-border pt-3">
+        <h3 className="font-semibold text-foreground">Pontos de cada time · 99play</h3>
+        <p className="text-xs text-muted-foreground">Linha principal de pontos de cada equipe comparada com o que ela marca e o adversário sofre · só chances de 70% ou mais</p>
+        {porTime.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum time desta data com 70% ou mais na linha da 99play.</p>
+          : <ul className="mt-3 divide-y divide-border">{porTime.map((o) => <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <div className="min-w-0"><p className="text-foreground">{o.jogo}</p><p className="text-muted-foreground">{o.resultado} · odd {o.odd.toFixed(2)}</p></div>
+            <div className="flex items-center gap-2"><Prob prob={o.prob} /><Button asChild size="sm" variant="outline"><a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button></div>
+          </li>)}</ul>}
+      </div>}
     </section>
   );
 }

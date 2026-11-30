@@ -37,6 +37,14 @@ export function totalPrevisto(j: JogoNBA) {
   const a = estatisticaAjustadaNBA(j.casa.historico), b = estatisticaAjustadaNBA(j.fora.historico);
   return (a.feitos + b.sofridos + b.feitos + a.sofridos) / 2;
 }
+export const DESVIO_TIME = 12;
+/** Pontos esperados de um time: média do que ele marca com o que o adversário sofre. */
+export function pontosPrevistos(j: JogoNBA, lado: "casa" | "fora") {
+  const t = j[lado], o = j[lado === "casa" ? "fora" : "casa"];
+  if (!t.historico || !o.historico) return t.mediaPontos;
+  return (estatisticaAjustadaNBA(t.historico).feitos + estatisticaAjustadaNBA(o.historico).sofridos) / 2;
+}
+export function chanceMaisTime(j: JogoNBA, lado: "casa" | "fora", linha: number) { return 1 - normal((linha - pontosPrevistos(j, lado)) / DESVIO_TIME); }
 export function chanceMais(j: JogoNBA, linha: number) { return 1 - normal((linha - totalPrevisto(j)) / DESVIO_TOTAL); }
 
 export type MercadoNBA = { nome: string; prob: number };
