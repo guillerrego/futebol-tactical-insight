@@ -1,4 +1,4 @@
-import { AMOSTRA_NBA, historicoNBA, ultimosNBA, type DesfalqueNBA, type EventoESPN, type PartidaRecenteNBA } from "./nba-historico";
+import { historicoNBA, ultimos15NBA, type DesfalqueNBA, type EventoESPN, type PartidaRecenteNBA } from "./nba-historico";
 import type { JogoNBA, TimeNBA } from "./nba";
 
 const BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
@@ -46,10 +46,10 @@ async function partidas(id: string, inicio: string): Promise<PartidaRecenteNBA[]
   for (const temporada of [ano, ano - 1]) {
     const listas = await Promise.all([2, 3].map((tipo) => ler<{ events?: EventoESPN[] }>(`teams/${id}/schedule?season=${temporada}&seasontype=${tipo}`, 30 * 60_000)));
     for (const l of listas) eventos.push(...(l.events ?? []));
-    const recentes = ultimosNBA(eventos, id, inicio);
-    if (recentes.length >= AMOSTRA_NBA) return recentes;
+    const recentes = ultimos15NBA(eventos, id, inicio);
+    if (recentes.length >= 15) return recentes;
   }
-  return ultimosNBA(eventos, id, inicio);
+  return ultimos15NBA(eventos, id, inicio);
 }
 
 type BoxscoreESPN = { boxscore?: { players?: { team?: { id?: string }; statistics?: { names?: string[]; athletes?: { athlete?: { id?: string }; didNotPlay?: boolean; stats?: string[] }[] }[] }[] } };

@@ -1,4 +1,4 @@
-export const AMOSTRA_NBA = 10;
+export const AMOSTRA_NBA = 15;
 export type PartidaRecenteNBA = { id: string; hora: string; adversario: string; casa: boolean; feitos: number; sofridos: number; participantes?: string[] };
 export type DesfalqueNBA = { id: string; nome: string; status: string; confirmado: boolean; detalhe: string; data: string };
 export type EstatisticaNBA = { jogos: number; vitorias: number; derrotas: number; feitos: number; sofridos: number };
@@ -11,7 +11,7 @@ export type EventoESPN = { id: string; date: string; status?: { type?: { complet
   status?: EventoESPN["status"]; competitors?: { id?: string; homeAway?: string; score?: string | { value?: number }; team?: { id?: string; displayName?: string; logo?: string }; records?: { type: string; summary: string }[] }[];
 }[] };
 
-export function ultimosNBA(eventos: EventoESPN[], timeId: string, inicio: string): PartidaRecenteNBA[] {
+export function ultimos15NBA(eventos: EventoESPN[], timeId: string, inicio: string): PartidaRecenteNBA[] {
   const unicos = new Map<string, PartidaRecenteNBA>();
   for (const e of eventos) {
     const c = e.competitions?.[0];
