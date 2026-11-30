@@ -27,13 +27,21 @@ describe("variações de total NBA", () => {
     expect(frequenciaTotalNBA(partidas, 227, "menos")).toEqual({ jogos: 15, acertos: 7, devolucoes: 1 });
   });
   it("usa o corte de 70% sem arredondar e compara ambos os históricos", () => {
-    const c = compararVariacoesNBA([j], totais, agora)[0];
-    expect(c?.linhas).toHaveLength(6);
+    const c = compararVariacoesNBA([j], totais.map((t) => ({ ...t, linha: 200.5 })), agora)[0];
+    expect(c?.linhas).toHaveLength(2);
     expect(c?.linhas[0]?.elegivel).toBe(true);
     expect(c?.linhas[1]?.elegivel).toBe(false);
     expect(c?.linhas[0]?.casa).toEqual({ jogos: 15, acertos: 15, devolucoes: 0 });
     expect(c?.linhas[0]?.fora.jogos).toBe(15);
     expect(c?.linhas.every((l) => l.elegivel === (l.prob >= 70))).toBe(true);
+  });
+  it("inclui todas as linhas de −6 a +6 da principal, com os limites inclusivos", () => {
+    const t = totais[0];
+    if (!t) throw new Error("Total de teste ausente");
+    const cotacoes = [{ ...t, linha: 220.5, variacoes: [214, 214.5, 215, 220.5, 226, 226.5, 227].map((linha) => ({ linha, mais: 1.9, menos: 1.9 })) }];
+    const linhas = compararVariacoesNBA([j], cotacoes, agora)[0]?.linhas ?? [];
+    expect([...new Set(linhas.map((l) => l.linha))]).toEqual([214.5, 215, 220.5, 226, 226.5]);
+    expect(linhas).toHaveLength(10);
   });
   it("não conta devolução como vitória em nenhum lado da probabilidade", () => {
     const linhas = compararVariacoesNBA([j], totais, agora)[0]?.linhas ?? [];

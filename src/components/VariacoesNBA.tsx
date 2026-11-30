@@ -18,7 +18,7 @@ export function VariacoesNBA({ jogos, totais }: { jogos: JogoNBA[]; totais: Tota
   const comparacoes = agora ? compararVariacoesNBA(jogos, totais, agora) : [];
   return <section className="mb-6 border-y border-border py-5" aria-label="Variações de total de pontos">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="font-semibold text-foreground">Variações de total de pontos · 99play</h2>
+      <h2 className="font-semibold text-foreground">Variações de total de pontos · 99play · −6 a +6</h2>
       <div className="flex gap-1" role="group" aria-label="Filtro das linhas">
         <Button size="sm" variant={todas ? "outline" : "default"} onClick={() => setTodas(false)} aria-pressed={!todas}>70% ou mais</Button>
         <Button size="sm" variant={todas ? "default" : "outline"} onClick={() => setTodas(true)} aria-pressed={todas}>Todas as linhas</Button>
@@ -33,8 +33,8 @@ export function VariacoesNBA({ jogos, totais }: { jogos: JogoNBA[]; totais: Tota
           <h3 className="text-sm font-semibold text-foreground">{c.fora} @ {c.casa}</h3>
           <Button asChild size="sm" variant="outline"><a href={linkEvento99(c.eventoId)} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">Total previsto: {c.previsto.toFixed(1)} · Linha principal: {c.principal}</p>
-        {linhas.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Nenhuma variação atinge 70% neste jogo.</p> : <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-xs">
+        <p className="mt-1 text-xs text-muted-foreground">Total previsto: {c.previsto.toFixed(1)} · Linha principal: {c.principal} · Intervalo: {c.principal - 6} a {c.principal + 6}</p>
+        {linhas.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">{todas ? "Nenhuma linha disponível neste intervalo." : "Nenhuma variação entre −6 e +6 atinge 70% neste jogo."}</p> : <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-xs">
           <thead className="text-muted-foreground"><tr><th className="py-2 pr-3">Total da partida</th><th className="pr-3">Odd 99play</th><th className="pr-3">Chance estimada</th><th className="pr-3">Histórico {c.casa}</th><th>Histórico {c.fora}</th></tr></thead>
           <tbody>{linhas.map((l) => <tr key={`${l.linha}:${l.sentido}`} className="border-t border-border text-foreground">
             <td className="whitespace-nowrap py-2 pr-3">{l.sentido === "mais" ? "Mais" : "Menos"} de {l.linha}{l.linha === c.principal ? " · principal" : ""}</td>

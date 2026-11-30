@@ -20,7 +20,7 @@ export function compararVariacoesNBA(jogos: JogoNBA[], totais: TotalNBA99[], ago
     if (!a || !b || a.geral.jogos < 3 || b.geral.jogos < 3) return [];
     const t = totais.find((o) => (mesmoTime(o.casa, j.casa.nome) && mesmoTime(o.fora, j.fora.nome)) || (mesmoTime(o.casa, j.fora.nome) && mesmoTime(o.fora, j.casa.nome)));
     if (!t?.variacoes?.length) return [];
-    const linhas = t.variacoes.flatMap((l) => {
+    const linhas = t.variacoes.filter((l) => Math.abs(l.linha - t.linha) <= 6).flatMap((l) => {
       // Integer totals return stakes on equality; neither side includes the push.
       const inteiro = Number.isInteger(l.linha);
       return (["mais", "menos"] as const).map((sentido) => {
