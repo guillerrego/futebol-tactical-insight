@@ -3,10 +3,28 @@ import { mesmoTime } from "./odds-99play";
 
 /** Linha principal de total de pontos da 99play para um jogo da NBA. */
 export type LinhaTimeNBA99 = { nome: string; linha: number; mais: number; menos: number };
-export type TotalNBA99 = { eventoId: number; casa: string; fora: string; linha: number; mais: number; menos: number; times?: LinhaTimeNBA99[] };
+export type LinhaTotalNBA99 = { linha: number; mais: number; menos: number };
+export type TotalNBA99 = { eventoId: number; casa: string; fora: string; linha: number; mais: number; menos: number; times?: LinhaTimeNBA99[]; variacoes?: LinhaTotalNBA99[] };
 export type EventoNBA99 = { id: number; competitors?: { name: string }[]; markets?: { name: string; odds?: { label: string; price?: number; status?: number }[] }[] };
 
 export const PROB_MINIMA_TOTAL_NBA = 70;
+
+/** All active paired full-game totals, including integer lines (push possible). */
+export function lerVariacoesTotalNBA99(e: EventoNBA99): LinhaTotalNBA99[] {
+  const linhas = new Map<number, { mais?: number; menos?: number }>();
+  for (const m of e.markets ?? []) {
+    if (!m.name.replace(/\s+/g, " ").trim().startsWith("Total (incluindo")) continue;
+    for (const o of m.odds ?? []) {
+      const r = o.label.match(/^(Mais|Menos) de (\d+)(?:[,.](\d+))?$/);
+      if (!r || (o.status ?? 0) !== 0 || !o.price || !Number.isFinite(o.price) || o.price <= 1) continue;
+      const linha = Number(`${r[2]}.${r[3] ?? 0}`);
+      const v = linhas.get(linha) ?? {};
+      v[r[1] === "Mais" ? "mais" : "menos"] = o.price;
+      linhas.set(linha, v);
+    }
+  }
+  return [...linhas].flatMap(([linha, v]) => v.mais && v.menos ? [{ linha, mais: v.mais, menos: v.menos }] : []).sort((a, b) => a.linha - b.linha);
+}
 
 export function lerTotalNBA99(e: EventoNBA99): TotalNBA99 | null {
   const casa = e.competitors?.[0]?.name, fora = e.competitors?.[1]?.name;

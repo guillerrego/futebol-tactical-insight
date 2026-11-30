@@ -13,6 +13,7 @@ import { buscarTotaisNBA99 } from "@/lib/odds-99play-nba.functions";
 import { oportunidadesPontosTimeNBA, oportunidadesTotalNBA } from "@/lib/odds-99play-nba";
 import { linkEvento99 } from "@/lib/odds-99play";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
+import { VariacoesNBA } from "@/components/VariacoesNBA";
 
 export const Route = createFileRoute("/nba")({
   head: () => ({
@@ -66,6 +67,7 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assinatura, userId]);
   return (
+    <>
     <section className="mb-6 rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold text-foreground">Total de pontos · 99play</h2>
       <p className="text-xs text-muted-foreground">Linha principal da 99play comparada com os últimos 15 jogos e desfalques · só chances de 70% ou mais</p>
@@ -88,6 +90,8 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
           </li>)}</ul>}
       </div>}
     </section>
+    {userId && t.data && "totais" in t.data && <VariacoesNBA jogos={jogos} totais={t.data.totais} />}
+    </>
   );
 }
 

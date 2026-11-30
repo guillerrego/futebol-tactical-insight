@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { compararVariacoesNBA, frequenciaTotalNBA } from "./nba-variacoes";
+import { lerVariacoesTotalNBA99, type TotalNBA99 } from "./odds-99play-nba";
+import { historicoNBA, type PartidaRecenteNBA } from "./nba-historico";
+import type { JogoNBA } from "./nba";
+
+const partidas: PartidaRecenteNBA[] = Array.from({ length: 16 }, (_, i) => ({ id: String(i), hora: "2026-11-01", adversario: "Rival", casa: true, feitos: 110 + i, sofridos: 110 }));
+const h = historicoNBA(partidas.slice(0, 15), true, [], true);
+const j: JogoNBA = { id: "a", hora: "2026-12-01T00:00:00Z", status: "Agendado", encerrado: false,
+  casa: { nome: "Miami Heat", campanha: "8-7", campanhaLocal: "8-7", mediaPontos: 117, historico: h },
+  fora: { nome: "Cleveland Cavaliers", campanha: "8-7", campanhaLocal: "8-7", mediaPontos: 117, historico: h } };
+const totais: TotalNBA99[] = [{ eventoId: 7, casa: j.casa.nome, fora: j.fora.nome, linha: 227.5, mais: 1.9, menos: 1.9,
+  variacoes: [{ linha: 200.5, mais: 1.3, menos: 3 }, { linha: 227, mais: 1.9, menos: 1.9 }, { linha: 227.5, mais: 1.9, menos: 1.9 }] }];
+const agora = Date.parse("2026-11-30T15:00:00Z");
+
+describe("variações de total NBA", () => {
+  it("lê todas as linhas pareadas ativas, inteiras ou fracionadas", () => {
+    const odds = [{ label: "Mais de 220", price: 1.9 }, { label: "Menos de 220", price: 1.8 },
+      { label: "Mais de 219,5", price: 1.8 }, { label: "Menos de 219,5", price: 1.9 },
+      { label: "Mais de 221,5", price: 2 }, { label: "Menos de 221,5", price: 1.7, status: 1 }];
+    expect(lerVariacoesTotalNBA99({ id: 7, markets: [{ name: "Total  (incluindo Prorrogação)", odds }, { name: "Total de Assistências", odds }] })).toEqual([
+      { linha: 219.5, mais: 1.8, menos: 1.9 }, { linha: 220, mais: 1.9, menos: 1.8 },
+    ]);
+  });
+  it("compara só os últimos 15 jogos e separa igualdade de acerto", () => {
+    expect(frequenciaTotalNBA(partidas, 227, "mais")).toEqual({ jogos: 15, acertos: 7, devolucoes: 1 });
+    expect(frequenciaTotalNBA(partidas, 227, "menos")).toEqual({ jogos: 15, acertos: 7, devolucoes: 1 });
+  });
+  it("usa o corte de 70% sem arredondar e compara ambos os históricos", () => {
+    const c = compararVariacoesNBA([j], totais, agora)[0];
+    expect(c?.linhas).toHaveLength(6);
+    expect(c?.linhas[0]?.elegivel).toBe(true);
+    expect(c?.linhas[1]?.elegivel).toBe(false);
+    expect(c?.linhas[0]?.casa).toEqual({ jogos: 15, acertos: 15, devolucoes: 0 });
+    expect(c?.linhas[0]?.fora.jogos).toBe(15);
+    expect(c?.linhas.every((l) => l.elegivel === (l.prob >= 70))).toBe(true);
+  });
+  it("não conta devolução como vitória em nenhum lado da probabilidade", () => {
+    const linhas = compararVariacoesNBA([j], totais, agora)[0]?.linhas ?? [];
+    const inteira = linhas.filter((l) => l.linha === 227);
+    expect(inteira.reduce((s, l) => s + l.prob, 0)).toBeLessThan(100);
+  });
+  it("não compara jogos iniciados, encerrados ou sem histórico suficiente", () => {
+    expect(compararVariacoesNBA([j], totais, Date.parse(j.hora))).toEqual([]);
+    expect(compararVariacoesNBA([{ ...j, encerrado: true }], totais, agora)).toEqual([]);
+    expect(compararVariacoesNBA([{ ...j, fora: { ...j.fora, placar: 0 } }], totais, agora)).toEqual([]);
+    expect(compararVariacoesNBA([{ ...j, casa: { ...j.casa, historico: historicoNBA([], true, [], true) } }], totais, agora)).toEqual([]);
+  });
+});

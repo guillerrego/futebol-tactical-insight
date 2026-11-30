@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react";
+import { ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Prob } from "@/components/Prob";
+import { compararVariacoesNBA } from "@/lib/nba-variacoes";
+import type { JogoNBA } from "@/lib/nba";
+import type { TotalNBA99 } from "@/lib/odds-99play-nba";
+import { linkEvento99 } from "@/lib/odds-99play";
+
+export function VariacoesNBA({ jogos, totais }: { jogos: JogoNBA[]; totais: TotalNBA99[] }) {
+  const [agora, setAgora] = useState(0);
+  const [todas, setTodas] = useState(false);
+  useEffect(() => {
+    setAgora(Date.now());
+    const timer = setInterval(() => setAgora(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const comparacoes = agora ? compararVariacoesNBA(jogos, totais, agora) : [];
+  return <section className="mb-6 border-y border-border py-5" aria-label="Variações de total de pontos">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="font-semibold text-foreground">Variações de total de pontos · 99play</h2>
+      <div className="flex gap-1" role="group" aria-label="Filtro das linhas">
+        <Button size="sm" variant={todas ? "outline" : "default"} onClick={() => setTodas(false)} aria-pressed={!todas}>70% ou mais</Button>
+        <Button size="sm" variant={todas ? "default" : "outline"} onClick={() => setTodas(true)} aria-pressed={todas}>Todas as linhas</Button>
+      </div>
+    </div>
+    <p className="mt-2 text-xs text-muted-foreground">Probabilidade estimada com os últimos 15 jogos e desfalques. Histórico: vezes em que o total da partida passou ou ficou abaixo da linha, separado por equipe — não é taxa de acerto do modelo.</p>
+    {comparacoes.length === 0 && <p className="mt-3 text-sm text-muted-foreground">Sem linhas alternativas disponíveis para os jogos não iniciados desta data.</p>}
+    {comparacoes.map((c) => {
+      const linhas = c.linhas.filter((l) => todas || l.elegivel);
+      return <div key={c.id} className="mt-5 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-foreground">{c.fora} @ {c.casa}</h3>
+          <Button asChild size="sm" variant="outline"><a href={linkEvento99(c.eventoId)} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">Total previsto: {c.previsto.toFixed(1)} · Linha principal: {c.principal}</p>
+        {linhas.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Nenhuma variação atinge 70% neste jogo.</p> : <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-xs">
+          <thead className="text-muted-foreground"><tr><th className="py-2 pr-3">Total da partida</th><th className="pr-3">Odd 99play</th><th className="pr-3">Chance estimada</th><th className="pr-3">Histórico {c.casa}</th><th>Histórico {c.fora}</th></tr></thead>
+          <tbody>{linhas.map((l) => <tr key={`${l.linha}:${l.sentido}`} className="border-t border-border text-foreground">
+            <td className="whitespace-nowrap py-2 pr-3">{l.sentido === "mais" ? "Mais" : "Menos"} de {l.linha}{l.linha === c.principal ? " · principal" : ""}</td>
+            <td className="pr-3">{l.odd.toFixed(2)}</td><td className="pr-3"><Prob prob={Math.round(l.prob * 10) / 10} /></td>
+            <td className="pr-3">{l.casa.acertos}/{l.casa.jogos}{l.casa.devolucoes > 0 ? ` · ${l.casa.devolucoes} igual` : ""}</td>
+            <td>{l.fora.acertos}/{l.fora.jogos}{l.fora.devolucoes > 0 ? ` · ${l.fora.devolucoes} igual` : ""}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      </div>;
+    })}
+    {comparacoes.some((c) => c.linhas.some((l) => Number.isInteger(l.linha))) && <p className="mt-3 text-xs text-muted-foreground">Linha inteira: total igual à linha é devolução, não acerto. As linhas alternativas não alteram o histórico de palpites da linha principal.</p>}
+  </section>;
+}

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
-import { lerPontosTimes99, lerTotalNBA99, type EventoNBA99, type TotalNBA99 } from "./odds-99play-nba";
+import { lerPontosTimes99, lerTotalNBA99, lerVariacoesTotalNBA99, type EventoNBA99, type TotalNBA99 } from "./odds-99play-nba";
 
 const API = "https://sports.multiplas.dev/api/v2";
 const NBA_99 = 2980; // campeonato NBA (basquete, sportId 67) na 99play
@@ -11,7 +11,7 @@ export const buscarTotaisNBA99 = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<{ totais: TotalNBA99[]; lidoEm: string } | { erro: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const chave = "odds-99play-nba-totais-v2";
+    const chave = "odds-99play-nba-totais-v3";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", chave).maybeSingle();
     if (c && Date.now() - Date.parse(c.atualizado_em) < PRAZO_MS) return { totais: c.resposta as unknown as TotalNBA99[], lidoEm: c.atualizado_em };
     const totais: TotalNBA99[] = [];
@@ -33,7 +33,10 @@ export const buscarTotaisNBA99 = createServerFn({ method: "POST" })
         if (!r.ok) return;
         const d = (await r.json()) as { data?: EventoNBA99 & { event?: EventoNBA99 } };
         const ev = d.data?.markets ? d.data : d.data?.event;
-        if (ev) t.times = lerPontosTimes99(ev);
+        if (ev) {
+          t.times = lerPontosTimes99(ev);
+          t.variacoes = lerVariacoesTotalNBA99(ev);
+        }
       } catch { /* sem linhas por time */ }
     }));
     const agora = new Date().toISOString();

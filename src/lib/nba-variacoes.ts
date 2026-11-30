@@ -1,0 +1,34 @@
+import { chanceMais, totalPrevisto, type JogoNBA } from "./nba";
+import { AMOSTRA_NBA, type PartidaRecenteNBA } from "./nba-historico";
+import { mesmoTime } from "./odds-99play";
+import { PROB_MINIMA_TOTAL_NBA, type TotalNBA99 } from "./odds-99play-nba";
+
+export function frequenciaTotalNBA(partidas: PartidaRecenteNBA[], linha: number, sentido: "mais" | "menos") {
+  const amostra = partidas.slice(0, AMOSTRA_NBA);
+  return {
+    jogos: amostra.length,
+    acertos: amostra.filter((p) => sentido === "mais" ? p.feitos + p.sofridos > linha : p.feitos + p.sofridos < linha).length,
+    devolucoes: amostra.filter((p) => p.feitos + p.sofridos === linha).length,
+  };
+}
+
+/** Reference comparisons only: alternative lines never enter the principal pick ledger. */
+export function compararVariacoesNBA(jogos: JogoNBA[], totais: TotalNBA99[], agora: number) {
+  return jogos.flatMap((j) => {
+    if (j.encerrado || j.casa.placar !== undefined || j.fora.placar !== undefined || !(Date.parse(j.hora) > agora)) return [];
+    const a = j.casa.historico, b = j.fora.historico;
+    if (!a || !b || a.geral.jogos < 3 || b.geral.jogos < 3) return [];
+    const t = totais.find((o) => (mesmoTime(o.casa, j.casa.nome) && mesmoTime(o.fora, j.fora.nome)) || (mesmoTime(o.casa, j.fora.nome) && mesmoTime(o.fora, j.casa.nome)));
+    if (!t?.variacoes?.length) return [];
+    const linhas = t.variacoes.flatMap((l) => {
+      // Integer totals return stakes on equality; neither side includes the push.
+      const inteiro = Number.isInteger(l.linha);
+      return (["mais", "menos"] as const).map((sentido) => {
+        const p = sentido === "mais" ? chanceMais(j, l.linha + (inteiro ? 0.5 : 0)) : 1 - chanceMais(j, l.linha - (inteiro ? 0.5 : 0));
+        return { linha: l.linha, sentido, odd: l[sentido], prob: p * 100, elegivel: p * 100 >= PROB_MINIMA_TOTAL_NBA,
+          casa: frequenciaTotalNBA(a.partidas, l.linha, sentido), fora: frequenciaTotalNBA(b.partidas, l.linha, sentido) };
+      });
+    });
+    return [{ id: j.id, eventoId: t.eventoId, casa: j.casa.nome, fora: j.fora.nome, previsto: totalPrevisto(j), principal: t.linha, linhas }];
+  });
+}
