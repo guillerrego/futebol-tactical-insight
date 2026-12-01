@@ -161,6 +161,11 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
 
   return (
     <section>
+        {comData && (
+          <div className="mb-6 text-center">
+            <input type="date" aria-label="Data dos jogos" value={data} onChange={(e) => e.target.value && setData(e.target.value)} className="field mx-auto w-48" />
+          </div>
+        )}
         {(() => { const evs = evAtuais; return (
           <section aria-label="Oportunidades EV+" className="mb-6 rounded-2xl border-2 border-primary bg-primary/10 p-4">
             <div className="flex items-center justify-between gap-2"><h2 className="font-display text-xl uppercase">Oportunidades EV+ · 99play</h2><Button size="sm" variant="outline" onClick={atualizarEV} disabled={!userId || !times99.length || atualizandoEV || odds99.isFetching}><RefreshCw className={atualizandoEV || odds99.isFetching ? "animate-spin" : ""} />Atualizar</Button></div>
@@ -183,12 +188,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
               </span>
             </li>)}</ul></article>)}</div> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
           </section>); })()}
-        {comData && (
-          <div className="mb-6 text-center">
-            <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="field mx-auto w-48" />
-          </div>
-        )}
-        {erro && <p role="alert" className="text-center text-destructive">{erro}</p>}
+        {erro &&<p role="alert" className="text-center text-destructive">{erro}</p>}
         {consulta.data?.aviso && <p role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-center text-sm text-amber-200">{consulta.data.aviso}</p>}
         {!jogos && !erro && <p className="animate-pulse text-center text-muted-foreground">Calculando probabilidades…</p>}
         {jogos?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo dos seus campeonatos nesta data.</p>}

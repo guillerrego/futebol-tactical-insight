@@ -44,10 +44,10 @@ function Index() {
         {aba === "futebol" ? (
           <section role="tabpanel" aria-label="Futebol">
             <p className="mb-2 text-center text-muted-foreground">Probabilidades e os melhores mercados de cada jogo, com base nas estatísticas.</p>
-            <p className="mb-6 text-center text-sm">
-              <Link to="/jogos" className="text-accent underline">Outras datas →</Link>{" "}·{" "}<Link to="/acertos" className="text-accent underline">Estatísticas dos palpites →</Link>
+            <p className="mb-4 text-center text-sm">
+              <Link to="/acertos" className="text-accent underline">Estatísticas dos palpites →</Link>
             </p>
-            <JogosDoDia comData={false} />
+            <JogosDoDia />
           </section>
         ) : (
           <section role="tabpanel" aria-label="NBA">
