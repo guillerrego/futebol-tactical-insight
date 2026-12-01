@@ -180,7 +180,7 @@ describe("contexto do jogo", () => {
 });
 
 describe("histórico por jogo", () => {
-  it("agrupa por jogo, mais recente primeiro, com acertos e pendentes", () => {
+  it("agrupa por jogo, em ordem crescente de data, com acertos e pendentes", () => {
     const b = { data: "", jogo: "", jogadorId: "1", jogador: "A", time: "T", estat: "pts" as const, linha: 10, nome: "10+ pontos", prob: 80 };
     const g = agruparPorJogoNBA([
       { ...b, id: "1", hora: "2026-11-28T00:00:00Z", jogo: "X @ Y", ok: true, valor: 12 },
@@ -188,9 +188,9 @@ describe("histórico por jogo", () => {
       { ...b, id: "1", hora: "2026-11-28T00:00:00Z", jogo: "X @ Y", jogadorId: "2", jogador: "B", ok: false, valor: 5 },
       { ...b, id: "1", hora: "2026-11-28T00:00:00Z", jogo: "X @ Y", jogadorId: "3", jogador: "C", devolucao: true },
     ]);
-    expect(g.map((x) => x.id)).toEqual(["2", "1"]);
-    expect(g[1]).toMatchObject({ jogo: "X @ Y", acertos: 1, conferidos: 2, pendentes: 0 });
-    expect(g[0]).toMatchObject({ conferidos: 0, pendentes: 1 });
+    expect(g.map((x) => x.id)).toEqual(["1", "2"]);
+    expect(g[0]).toMatchObject({ jogo: "X @ Y", acertos: 1, conferidos: 2, pendentes: 0 });
+    expect(g[1]).toMatchObject({ conferidos: 0, pendentes: 1 });
   });
   it("dentro do jogo, ordena por porcentagem decrescente", () => {
     const b = { id: "1", data: "", hora: "2026-11-28T00:00:00Z", jogo: "X @ Y", time: "T", estat: "pts" as const, linha: 10, nome: "10+ pontos" };

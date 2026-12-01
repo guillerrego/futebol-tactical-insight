@@ -88,8 +88,8 @@ function PaginaHistoricoNBA() {
               </li>)}</ul>
             </li>))}
           </ul>) : jogadores ? (listaJog.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite de jogador guardado ainda. Eles entram no histórico quando os mercados de jogadores de um jogo são abertos antes do início.</p> :
-          <div className="space-y-3">{agruparPorJogoNBA(listaJog).map((g, i) => (
-            <details key={g.id} open={i < 3} className="rounded-xl border border-border bg-card">
+          <div className="space-y-3">{agruparPorJogoNBA(listaJog).map((g, i, todos) => (
+            <details key={g.id} open={i >= todos.length - 3} className="rounded-xl border border-border bg-card">
               <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-3 text-sm">
                 <span className="min-w-0"><span className="font-semibold text-foreground">{g.jogo}</span> <span className="text-xs text-muted-foreground">· {quando(g.hora)} · {g.palpites.length} palpites</span></span>
                 <span className={g.conferidos === 0 ? "text-xs text-muted-foreground" : g.acertos === g.conferidos ? "font-semibold text-primary" : "font-semibold text-foreground"}>{g.conferidos === 0 ? "Aguardando" : `${g.acertos}/${g.conferidos} acertos${g.pendentes ? ` · ${g.pendentes} aguardando` : ""}`}</span>
