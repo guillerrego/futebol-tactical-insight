@@ -2,7 +2,7 @@ import { chanceMais, chanceMaisTime, type JogoNBA } from "./nba";
 import { mesmoTime } from "./odds-99play";
 
 /** Linha principal de total de pontos da 99play para um jogo da NBA. */
-export type LinhaTimeNBA99 = { nome: string; linha: number; mais: number; menos: number };
+export type LinhaTimeNBA99 = { nome: string; linha: number; mais: number; menos: number; variacoes?: LinhaTotalNBA99[] };
 export type LinhaTotalNBA99 = { linha: number; mais: number; menos: number };
 export type TotalNBA99 = { eventoId: number; casa: string; fora: string; linha: number; mais: number; menos: number; times?: LinhaTimeNBA99[]; variacoes?: LinhaTotalNBA99[] };
 export type EventoNBA99 = { id: number; competitors?: { name: string }[]; markets?: { name: string; odds?: { label: string; price?: number; status?: number }[] }[] };
@@ -69,7 +69,9 @@ export function lerPontosTimes99(e: EventoNBA99): LinhaTimeNBA99[] {
     }
     let melhor: LinhaTimeNBA99 | null = null;
     for (const [linha, v] of linhas) if (v.mais && v.menos && (!melhor || Math.abs(v.mais - v.menos) < Math.abs(melhor.mais - melhor.menos))) melhor = { nome, linha, mais: v.mais, menos: v.menos };
-    if (melhor) out.push(melhor);
+    // Todas as linhas do time com os dois lados (para a múltipla combinada usar linhas mais baixas).
+    const variacoes = [...linhas].flatMap(([linha, v]) => v.mais && v.menos ? [{ linha, mais: v.mais, menos: v.menos }] : []).sort((a, b) => a.linha - b.linha);
+    if (melhor) out.push({ ...melhor, variacoes });
   }
   return out;
 }

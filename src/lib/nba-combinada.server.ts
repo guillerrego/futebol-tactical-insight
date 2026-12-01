@@ -6,7 +6,7 @@ import { mesmoTime } from "./odds-99play";
 import { mercadosJogadoresNBA } from "./nba-jogadores";
 import { carregarTotaisNBA99 } from "./odds-99play-nba.functions";
 import {
-  conferirCombinadaNBA, melhorParNBA, montarCombinadaNBA, LIMITE_JOGADOR_COMBINADA_NBA,
+  conferirCombinadaNBA, melhorParNBA, montarCombinadaNBA, LIMITE_JOGADOR_COMBINADA_NBA, MAX_ABAIXO_NBA,
   type LinhaPontosNBA, type MultiplaCombinadaConferida, type MultiplaCombinadaNBA, type ParCombinadoNBA,
 } from "./nba-combinada";
 
@@ -33,14 +33,16 @@ export async function combinadaDoDia(data: string, somenteGuardada: boolean): Pr
     if (!t) return null;
     const { r, d } = await dadosJogoNBA(j);
     if ("erro" in r || !d) return null;
-    const porTime: Record<string, LinhaPontosNBA | undefined> = {};
+    // As linhas principais da 99play ficam perto de 50%; para a perna de pontos chegar a 70%,
+    // vale "mais de" nas linhas alternativas abaixo da principal (até 15 pontos), sem linha inteira.
+    const abaixo = (principal: number, odd: number, vs: { linha: number; mais: number }[] | undefined) =>
+      [{ linha: principal, odd }, ...(vs ?? []).filter((v) => v.linha < principal && principal - v.linha <= MAX_ABAIXO_NBA && !Number.isInteger(v.linha)).map((v) => ({ linha: v.linha, odd: v.mais }))];
+    const porTime: Record<string, LinhaPontosNBA[]> = {};
     for (const lt of t.times ?? []) {
       const id = mesmoTime(lt.nome, j.casa) ? j.casaId : mesmoTime(lt.nome, j.fora) ? j.foraId : null;
-      if (id) porTime[id] = { tipo: "time", linha: lt.linha, odd: lt.mais };
+      if (id) porTime[id] = abaixo(lt.linha, lt.mais, lt.variacoes).map((x) => ({ tipo: "time" as const, ...x }));
     }
-    // Total: linha principal e as alternativas até 6 pontos abaixo dela (lado "mais de").
-    const totais: LinhaPontosNBA[] = [{ tipo: "total", linha: t.linha, odd: t.mais },
-      ...(t.variacoes ?? []).filter((v) => v.linha < t.linha && t.linha - v.linha <= 6 && !Number.isInteger(v.linha)).map((v) => ({ tipo: "total" as const, linha: v.linha, odd: v.mais }))];
+    const totais: LinhaPontosNBA[] = abaixo(t.linha, t.mais, t.variacoes).map((x) => ({ tipo: "total" as const, ...x }));
     // Jogadores a partir de 70%: a linha mais alta com 80%+ e também a mais alta com 70%+ (odd maior).
     const de70 = mercadosJogadoresNBA(d.jogadores, d.desfalques, d.ultimos, d.contexto, LIMITE_JOGADOR_COMBINADA_NBA);
     const mercados = [...new Map([...r.mercados, ...de70].map((m) => [`${m.jogadorId}:${m.estat}:${m.linha}`, m])).values()];

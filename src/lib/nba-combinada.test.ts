@@ -38,7 +38,7 @@ describe("melhor par e múltipla combinada", () => {
   const jogo = { id: "J1", hora: new Date(Date.now() + 3600_000).toISOString(), casa: "Hawks", fora: "Nets" };
   it("só aceita perna de pontos com 70%+ sozinha e escolhe a maior chance conjunta", () => {
     const par = melhorParNBA(jogo, [{ m: merc(18, 92), j: astro, minRecentes: 34, ctx: undefined }],
-      { "1": { tipo: "time", linha: 110.5, odd: 1.85 } }, [{ tipo: "total", linha: 200.5, odd: 1.3 }], box);
+      { "1": [{ tipo: "time", linha: 110.5, odd: 1.85 }] }, [{ tipo: "total", linha: 200.5, odd: 1.3 }], box);
     expect(par?.pernas[1]?.tipo).toBe("total"); // o time só passa de 110,5 em metade dos jogos
     expect(par?.odd).toBeCloseTo((par?.pernas[0]?.odd ?? 0) * 1.3, 2);
   });

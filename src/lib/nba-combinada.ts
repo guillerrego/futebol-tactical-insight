@@ -11,6 +11,8 @@ import { oddEstimadaNBA } from "./nba-multipla";
 export const MIN_PERNA_PONTOS_NBA = 70;
 /** Na combinada, jogadores entram a partir de 70% (na lista de jogadores e na múltipla simples continua 80%). */
 export const LIMITE_JOGADOR_COMBINADA_NBA = 70;
+/** Linhas alternativas de pontos (time e total) consideradas até 15 pontos abaixo da principal. */
+export const MAX_ABAIXO_NBA = 15;
 export const MAX_PARES_NBA = 3;
 export const MIN_PARES_NBA = 2;
 /** Com 3 pares a chance total não deve cair abaixo disso; senão fica em 2. */
@@ -61,13 +63,12 @@ export function chanceParNBA(
 export function melhorParNBA(
   jogo: { id: string; hora: string; casa: string; fora: string },
   candidatos: { m: MercadoJogadorNBA; j: JogadorTemporadaNBA; minRecentes: number; ctx: ContextoTimeNBA | undefined }[],
-  linhasPorTime: Record<string, LinhaPontosNBA | undefined>, linhasTotal: LinhaPontosNBA[], box: Map<string, BoxscoreCompactoNBA>,
+  linhasPorTime: Record<string, LinhaPontosNBA[] | undefined>, linhasTotal: LinhaPontosNBA[], box: Map<string, BoxscoreCompactoNBA>,
 ): ParCombinadoNBA | null {
   let melhor: ParCombinadoNBA | null = null;
   for (const c of candidatos) {
     if (c.m.duvida) continue;
-    const linhaTime = linhasPorTime[c.j.timeId];
-    for (const pontos of [...(linhaTime ? [linhaTime] : []), ...linhasTotal]) {
+    for (const pontos of [...(linhasPorTime[c.j.timeId] ?? []), ...linhasTotal]) {
       const r = chanceParNBA(c.m, c.j, c.minRecentes, c.ctx, box, pontos);
       if (r.pontos < MIN_PERNA_PONTOS_NBA || r.amostra < 8) continue;
       const oddJog = oddEstimadaNBA(c.m.prob);
