@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { historicoPalpitesNBA } from "@/lib/nba-palpites.functions";
-import { historicoJogadoresNBA } from "@/lib/nba.functions";
+import { historicoJogadoresNBA, historicoMultiplasNBA } from "@/lib/nba.functions";
 import { chavePalpiteJogadorNBA, LIMITE_JOGADOR_NBA } from "@/lib/nba-jogadores";
 import { chavePalpiteNBA, resumoPorPeriodo } from "@/lib/nba-palpites";
 import { Prob } from "@/components/Prob";
@@ -26,14 +26,17 @@ const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10
 const quando = (h: string) => new Date(h).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 function PaginaHistoricoNBA() {
-  const [filtro, setFiltro] = useState<"todos" | "principal" | "variacao" | "jogadores">("todos");
+  const [filtro, setFiltro] = useState<"todos" | "principal" | "variacao" | "jogadores" | "multiplas">("todos");
   const jogadores = filtro === "jogadores";
-  const qTotais = useQuery({ queryKey: ["nba", "historico-palpites"], queryFn: () => historicoPalpitesNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: !jogadores });
+  const multiplas = filtro === "multiplas";
+  const qTotais = useQuery({ queryKey: ["nba", "historico-palpites"], queryFn: () => historicoPalpitesNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: !jogadores && !multiplas });
   const qJog = useQuery({ queryKey: ["nba", "historico-jogadores"], queryFn: () => historicoJogadoresNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: jogadores });
-  const q = jogadores ? qJog : qTotais;
+  const qMult = useQuery({ queryKey: ["nba", "historico-multiplas"], queryFn: () => historicoMultiplasNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: multiplas });
+  const q = multiplas ? qMult : jogadores ? qJog : qTotais;
+  const listaMult = qMult.data ?? [];
   const lista = (qTotais.data ?? []).filter((p) => filtro === "todos" || (p.tipo ?? "principal") === filtro);
   const listaJog = qJog.data ?? [];
-  const periodos = resumoPorPeriodo(jogadores ? listaJog : lista, hoje());
+  const periodos = resumoPorPeriodo(multiplas ? listaMult : jogadores ? listaJog : lista, hoje());
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
       <header className="mb-6 text-center">
@@ -42,7 +45,7 @@ function PaginaHistoricoNBA() {
         <p className="mt-1 text-sm text-muted-foreground">Total de pontos da 99play e mercados de jogadores · resultado final da ESPN</p>
       </header>
       <div className="mb-5 flex flex-wrap justify-center gap-2" role="group" aria-label="Tipo de palpite">
-        {([ ["todos", "Totais (todos)"], ["principal", "Linha principal"], ["variacao", "Variações"], ["jogadores", "Jogadores"] ] as const).map(([valor, nome]) => <Button key={valor} size="sm" variant={filtro === valor ? "default" : "outline"} aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{nome}</Button>)}
+        {([ ["todos", "Totais (todos)"], ["principal", "Linha principal"], ["variacao", "Variações"], ["jogadores", "Jogadores"], ["multiplas", "Múltiplas"] ] as const).map(([valor, nome]) => <Button key={valor} size="sm" variant={filtro === valor ? "default" : "outline"} aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{nome}</Button>)}
       </div>
       {q.isLoading && <p className="text-center text-muted-foreground">Carregando…</p>}
       {q.isError && <p className="text-center text-destructive">Não foi possível carregar o histórico.</p>}
@@ -55,7 +58,19 @@ function PaginaHistoricoNBA() {
             <p className="mt-1 text-xs text-muted-foreground">{p.jogos} jogos · {p.devolucoes} devoluções · {p.pendentes} aguardando</p>
           </div>))}
         </div>
-        {jogadores ? (listaJog.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite de jogador guardado ainda. Eles entram no histórico quando os mercados de jogadores de um jogo são abertos antes do início.</p> :
+        {multiplas ? (listaMult.length === 0 ? <p className="text-center text-muted-foreground">Nenhuma múltipla guardada ainda. A primeira múltipla montada em cada dia na página da NBA entra aqui.</p> :
+          <ul className="space-y-3">{listaMult.map((m) => (
+            <li key={m.id} className="rounded-xl border border-border bg-card p-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-foreground">{m.data.split("-").reverse().join("/")} · {m.pernas.length} pernas · odd estimada {m.oddEstimada.toFixed(2).replace(".", ",")} · <Prob prob={m.chance} /></p>
+                <span className={m.ok === undefined ? "text-muted-foreground" : m.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>{m.devolucao ? "↔ Anulada" : m.ok === undefined ? "Aguardando" : m.ok ? "✓ Bateu" : "✗ Não bateu"}</span>
+              </div>
+              <ul className="mt-2 space-y-1">{m.pernas.map((p) => <li key={`${p.eventoId}-${p.jogadorId}-${p.estat}`} className="flex flex-wrap justify-between gap-2 text-muted-foreground">
+                <span><span className="text-foreground">{p.jogador}</span> · {p.nome} · {p.jogo}</span>
+                <span className={p.ok === undefined ? "" : p.ok ? "text-primary" : "text-destructive"}>{p.devolucao ? "↔ Não jogou" : p.ok === undefined ? "Aguardando" : `${p.ok ? "✓" : "✗"} ${p.valor}`}</span>
+              </li>)}</ul>
+            </li>))}
+          </ul>) : jogadores ? (listaJog.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite de jogador guardado ainda. Eles entram no histórico quando os mercados de jogadores de um jogo são abertos antes do início.</p> :
           <ul className="divide-y divide-border rounded-xl border border-border bg-card">{listaJog.map((p) => (
             <li key={chavePalpiteJogadorNBA(p)} className="grid grid-cols-1 items-center gap-2 p-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
               <div className="min-w-0"><p className="text-foreground"><strong>{p.jogador}</strong> · {p.nome}</p><p className="text-xs text-accent">{p.time}</p><p className="text-muted-foreground">{quando(p.hora)} · {p.jogo} · <Prob prob={p.prob} /></p></div>
@@ -68,7 +83,7 @@ function PaginaHistoricoNBA() {
               <span className={p.ok === undefined ? "text-muted-foreground" : p.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>{p.devolucao ? `↔ ${p.total} pts · Devolução` : p.ok === undefined ? "Aguardando" : `${p.ok ? "✓" : "✗"} ${p.total} pts`}</span>
             </li>))}
           </ul>}
-        {jogadores ? <p className="mt-4 text-xs text-muted-foreground">Jogadores: mercados de {LIMITE_JOGADOR_NBA}% ou mais guardados uma vez, antes do início, quando os mercados do jogo são abertos. Quem não entra em quadra é devolução e não conta na taxa; vários jogadores do mesmo jogo não são palpites independentes.</p> : <p className="mt-4 text-xs text-muted-foreground">Variações: recomendações de 70% ou mais registradas antes do início, a partir de agora. Devoluções não entram na taxa; várias linhas do mesmo jogo não são jogos independentes.</p>}
+        {multiplas ? <p className="mt-4 text-xs text-muted-foreground">Múltiplas: a primeira múltipla do dia (3 ou 4 jogadores com 80% ou mais, um por jogo), guardada antes dos jogos. Perna de quem não jogou é anulada, como a casa costuma fazer; a múltipla bate se todas as outras pernas baterem.</p> : jogadores ? <p className="mt-4 text-xs text-muted-foreground">Jogadores: mercados de {LIMITE_JOGADOR_NBA}% ou mais guardados uma vez, antes do início, quando os mercados do jogo são abertos. Quem não entra em quadra é devolução e não conta na taxa; vários jogadores do mesmo jogo não são palpites independentes.</p> : <p className="mt-4 text-xs text-muted-foreground">Variações: recomendações de 70% ou mais registradas antes do início, a partir de agora. Devoluções não entram na taxa; várias linhas do mesmo jogo não são jogos independentes.</p>}
       </>}
     </main>
   );

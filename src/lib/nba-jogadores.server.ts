@@ -1,5 +1,6 @@
 import { ler, desfalquesDoTime, totaisFinaisNBA, type LesoesESPN } from "./nba.server";
 import { partidasConcluidasNBA, type EventoESPN } from "./nba-historico";
+import { conferirMultiplaNBA, montarMultiplaNBA, type MultiplaConferidaNBA, type MultiplaNBA } from "./nba-multipla";
 import { emLotes } from "./fonte-futebol";
 import type { Json } from "@/integrations/supabase/types";
 import {
@@ -101,8 +102,31 @@ export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; cas
 }
 
 /** Guarda cada palpite uma vez só (o primeiro cálculo antes do início vale), calculado aqui no servidor. */
-async function guardarPalpites(mercados: MercadoJogadorNBA[], e: { eventoId: string; hora: string; casa: string; fora: string }) {
-  if (!mercados.length || !(Date.parse(e.hora) > Date.now())) return;
+/** Jogos do placar da ESPN numa data (AAAA-MM-DD), com os ids dos times. */
+async function placarNBA(data: string) {
+  const p = await ler<{ events?: EventoESPN[] }>(`scoreboard?dates=${data.replaceAll("-", "")}`, 60_000);
+  return (p.events ?? []).map((e) => {
+    const c = e.competitions?.[0]?.competitors ?? [];
+    const t = (lado: string) => c.find((x) => x.homeAway === lado);
+    return { eventoId: e.id, hora: e.date, iniciado: (e.status?.type?.state ?? "pre") !== "pre",
+      casaId: t("home")?.team?.id ?? t("home")?.id ?? "", casa: t("home")?.team?.displayName ?? "—",
+      foraId: t("away")?.team?.id ?? t("away")?.id ?? "", fora: t("away")?.team?.displayName ?? "—" };
+  });
+}
+
+/** Só guarda no histórico jogos que existem no placar da ESPN com esses times (o pedido vem do navegador). */
+async function eventoConfere(e: { eventoId: string; hora: string; casaId: string; foraId: string }) {
+  const hora = Date.parse(e.hora);
+  const datas = [...new Set([5, 3].map((h) => new Date(hora - h * 3600_000).toISOString().slice(0, 10)))];
+  for (const d of datas) {
+    const lista = await placarNBA(d).catch(() => []);
+    if (lista.some((x) => x.eventoId === e.eventoId && x.casaId === e.casaId && x.foraId === e.foraId && !x.iniciado)) return true;
+  }
+  return false;
+}
+
+async function guardarPalpites(mercados: MercadoJogadorNBA[], e: { eventoId: string; hora: string; casaId: string; casa: string; foraId: string; fora: string }) {
+  if (!mercados.length || !(Date.parse(e.hora) > Date.now()) || !(await eventoConfere(e))) return;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const palpites = palpitesJogadoresNBA(mercados, { id: e.eventoId, hora: e.hora, casa: e.casa, fora: e.fora });
   const { error } = await supabaseAdmin.from("analises_futebol_cache").upsert(
@@ -132,4 +156,45 @@ export async function historicoJogadoresNBA(): Promise<PalpiteJogadorNBAConferid
     const b = box.get(p.id);
     return b ? conferirPalpiteJogadorNBA(p, b) : p;
   }).sort((a, b) => b.hora.localeCompare(a.hora) || b.prob - a.prob);
+}
+
+const CHAVE_MULTIPLA = (data: string) => `nba-multipla:${data}`;
+
+/**
+ * Múltipla do dia: calcula os mercados de jogadores de todos os jogos ainda não iniciados da data
+ * (jogos e times vindos do placar da ESPN) e guarda a primeira múltipla montada; depois devolve sempre a guardada.
+ */
+export async function multiplaDoDia(data: string, somenteGuardada = false): Promise<{ multipla: MultiplaNBA; guardada: boolean } | { erro: string } | { nenhuma: true }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const lerSalva = async () => (await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", CHAVE_MULTIPLA(data)).maybeSingle()).data?.resposta as unknown as MultiplaNBA | undefined;
+  const salva = await lerSalva();
+  if (salva) return { multipla: salva, guardada: true };
+  if (somenteGuardada) return { nenhuma: true };
+  const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
+  if (!jogos.length) return { erro: "Nenhum jogo desta data ainda por começar para montar a múltipla." };
+  const resultados = await emLotes(jogos, 2, async (j) => ({ j, r: await mercadosJogadoresDoJogo(j) }));
+  const multipla = montarMultiplaNBA(resultados.map(({ j, r }) => ({ jogo: { id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, mercados: "mercados" in r ? r.mercados : [] })), data);
+  if (multipla.pernas.length < 2) return { erro: "Não há jogadores com 80% ou mais em jogos suficientes para montar a múltipla." };
+  const { error } = await supabaseAdmin.from("analises_futebol_cache").upsert(
+    { chave: CHAVE_MULTIPLA(data), resposta: multipla as unknown as Json, atualizado_em: new Date().toISOString() },
+    { onConflict: "chave", ignoreDuplicates: true },
+  );
+  if (error) console.error("Múltipla NBA", error.message);
+  // Se outra pessoa guardou ao mesmo tempo, vale a que ficou no banco.
+  const final = (await lerSalva()) ?? multipla;
+  return { multipla: final, guardada: !error };
+}
+
+/** Histórico das múltiplas do dia, conferidas com os boxscores finais. */
+export async function historicoMultiplasNBA(): Promise<MultiplaConferidaNBA[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").like("chave", "nba-multipla:%").order("chave", { ascending: false }).limit(400);
+  if (error) throw new Error("Não foi possível carregar as múltiplas.");
+  const lista = (data ?? []).map((r) => r.resposta as unknown as MultiplaNBA);
+  const datas = [...new Set(lista.flatMap((m) => m.pernas.filter((p) => Date.parse(p.hora) < Date.now()).flatMap((p) => [5, 3].map((h) => new Date(Date.parse(p.hora) - h * 3600_000).toISOString().slice(0, 10)))))];
+  const encerrados = new Set<string>();
+  for (const d of datas) for (const id of Object.keys(await totaisFinaisNBA(d).catch(() => ({})))) encerrados.add(id);
+  const jogos = [...new Map(lista.flatMap((m) => m.pernas).filter((p) => encerrados.has(p.eventoId)).map((p) => [p.eventoId, { id: p.eventoId, hora: p.hora }])).values()];
+  const box = new Map((await boxscores(jogos)).map((b) => [b.id, b]));
+  return lista.map((m) => conferirMultiplaNBA(m, box));
 }

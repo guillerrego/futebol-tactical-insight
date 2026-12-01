@@ -27,3 +27,17 @@ export const historicoJogadoresNBA = createServerFn({ method: "GET" }).handler(a
   const { historicoJogadoresNBA: ler } = await import("./nba-jogadores.server");
   return ler();
 });
+
+/** Múltipla do dia (3–4 pernas de jogadores com 80% ou mais, uma por jogo). A primeira montada no dia fica guardada. */
+export const multiplaNBA = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), somenteGuardada: z.boolean().optional() }).parse(d))
+  .handler(async ({ data }) => {
+    const { multiplaDoDia } = await import("./nba-jogadores.server");
+    return multiplaDoDia(data.data, data.somenteGuardada === true);
+  });
+
+/** Histórico público das múltiplas do dia. */
+export const historicoMultiplasNBA = createServerFn({ method: "GET" }).handler(async () => {
+  const { historicoMultiplasNBA: ler } = await import("./nba-jogadores.server");
+  return ler();
+});
