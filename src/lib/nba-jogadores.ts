@@ -22,9 +22,35 @@ export const ULTIMOS_JOGADOR_NBA = 10;
 export type MercadoJogadorNBA = {
   jogadorId: string; jogador: string; time: string; estat: EstatNBA; linha: number; nome: string; prob: number;
   temporada: { acertos: number; jogos: number }; ultimos: { acertos: number; jogos: number }; media: number; duvida: boolean;
-  /** Comparação: a linha de 70% da média do jogador e quantas vezes ele bateu essa linha. */
-  setenta: { linha: number; prob: number; temporada: { acertos: number; jogos: number }; ultimos: { acertos: number; jogos: number } };
+  /**
+   * Comparação: 70% da média ajustada à minutagem esperada (média dos últimos 5 jogos) e quantas vezes
+   * o jogador bateu essa linha nos jogos em que teve minutagem parecida.
+   */
+  setenta: {
+    linha: number; prob: number; temporada: { acertos: number; jogos: number }; ultimos: { acertos: number; jogos: number };
+    minutos: number; mediaAjustada: number; faixa: [number, number]; amostraPequena: boolean;
+  };
 };
+
+/** Jogos com minutagem parecida com a esperada: diferença de até 15% (mínimo 4 minutos). */
+export function faixaMinutosNBA(esperado: number): [number, number] {
+  const folga = Math.max(4, esperado * 0.15);
+  return [Math.max(0, Math.round(esperado - folga)), Math.round(esperado + folga)];
+}
+
+/** Linha de 70% da média cruzada com a minutagem: produção por minuto na temporada × minutos esperados. */
+export function setentaPorMinutagemNBA(jogos: LinhaJogadorNBA[], estat: EstatNBA): MercadoJogadorNBA["setenta"] {
+  const minutos = jogos.slice(0, 5).reduce((s, l) => s + l.min, 0) / Math.max(1, Math.min(5, jogos.length));
+  const totalMin = jogos.reduce((s, l) => s + l.min, 0);
+  const porMinuto = totalMin > 0 ? jogos.reduce((s, l) => s + l[estat], 0) / totalMin : 0;
+  const mediaAjustada = porMinuto * minutos;
+  const linha = linhaSetentaPorCentoNBA(mediaAjustada);
+  const faixa = faixaMinutosNBA(minutos);
+  const parecidos = jogos.filter((l) => l.min >= faixa[0] && l.min <= faixa[1]);
+  const amostraPequena = parecidos.length < 5;
+  const c = chanceJogadorNBA(amostraPequena ? jogos : parecidos, estat, linha);
+  return { linha, ...c, minutos: Math.round(minutos * 10) / 10, mediaAjustada: Math.round(mediaAjustada * 10) / 10, faixa, amostraPequena };
+}
 
 /** Linha "N+" equivalente a 70% da média (arredondada para cima, mínimo 1). */
 export function linhaSetentaPorCentoNBA(media: number): number {
@@ -110,14 +136,9 @@ export function mercadosJogadoresNBA(
         if (c.prob < LIMITE_JOGADOR_NBA) break;
         melhor = { jogadorId: j.id, jogador: j.nome, time: j.time, estat, linha, nome: `${linha}+ ${nome}`, prob: c.prob,
           temporada: c.temporada, ultimos: c.ultimos, media: Math.round(j.jogos.reduce((s, l) => s + l[estat], 0) / j.jogos.length * 10) / 10, duvida: Boolean(d),
-          setenta: { linha: 0, prob: 0, temporada: { acertos: 0, jogos: 0 }, ultimos: { acertos: 0, jogos: 0 } } };
+          setenta: setentaPorMinutagemNBA(j.jogos, estat) };
       }
-      if (melhor) {
-        const media = j.jogos.reduce((s, l) => s + l[estat], 0) / j.jogos.length;
-        const l70 = linhaSetentaPorCentoNBA(media);
-        melhor.setenta = { linha: l70, ...chanceJogadorNBA(j.jogos, estat, l70) };
-        out.push(melhor);
-      }
+      if (melhor) out.push(melhor);
     }
   }
   return out.sort((a, b) => b.prob - a.prob || b.linha - a.linha);

@@ -29,7 +29,7 @@ export function JogadoresNBA({ j }: { j: JogoNBA }) {
   const visiveis = todos ? lista : lista.slice(0, INICIAL);
   return <section className="mt-3 border-t border-border pt-3" aria-label="Mercados de jogadores">
     <h3 className="text-sm font-semibold text-foreground">Mercados de jogadores · {LIMITE_JOGADOR_NBA}% ou mais</h3>
-    <p className="text-xs text-muted-foreground">Calculado com todos os jogos da temporada (metade) e os últimos {ULTIMOS_JOGADOR_NBA} jogos (metade) de cada jogador. Para cada jogador, a linha mais alta que passa de {LIMITE_JOGADOR_NBA}%. Desfalques confirmados ficam de fora. Embaixo de cada mercado, para comparar: a linha de 70% da média do jogador e quantas vezes ele bateu essa linha.</p>
+    <p className="text-xs text-muted-foreground">Calculado com todos os jogos da temporada (metade) e os últimos {ULTIMOS_JOGADOR_NBA} jogos (metade) de cada jogador. Para cada jogador, a linha mais alta que passa de {LIMITE_JOGADOR_NBA}%. Desfalques confirmados ficam de fora. Embaixo de cada mercado, para comparar: 70% da média ajustada aos minutos que o jogador vem jogando (últimos 5 jogos) e quantas vezes ele bateu essa linha em jogos com minutagem parecida.</p>
     {q.isLoading ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Lendo as estatísticas da temporada… a primeira vez pode levar alguns segundos.</p>
       : q.isError || (r && "erro" in r) ? <div className="mt-2 flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-destructive">{r && "erro" in r ? r.erro : "Não foi possível carregar os jogadores."}</p><Button size="sm" variant="outline" onClick={() => void q.refetch()}>Tentar de novo</Button></div>
       : lista.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum mercado de jogador com {LIMITE_JOGADOR_NBA}% ou mais neste jogo.</p>
@@ -38,7 +38,7 @@ export function JogadoresNBA({ j }: { j: JogoNBA }) {
           <div className="min-w-0">
             <p className="text-foreground"><strong>{m.jogador}</strong> · {m.nome}{m.duvida && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-200">Dúvida no boletim</span>}</p>
             <p className="text-xs text-muted-foreground">{m.time} · média {decimal(m.media)} · temporada {m.temporada.acertos}/{m.temporada.jogos} · últimos {m.ultimos.jogos}: {m.ultimos.acertos}/{m.ultimos.jogos}</p>
-            {m.setenta && <p className="text-xs text-muted-foreground">70% da média: <strong className="text-foreground">{m.setenta.linha}+</strong> · temporada {m.setenta.temporada.acertos}/{m.setenta.temporada.jogos} · últimos {m.setenta.ultimos.jogos}: {m.setenta.ultimos.acertos}/{m.setenta.ultimos.jogos} · <Prob prob={m.setenta.prob} /></p>}
+            {m.setenta && <p className="text-xs text-muted-foreground">70% da média pela minutagem (~{Math.round(m.setenta.minutos)} min, média ajustada {decimal(m.setenta.mediaAjustada)}): <strong className="text-foreground">{m.setenta.linha}+</strong> · {m.setenta.amostraPequena ? <>poucos jogos com {m.setenta.faixa[0]}–{m.setenta.faixa[1]} min, usando a temporada: {m.setenta.temporada.acertos}/{m.setenta.temporada.jogos}</> : <>em jogos com {m.setenta.faixa[0]}–{m.setenta.faixa[1]} min: {m.setenta.temporada.acertos}/{m.setenta.temporada.jogos}</>} · <Prob prob={m.setenta.prob} /></p>}
           </div>
           <Prob prob={m.prob} />
         </li>)}</ul>

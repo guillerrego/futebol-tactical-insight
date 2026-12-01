@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chanceJogadorNBA, compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, LIMITE_JOGADOR_NBA,
-  chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA, linhaSetentaPorCentoNBA,
+  chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA, linhaSetentaPorCentoNBA, setentaPorMinutagemNBA, faixaMinutosNBA,
   type BoxscoreCompactoNBA, type LinhaJogadorNBA,
 } from "./nba-jogadores";
 
@@ -75,8 +75,27 @@ describe("mercados de jogadores", () => {
     expect(linhaSetentaPorCentoNBA(5)).toBe(4);
     expect(linhaSetentaPorCentoNBA(0.4)).toBe(1);
     const pts = mercadosJogadoresNBA(jogadores, [], ultimos).find((x) => x.jogadorId === "10" && x.estat === "pts");
-    expect(pts?.setenta).toMatchObject({ linha: 17, temporada: { acertos: 12, jogos: 12 }, ultimos: { acertos: 10, jogos: 10 } });
+    expect(pts?.setenta).toMatchObject({ linha: 17, minutos: 30, mediaAjustada: 24, temporada: { acertos: 12, jogos: 12 } });
     expect(pts?.setenta.prob).toBeGreaterThan(80);
+  });
+  it("cruza com a minutagem: papel menor agora baixa a linha e usa só jogos parecidos", () => {
+    expect(faixaMinutosNBA(30)).toEqual([26, 35]);
+    expect(faixaMinutosNBA(12)).toEqual([8, 16]);
+    // 5 jogos recentes com 20 min (1 ponto/min) e 15 antigos com 36 min (1 ponto/min).
+    const jogos = [...Array.from({ length: 5 }, (_, i) => linha(String(30 - i), 20, { min: 20 })), ...Array.from({ length: 15 }, (_, i) => linha(String(20 - i), 36, { min: 36 }))];
+    const r = setentaPorMinutagemNBA(jogos, "pts");
+    expect(r.minutos).toBe(20);
+    expect(r.mediaAjustada).toBe(20);
+    expect(r.linha).toBe(14);
+    expect(r.faixa).toEqual([16, 24]);
+    expect(r.amostraPequena).toBe(false);
+    expect(r.temporada).toEqual({ acertos: 5, jogos: 5 });
+  });
+  it("com poucos jogos de minutagem parecida, usa a temporada toda e avisa", () => {
+    const jogos = [...Array.from({ length: 3 }, (_, i) => linha(String(30 - i), 10, { min: 12 })), ...Array.from({ length: 15 }, (_, i) => linha(String(20 - i), 30, { min: 34 }))];
+    const r = setentaPorMinutagemNBA(jogos, "pts");
+    expect(r.amostraPequena).toBe(true);
+    expect(r.temporada.jogos).toBe(18);
   });
   it("tira desfalques confirmados e quem joga pouco; marca dúvidas", () => {
     const m = mercadosJogadoresNBA(jogadores, [{ id: "20", confirmado: true }, { id: "10", confirmado: false }], ultimos);
