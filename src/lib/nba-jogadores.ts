@@ -159,6 +159,20 @@ export function contextoJogoNBA(boxCasa: BoxscoreCompactoNBA[], boxFora: Boxscor
 }
 
 /**
+ * Amostra e fator do jogador para o jogo de hoje: com 8+ jogos de minutagem parecida com a atual, só eles;
+ * fator de jogo seguido e de risco de lavada (titulares, 28+ min). O fator do adversário é por estatística.
+ */
+export function amostraJogadorNBA(j: JogadorTemporadaNBA, minRecentes: number, ctx: ContextoTimeNBA | undefined) {
+  const esperado = j.jogos.slice(0, 5).reduce((s, l) => s + l.min, 0) / Math.min(5, j.jogos.length);
+  const faixa = faixaMinutosNBA(esperado);
+  const parecidos = j.jogos.filter((l) => l.min >= faixa[0] && l.min <= faixa[1]);
+  const porMinutagem = parecidos.length >= MIN_JOGOS_JOGADOR_NBA && parecidos.length < j.jogos.length;
+  const titular = minRecentes >= 28;
+  const fatorBase = (ctx?.b2b ? FATOR_B2B_NBA : 1) * (ctx?.lavada && titular ? FATOR_LAVADA_NBA : 1);
+  return { amostra: porMinutagem ? parecidos : j.jogos, porMinutagem, faixa, fatorBase, titular };
+}
+
+/**
  * Mercados de jogador com chance de LIMITE_JOGADOR_NBA% ou mais. Para cada jogador e estatística,
  * fica só a linha mais alta que passa do limite. A chance usa os jogos com minutagem parecida com a atual
  * (quando há jogos suficientes) e cada jogo antigo é ajustado ao adversário, a jogo seguido e a risco de lavada. Ficam de fora: desfalques confirmados, quem tem menos de
@@ -177,15 +191,8 @@ export function mercadosJogadoresNBA(
     if (recentes.length < 3) continue;
     const minRecentes = recentes.reduce((s, l) => s + l.min, 0) / recentes.length;
     if (minRecentes < 15) continue;
-    // Minutagem: com jogos suficientes de minutagem parecida com a atual, usa só eles.
-    const esperado = j.jogos.slice(0, 5).reduce((s, l) => s + l.min, 0) / Math.min(5, j.jogos.length);
-    const faixa = faixaMinutosNBA(esperado);
-    const parecidos = j.jogos.filter((l) => l.min >= faixa[0] && l.min <= faixa[1]);
-    const porMinutagem = parecidos.length >= MIN_JOGOS_JOGADOR_NBA && parecidos.length < j.jogos.length;
-    const amostra = porMinutagem ? parecidos : j.jogos;
     const ctx = contexto[j.timeId];
-    const titular = minRecentes >= 28;
-    const fatorBase = (ctx?.b2b ? FATOR_B2B_NBA : 1) * (ctx?.lavada && titular ? FATOR_LAVADA_NBA : 1);
+    const { amostra, porMinutagem, faixa, fatorBase, titular } = amostraJogadorNBA(j, minRecentes, ctx);
     for (const estat of Object.keys(ESTATS_NBA) as EstatNBA[]) {
       const { nome, linhas } = ESTATS_NBA[estat];
       const fatorAdv = ctx?.fator[estat] ?? 1;

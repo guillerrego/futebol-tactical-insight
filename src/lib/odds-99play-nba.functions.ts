@@ -9,7 +9,10 @@ const PRAZO_MS = 10 * 60 * 1000;
 
 export const buscarTotaisNBA99 = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async (): Promise<{ totais: TotalNBA99[]; lidoEm: string } | { erro: string }> => {
+  .handler(() => carregarTotaisNBA99());
+
+/** Linhas de total e de pontos por time da NBA na 99play, com cache interno de 10 minutos (só no servidor). */
+export async function carregarTotaisNBA99(): Promise<{ totais: TotalNBA99[]; lidoEm: string } | { erro: string }> {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const chave = "odds-99play-nba-totais-v3";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", chave).maybeSingle();
@@ -42,4 +45,4 @@ export const buscarTotaisNBA99 = createServerFn({ method: "POST" })
     const agora = new Date().toISOString();
     await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: totais as unknown as Json, atualizado_em: agora });
     return { totais, lidoEm: agora };
-  });
+}

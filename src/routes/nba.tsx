@@ -16,6 +16,7 @@ import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { VariacoesNBA } from "@/components/VariacoesNBA";
 import { JogadoresNBA } from "@/components/JogadoresNBA";
 import { MultiplaNBA } from "@/components/MultiplaNBA";
+import { CombinadaNBA } from "@/components/CombinadaNBA";
 
 export const Route = createFileRoute("/nba")({
   head: () => ({
@@ -49,6 +50,7 @@ function PaginaNBA() {
       {q.isError && <p className="text-center text-destructive">Não foi possível carregar os jogos da NBA.</p>}
       {q.data?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo da NBA nesta data.</p>}
       {q.data && q.data.length > 0 && <MultiplaNBA jogos={q.data} data={data} />}
+      {q.data && q.data.length > 0 && <CombinadaNBA jogos={q.data} data={data} />}
       <TotaisNBA jogos={q.data ?? []} data={data} />
       <div className="space-y-4">{q.data?.map((j) => <Cartao key={j.id} j={j} />)}</div>
     </main>

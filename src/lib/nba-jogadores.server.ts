@@ -7,6 +7,7 @@ import {
   compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, contextoJogoNBA, MIN_JOGOS_JOGADOR_NBA,
   chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA,
   type BoxscoreCompactoNBA, type MercadoJogadorNBA, type PalpiteJogadorNBA, type PalpiteJogadorNBAConferido,
+  type JogadorTemporadaNBA, type ContextoTimeNBA,
 } from "./nba-jogadores";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
@@ -22,6 +23,9 @@ function lembrar(b: BoxscoreCompactoNBA) {
   }
   memoria.set(b.id, b);
 }
+
+/** Boxscores compactos de jogos ENCERRADOS (cache do banco, senão ESPN). Nunca chame com jogo em andamento. */
+export function boxscoresNBA(partidas: { id: string; hora: string }[]) { return boxscores(partidas); }
 
 async function boxscores(partidas: { id: string; hora: string }[]): Promise<BoxscoreCompactoNBA[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -65,6 +69,26 @@ async function partidasDaTemporada(timeId: string, inicio: string) {
   return [];
 }
 
+/** Dados usados no cálculo de cada jogo (para a múltipla combinada), guardados junto com o resultado. */
+export type InternosJogoNBA = { jogadores: JogadorTemporadaNBA[]; box: Map<string, BoxscoreCompactoNBA>; contexto: Record<string, ContextoTimeNBA>; ultimos: Record<string, string[]> };
+const internos = new Map<string, InternosJogoNBA>();
+function guardarInternos(id: string, d: InternosJogoNBA) {
+  if (internos.size >= 60) {
+    const primeira = internos.keys().next().value;
+    if (primeira !== undefined) internos.delete(primeira);
+  }
+  internos.set(id, d);
+}
+/** Mercados do jogo e os dados por trás deles; recalcula se os dados saíram da memória. */
+export async function dadosJogoNBA(e: Parameters<typeof mercadosJogadoresDoJogo>[0]) {
+  let r = await mercadosJogadoresDoJogo(e);
+  if (!("erro" in r) && !internos.has(e.eventoId)) {
+    resultados.delete(e.eventoId);
+    r = await mercadosJogadoresDoJogo(e);
+  }
+  return { r, d: internos.get(e.eventoId) };
+}
+
 export type ResultadoJogadoresNBA = { mercados: MercadoJogadorNBA[]; jogos: { casa: number; fora: number }; geradoEm: string } | { erro: string };
 const resultados = new Map<string, { expira: number; valor: Promise<ResultadoJogadoresNBA> }>();
 
@@ -88,6 +112,7 @@ export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; cas
     const desfalques = lesoes && atual ? [...desfalquesDoTime(lesoes, e.casaId), ...desfalquesDoTime(lesoes, e.foraId)] : [];
     const ultimos = { [e.casaId]: pc.slice(0, 5).map((p) => p.id), [e.foraId]: pf.slice(0, 5).map((p) => p.id) };
     const mercados = mercadosJogadoresNBA(jogadores, desfalques, ultimos, contexto);
+    guardarInternos(e.eventoId, { jogadores, box: new Map(box.map((b) => [b.id, b])), contexto, ultimos });
     await guardarPalpites(mercados, e);
     return { mercados, jogos: { casa: pc.length, fora: pf.length }, geradoEm: new Date().toISOString() };
   })().catch((): ResultadoJogadoresNBA => ({ erro: "Não foi possível calcular os mercados dos jogadores agora." }));
@@ -100,9 +125,8 @@ export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; cas
   return valor;
 }
 
-/** Guarda cada palpite uma vez só (o primeiro cálculo antes do início vale), calculado aqui no servidor. */
 /** Jogos do placar da ESPN numa data (AAAA-MM-DD), com os ids dos times. */
-async function placarNBA(data: string) {
+export async function placarNBA(data: string) {
   const p = await ler<{ events?: EventoESPN[] }>(`scoreboard?dates=${data.replaceAll("-", "")}`, 60_000);
   return (p.events ?? []).map((e) => {
     const c = e.competitions?.[0]?.competitors ?? [];
@@ -124,6 +148,7 @@ async function eventoConfere(e: { eventoId: string; hora: string; casaId: string
   return false;
 }
 
+/** Guarda cada palpite uma vez só (o primeiro cálculo antes do início vale), calculado aqui no servidor. */
 async function guardarPalpites(mercados: MercadoJogadorNBA[], e: { eventoId: string; hora: string; casaId: string; casa: string; foraId: string; fora: string }) {
   if (!mercados.length || !(Date.parse(e.hora) > Date.now()) || !(await eventoConfere(e))) return;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
