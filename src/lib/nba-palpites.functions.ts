@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
-import { chavePalpiteNBA, conferirPalpiteNBA, type PalpiteNBA, type PalpiteNBAConferido } from "./nba-palpites";
+import { chavePalpiteNBA, conferirPalpiteNBA, umaVariacaoPorJogo, type PalpiteNBA, type PalpiteNBAConferido } from "./nba-palpites";
 
 const palpite = z.object({ id: z.string().max(20), data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), hora: z.string().max(40), eventoId: z.number().int(), jogo: z.string().max(120), resultado: z.string().regex(/^(Mais|Menos) de /).max(60), linha: z.number(), prob: z.number().min(70).max(100), odd: z.number().positive(), tipo: z.enum(["principal", "variacao"]).optional() });
 
@@ -34,7 +34,7 @@ export const historicoPalpitesNBA = createServerFn({ method: "GET" }).handler(as
   const datas = [...new Set(lista.filter((p) => Date.parse(p.hora) < Date.now()).map((p) => p.data))];
   const totais: Record<string, number> = {};
   for (const d of datas) Object.assign(totais, await totaisFinaisNBA(d).catch(() => ({})));
-  return lista.map((p) => {
+  return umaVariacaoPorJogo(lista).map((p) => {
     const total = totais[p.id];
     return total === undefined ? p : conferirPalpiteNBA(p, total);
   }).sort((a, b) => b.hora.localeCompare(a.hora));

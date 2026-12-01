@@ -7,6 +7,20 @@ export function chavePalpiteNBA(p: PalpiteNBA): string {
   return p.tipo === "variacao" ? `nba-palpite:${p.id}:variacao` : `nba-palpite:${p.id}`;
 }
 
+/**
+ * Mostra só uma variação por jogo no histórico: a de maior probabilidade.
+ * Registros antigos tinham várias linhas por jogo; eles continuam guardados, só não aparecem.
+ */
+export function umaVariacaoPorJogo<T extends PalpiteNBA>(lista: T[]): T[] {
+  const melhor = new Map<string, T>();
+  for (const p of lista) {
+    if (p.tipo !== "variacao") continue;
+    const atual = melhor.get(p.id);
+    if (!atual || p.prob > atual.prob) melhor.set(p.id, p);
+  }
+  return lista.filter((p) => p.tipo !== "variacao" || melhor.get(p.id) === p);
+}
+
 export function conferirPalpiteNBA(p: PalpiteNBA, total: number): PalpiteNBAConferido {
   return total === p.linha ? { ...p, total, devolucao: true } : { ...p, total, ok: acertouTotalNBA(p, total) };
 }
