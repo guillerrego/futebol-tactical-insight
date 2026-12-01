@@ -34,10 +34,24 @@ export function compararVariacoesNBA(jogos: JogoNBA[], totais: TotalNBA99[], ago
   });
 }
 
+type ComparacaoNBA = ReturnType<typeof compararVariacoesNBA>[number];
+
+/** A variação recomendada do jogo: a de maior chance entre as de 70% ou mais, fora a linha principal. */
+export function melhorVariacaoNBA(c: ComparacaoNBA): ComparacaoNBA["linhas"][number] | undefined {
+  let melhor: ComparacaoNBA["linhas"][number] | undefined;
+  for (const l of c.linhas) if (l.elegivel && l.linha !== c.principal && (!melhor || l.prob > melhor.prob)) melhor = l;
+  return melhor;
+}
+
+/** Um único palpite de variação por jogo: o de maior probabilidade. */
 export function palpitesVariacoesNBA(comparacoes: ReturnType<typeof compararVariacoesNBA>): PalpiteNBA[] {
-  return comparacoes.flatMap((c) => c.linhas.filter((l) => l.elegivel && l.linha !== c.principal).map((l) => ({
-    id: c.id, hora: c.hora, data: new Date(Date.parse(c.hora) - 3 * 3600_000).toISOString().slice(0, 10),
-    eventoId: c.eventoId, jogo: `${c.fora} @ ${c.casa}`, resultado: `${l.sentido === "mais" ? "Mais" : "Menos"} de ${l.linha} pontos`,
-    linha: l.linha, prob: l.prob, odd: l.odd, tipo: "variacao" as const,
-  })));
+  return comparacoes.flatMap((c) => {
+    const l = melhorVariacaoNBA(c);
+    if (!l) return [];
+    return [{
+      id: c.id, hora: c.hora, data: new Date(Date.parse(c.hora) - 3 * 3600_000).toISOString().slice(0, 10),
+      eventoId: c.eventoId, jogo: `${c.fora} @ ${c.casa}`, resultado: `${l.sentido === "mais" ? "Mais" : "Menos"} de ${l.linha} pontos`,
+      linha: l.linha, prob: l.prob, odd: l.odd, tipo: "variacao" as const,
+    }];
+  });
 }

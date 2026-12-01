@@ -2,8 +2,9 @@
 export type PalpiteNBA = { id: string; data: string; hora: string; eventoId: number; jogo: string; resultado: string; linha: number; prob: number; odd: number; tipo?: "principal" | "variacao" };
 export type PalpiteNBAConferido = PalpiteNBA & { total?: number; ok?: boolean; devolucao?: boolean };
 
+/** Uma chave por jogo e tipo: só um palpite de variação por jogo fica no histórico (o primeiro guardado antes do início). */
 export function chavePalpiteNBA(p: PalpiteNBA): string {
-  return p.tipo === "variacao" ? `nba-palpite:${p.id}:variacao:${p.linha}:${p.resultado.startsWith("Mais") ? "mais" : "menos"}` : `nba-palpite:${p.id}`;
+  return p.tipo === "variacao" ? `nba-palpite:${p.id}:variacao` : `nba-palpite:${p.id}`;
 }
 
 export function conferirPalpiteNBA(p: PalpiteNBA, total: number): PalpiteNBAConferido {

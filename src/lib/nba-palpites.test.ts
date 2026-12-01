@@ -13,12 +13,12 @@ describe("palpites NBA", () => {
     const r = resumoPorPeriodo([p("2026-11-29", true), p("2026-11-25", false), p("2026-11-10", true), p("2026-11-29")], "2026-11-29");
     expect(r.map((x) => [x.palpites, x.acertos, x.taxa])).toEqual([[2, 1, 50], [3, 2, 67], [3, 2, 67]]);
   });
-  it("separa cada variação por jogo, linha e sentido sem mudar a chave principal", () => {
+  it("guarda uma só variação por jogo, separada da linha principal", () => {
     const principal = p("2026-11-30");
     const variacao = { ...principal, tipo: "variacao" as const };
     expect(chavePalpiteNBA(principal)).toBe(`nba-palpite:${principal.id}`);
-    expect(new Set([chavePalpiteNBA(principal), chavePalpiteNBA(variacao), chavePalpiteNBA({ ...variacao, linha: 211 }), chavePalpiteNBA({ ...variacao, resultado: "Menos de 210.5 pontos" })]).size).toBe(4);
-    expect(chavePalpiteNBA({ ...variacao, prob: 90 })).toBe(chavePalpiteNBA(variacao));
+    expect(chavePalpiteNBA(variacao)).not.toBe(chavePalpiteNBA(principal));
+    expect(new Set([chavePalpiteNBA(variacao), chavePalpiteNBA({ ...variacao, linha: 211 }), chavePalpiteNBA({ ...variacao, resultado: "Menos de 210.5 pontos" })]).size).toBe(1);
   });
   it("confere variações e exclui igualdade da taxa e dos pendentes", () => {
     const variacao = { ...p("2026-11-30"), tipo: "variacao" as const, linha: 210 };

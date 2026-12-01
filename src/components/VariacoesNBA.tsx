@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Prob } from "@/components/Prob";
-import { compararVariacoesNBA, palpitesVariacoesNBA } from "@/lib/nba-variacoes";
+import { compararVariacoesNBA, melhorVariacaoNBA, palpitesVariacoesNBA } from "@/lib/nba-variacoes";
 import { registrarPalpitesNBA } from "@/lib/nba-palpites.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,15 +42,16 @@ export function VariacoesNBA({ jogos, totais }: { jogos: JogoNBA[]; totais: Tota
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="font-semibold text-foreground">Variações de total de pontos · 99play · −6 a +6</h2>
       <div className="flex gap-1" role="group" aria-label="Filtro das linhas">
-        <Button size="sm" variant={todas ? "outline" : "default"} onClick={() => setTodas(false)} aria-pressed={!todas}>70% ou mais</Button>
+        <Button size="sm" variant={todas ? "outline" : "default"} onClick={() => setTodas(false)} aria-pressed={!todas}>Melhor variação</Button>
         <Button size="sm" variant={todas ? "default" : "outline"} onClick={() => setTodas(true)} aria-pressed={todas}>Todas as linhas</Button>
       </div>
     </div>
-    <p className="mt-2 text-xs text-muted-foreground">Probabilidade estimada com os últimos 15 jogos e desfalques. Histórico: vezes em que o total da partida passou ou ficou abaixo da linha, separado por equipe — não é taxa de acerto do modelo.</p>
+    <p className="mt-2 text-xs text-muted-foreground">Um palpite por jogo: a variação de maior chance entre as de 70% ou mais. Probabilidade estimada com os últimos 15 jogos e desfalques. Histórico: vezes em que o total da partida passou ou ficou abaixo da linha, separado por equipe — não é taxa de acerto do modelo.</p>
     {erroRegistro && <p className="mt-2 text-sm text-destructive">Não foi possível guardar as variações no histórico. Tente novamente ao atualizar a página.</p>}
     {comparacoes.length === 0 && <p className="mt-3 text-sm text-muted-foreground">Sem linhas alternativas disponíveis para os jogos não iniciados desta data.</p>}
     {comparacoes.map((c) => {
-      const linhas = c.linhas.filter((l) => todas || l.elegivel);
+      const melhor = melhorVariacaoNBA(c);
+      const linhas = todas ? c.linhas : melhor ? [melhor] : [];
       return <div key={c.id} className="mt-5 border-t border-border pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-foreground">{c.fora} @ {c.casa}</h3>
