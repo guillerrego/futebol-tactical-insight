@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chanceJogadorNBA, compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, LIMITE_JOGADOR_NBA,
-  chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA,
+  chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA, linhaSetentaPorCentoNBA,
   type BoxscoreCompactoNBA, type LinhaJogadorNBA,
 } from "./nba-jogadores";
 
@@ -68,6 +68,15 @@ describe("mercados de jogadores", () => {
     expect(titular.find((x) => x.estat === "tres")?.linha).toBe(3);
     expect(m.every((x) => x.prob >= LIMITE_JOGADOR_NBA)).toBe(true);
     expect(m.map((x) => x.prob)).toEqual([...m.map((x) => x.prob)].sort((a, b) => b - a));
+  });
+  it("compara com a linha de 70% da média e quantas vezes o jogador bateu", () => {
+    expect(linhaSetentaPorCentoNBA(20)).toBe(14);
+    expect(linhaSetentaPorCentoNBA(2.5)).toBe(2);
+    expect(linhaSetentaPorCentoNBA(5)).toBe(4);
+    expect(linhaSetentaPorCentoNBA(0.4)).toBe(1);
+    const pts = mercadosJogadoresNBA(jogadores, [], ultimos).find((x) => x.jogadorId === "10" && x.estat === "pts");
+    expect(pts?.setenta).toMatchObject({ linha: 17, temporada: { acertos: 12, jogos: 12 }, ultimos: { acertos: 10, jogos: 10 } });
+    expect(pts?.setenta.prob).toBeGreaterThan(80);
   });
   it("tira desfalques confirmados e quem joga pouco; marca dúvidas", () => {
     const m = mercadosJogadoresNBA(jogadores, [{ id: "20", confirmado: true }, { id: "10", confirmado: false }], ultimos);

@@ -22,7 +22,14 @@ export const ULTIMOS_JOGADOR_NBA = 10;
 export type MercadoJogadorNBA = {
   jogadorId: string; jogador: string; time: string; estat: EstatNBA; linha: number; nome: string; prob: number;
   temporada: { acertos: number; jogos: number }; ultimos: { acertos: number; jogos: number }; media: number; duvida: boolean;
+  /** Comparação: a linha de 70% da média do jogador e quantas vezes ele bateu essa linha. */
+  setenta: { linha: number; prob: number; temporada: { acertos: number; jogos: number }; ultimos: { acertos: number; jogos: number } };
 };
+
+/** Linha "N+" equivalente a 70% da média (arredondada para cima, mínimo 1). */
+export function linhaSetentaPorCentoNBA(media: number): number {
+  return Math.max(1, Math.ceil(media * 0.7 - 1e-9));
+}
 
 const numero = (v: string | undefined) => { const n = Number.parseFloat(v ?? ""); return Number.isFinite(n) ? n : 0; };
 
@@ -102,9 +109,15 @@ export function mercadosJogadoresNBA(
         const c = chanceJogadorNBA(j.jogos, estat, linha);
         if (c.prob < LIMITE_JOGADOR_NBA) break;
         melhor = { jogadorId: j.id, jogador: j.nome, time: j.time, estat, linha, nome: `${linha}+ ${nome}`, prob: c.prob,
-          temporada: c.temporada, ultimos: c.ultimos, media: Math.round(j.jogos.reduce((s, l) => s + l[estat], 0) / j.jogos.length * 10) / 10, duvida: Boolean(d) };
+          temporada: c.temporada, ultimos: c.ultimos, media: Math.round(j.jogos.reduce((s, l) => s + l[estat], 0) / j.jogos.length * 10) / 10, duvida: Boolean(d),
+          setenta: { linha: 0, prob: 0, temporada: { acertos: 0, jogos: 0 }, ultimos: { acertos: 0, jogos: 0 } } };
       }
-      if (melhor) out.push(melhor);
+      if (melhor) {
+        const media = j.jogos.reduce((s, l) => s + l[estat], 0) / j.jogos.length;
+        const l70 = linhaSetentaPorCentoNBA(media);
+        melhor.setenta = { linha: l70, ...chanceJogadorNBA(j.jogos, estat, l70) };
+        out.push(melhor);
+      }
     }
   }
   return out.sort((a, b) => b.prob - a.prob || b.linha - a.linha);
