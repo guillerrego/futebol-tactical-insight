@@ -142,6 +142,11 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   const lista99 = odds99.data && "odds" in odds99.data ? odds99.data.odds : [];
   const gravarEV = useServerFn(registrarEV);
   const evAtuais = userId && jogos ? oportunidadesEV(jogos, lista99) : [];
+  const evPorJogo = Array.from(new Set(evAtuais.map((o) => o.id))).map((id) => ({
+    id,
+    jogo: jogos?.find((j) => j.id === id),
+    oportunidades: evAtuais.filter((o) => o.id === id),
+  }));
   const assinaturaEV = evAtuais.map((o) => `${o.id}:${o.resultado}`).join("|");
   useEffect(() => {
     if (evAtuais.length) gravarEV({ data: { itens: evAtuais.slice(0, 300) } }).catch(() => {});
@@ -160,8 +165,13 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
             <div className="flex items-center justify-between gap-2"><h2 className="font-display text-xl uppercase">Oportunidades EV+ · 99play</h2><Button size="sm" variant="outline" onClick={atualizarEV} disabled={!userId || !times99.length || atualizandoEV || odds99.isFetching}><RefreshCw className={atualizandoEV || odds99.isFetching ? "animate-spin" : ""} />Atualizar</Button></div>
             <p className="text-xs text-muted-foreground">Todos os mercados com odd na 99play · Chance ajustada com a odd da casa, de pelo menos 70% · Chance estimada × odd da 99play acima de 1 · Sem garantia de retorno</p>
             {erroEV && <p role="alert" className="mt-2 text-sm text-destructive">{erroEV}</p>}
-            {carregandoConta ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p> : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para consultar as oportunidades EV+ da 99play.</p><EntrarApostas /></div> : evs.length ? <ul className="mt-3 divide-y divide-border">{evs.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              <span className="min-w-0 break-words">{o.jogo} · <strong>{o.resultado}</strong></span>
+            {carregandoConta ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p> : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para consultar as oportunidades EV+ da 99play.</p><EntrarApostas /></div> : evs.length ? <div className="mt-4 divide-y-2 divide-primary/30">{evPorJogo.map((grupo) => <article key={grupo.id} aria-label={grupo.oportunidades[0]?.jogo} className="py-4 first:pt-0 last:pb-0">
+              <header className="mb-2">
+                <h3 className="break-words font-display text-xl uppercase">{grupo.oportunidades[0]?.jogo}</h3>
+                {grupo.jogo && <p className="mt-1 break-words text-xs text-muted-foreground">{grupo.jogo.liga} · {new Date(grupo.jogo.hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}</p>}
+              </header>
+              <ul className="divide-y divide-border">{grupo.oportunidades.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <strong className="min-w-0 break-words">{o.resultado}</strong>
               <span className="flex flex-wrap items-center gap-2 text-xs"><span><Prob prob={o.prob} /></span><span>odd {o.odd.toFixed(2).replace(".", ",")}</span><span className="rounded bg-primary px-2 py-0.5 font-bold text-primary-foreground">EV +{o.ev}%</span>
                 <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs">
                   <a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" title={`Abrir ${o.resultado} na 99play`} aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}>
@@ -169,7 +179,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   </a>
                 </Button>
               </span>
-            </li>)}</ul> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
+            </li>)}</ul></article>)}</div> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
           </section>); })()}
         {comData && (
           <div className="mb-6 text-center">
