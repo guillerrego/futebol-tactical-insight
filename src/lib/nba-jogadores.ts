@@ -109,3 +109,26 @@ export function mercadosJogadoresNBA(
   }
   return out.sort((a, b) => b.prob - a.prob || b.linha - a.linha);
 }
+
+/** Palpite de jogador guardado antes do início do jogo, para o histórico de acertos. */
+export type PalpiteJogadorNBA = {
+  id: string; data: string; hora: string; jogo: string; jogadorId: string; jogador: string; time: string;
+  estat: EstatNBA; linha: number; nome: string; prob: number;
+};
+export type PalpiteJogadorNBAConferido = PalpiteJogadorNBA & { valor?: number; ok?: boolean; devolucao?: boolean };
+
+export const chavePalpiteJogadorNBA = (p: Pick<PalpiteJogadorNBA, "id" | "jogadorId" | "estat">) => `nba-jogador:${p.id}:${p.jogadorId}:${p.estat}`;
+
+export function palpitesJogadoresNBA(mercados: MercadoJogadorNBA[], jogo: { id: string; hora: string; casa: string; fora: string }): PalpiteJogadorNBA[] {
+  const data = new Date(Date.parse(jogo.hora) - 3 * 3600_000).toISOString().slice(0, 10);
+  return mercados.map((m) => ({ id: jogo.id, data, hora: jogo.hora, jogo: `${jogo.fora} @ ${jogo.casa}`, jogadorId: m.jogadorId,
+    jogador: m.jogador, time: m.time, estat: m.estat, linha: m.linha, nome: m.nome, prob: m.prob }));
+}
+
+/** Confere com o boxscore final: jogador que não entrou em quadra é devolução (não conta na taxa). */
+export function conferirPalpiteJogadorNBA(p: PalpiteJogadorNBA, box: BoxscoreCompactoNBA): PalpiteJogadorNBAConferido {
+  const l = Object.values(box.times).flat().find((x) => x.id === p.jogadorId)?.linha;
+  if (!l) return { ...p, devolucao: true };
+  const valor = l[p.estat];
+  return { ...p, valor, ok: valor >= p.linha };
+}

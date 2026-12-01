@@ -1,10 +1,11 @@
-import { ler, desfalquesDoTime, type LesoesESPN } from "./nba.server";
+import { ler, desfalquesDoTime, totaisFinaisNBA, type LesoesESPN } from "./nba.server";
 import { partidasConcluidasNBA, type EventoESPN } from "./nba-historico";
 import { emLotes } from "./fonte-futebol";
 import type { Json } from "@/integrations/supabase/types";
 import {
   compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, MIN_JOGOS_JOGADOR_NBA,
-  type BoxscoreCompactoNBA, type MercadoJogadorNBA,
+  chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA,
+  type BoxscoreCompactoNBA, type MercadoJogadorNBA, type PalpiteJogadorNBA, type PalpiteJogadorNBAConferido,
 } from "./nba-jogadores";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
@@ -86,7 +87,9 @@ export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; cas
     const atual = Date.parse(e.hora) > Date.now() && Date.parse(e.hora) < Date.now() + 48 * 3600_000;
     const desfalques = lesoes && atual ? [...desfalquesDoTime(lesoes, e.casaId), ...desfalquesDoTime(lesoes, e.foraId)] : [];
     const ultimos = { [e.casaId]: pc.slice(0, 5).map((p) => p.id), [e.foraId]: pf.slice(0, 5).map((p) => p.id) };
-    return { mercados: mercadosJogadoresNBA(jogadores, desfalques, ultimos), jogos: { casa: pc.length, fora: pf.length }, geradoEm: new Date().toISOString() };
+    const mercados = mercadosJogadoresNBA(jogadores, desfalques, ultimos);
+    await guardarPalpites(mercados, e);
+    return { mercados, jogos: { casa: pc.length, fora: pf.length }, geradoEm: new Date().toISOString() };
   })().catch((): ResultadoJogadoresNBA => ({ erro: "Não foi possível calcular os mercados dos jogadores agora." }));
   if (resultados.size >= 200) {
     const primeira = resultados.keys().next().value;
@@ -95,4 +98,38 @@ export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; cas
   resultados.set(e.eventoId, { expira: Date.now() + 15 * 60_000, valor });
   void valor.then((r) => { if ("erro" in r) resultados.delete(e.eventoId); });
   return valor;
+}
+
+/** Guarda cada palpite uma vez só (o primeiro cálculo antes do início vale), calculado aqui no servidor. */
+async function guardarPalpites(mercados: MercadoJogadorNBA[], e: { eventoId: string; hora: string; casa: string; fora: string }) {
+  if (!mercados.length || !(Date.parse(e.hora) > Date.now())) return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const palpites = palpitesJogadoresNBA(mercados, { id: e.eventoId, hora: e.hora, casa: e.casa, fora: e.fora });
+  const { error } = await supabaseAdmin.from("analises_futebol_cache").upsert(
+    palpites.map((p) => ({ chave: chavePalpiteJogadorNBA(p), resposta: p as unknown as Json, atualizado_em: new Date().toISOString() })),
+    { onConflict: "chave", ignoreDuplicates: true },
+  );
+  if (error) console.error("Palpites de jogadores NBA", error.message);
+}
+
+/** Histórico público dos palpites de jogadores, conferido com o boxscore final da ESPN. */
+export async function historicoJogadoresNBA(): Promise<PalpiteJogadorNBAConferido[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const lista: PalpiteJogadorNBA[] = [];
+  for (let inicio = 0; ; inicio += 1000) {
+    const { data, error } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").like("chave", "nba-jogador:%").order("chave").range(inicio, inicio + 999);
+    if (error) throw new Error("Não foi possível carregar o histórico dos jogadores.");
+    lista.push(...(data ?? []).map((r) => r.resposta as unknown as PalpiteJogadorNBA));
+    if (!data || data.length < 1000) break;
+  }
+  // Só jogos encerrados no placar da ESPN: boxscore de jogo em andamento nunca é guardado.
+  const datas = [...new Set(lista.filter((p) => Date.parse(p.hora) < Date.now()).map((p) => p.data))];
+  const encerrados = new Set<string>();
+  for (const d of datas) for (const id of Object.keys(await totaisFinaisNBA(d).catch(() => ({})))) encerrados.add(id);
+  const jogos = [...new Map(lista.filter((p) => encerrados.has(p.id)).map((p) => [p.id, { id: p.id, hora: p.hora }])).values()];
+  const box = new Map((await boxscores(jogos)).map((b) => [b.id, b]));
+  return lista.map((p) => {
+    const b = box.get(p.id);
+    return b ? conferirPalpiteJogadorNBA(p, b) : p;
+  }).sort((a, b) => b.hora.localeCompare(a.hora) || b.prob - a.prob);
 }

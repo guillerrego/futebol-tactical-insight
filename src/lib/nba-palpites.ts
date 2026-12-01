@@ -32,7 +32,7 @@ export function acertouTotalNBA(p: Pick<PalpiteNBA, "resultado" | "linha">, tota
 export type ResumoPeriodo = { nome: string; palpites: number; acertos: number; taxa: number | null; devolucoes: number; pendentes: number; jogos: number };
 const DIA = 24 * 3600_000;
 /** Taxa de acerto por período, contando só palpites já conferidos. `hoje` é a data de Brasília (AAAA-MM-DD). */
-export function resumoPorPeriodo(lista: PalpiteNBAConferido[], hoje: string): ResumoPeriodo[] {
+export function resumoPorPeriodo(lista: { id: string; data: string; ok?: boolean; devolucao?: boolean }[], hoje: string): ResumoPeriodo[] {
   const base = Date.parse(hoje);
   const periodos: [string, number][] = [["Últimos 7 dias", 7], ["Últimos 30 dias", 30], ["Desde o início", Infinity]];
   return periodos.map(([nome, dias]) => {

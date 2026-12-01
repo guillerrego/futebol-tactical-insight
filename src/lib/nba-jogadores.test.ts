@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chanceJogadorNBA, compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, LIMITE_JOGADOR_NBA,
+  chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA,
   type BoxscoreCompactoNBA, type LinhaJogadorNBA,
 } from "./nba-jogadores";
 
@@ -77,5 +78,27 @@ describe("mercados de jogadores", () => {
   it("exige jogos suficientes e presença nos últimos jogos do time", () => {
     expect(mercadosJogadoresNBA(jogadoresDoTime(boxes.slice(0, 5), "1", "Hawks"), [], ultimos)).toEqual([]);
     expect(mercadosJogadoresNBA(jogadores, [], { "1": ["99", "98", "97", "96", "95"] })).toEqual([]);
+  });
+});
+
+describe("histórico dos jogadores", () => {
+  const box = compactarBoxscoreNBA(summary, "99", "2026-11-20T00:00:00Z");
+  const base = { id: "99", data: "2026-11-19", hora: "2026-11-20T00:00:00Z", jogo: "A @ B", jogadorId: "10", jogador: "Jalen Johnson", time: "Hawks", prob: 85 };
+  it("confere pelo boxscore final", () => {
+    expect(conferirPalpiteJogadorNBA({ ...base, estat: "pts", linha: 15, nome: "15+ pontos" }, box)).toMatchObject({ valor: 18, ok: true });
+    expect(conferirPalpiteJogadorNBA({ ...base, estat: "ast", linha: 10, nome: "10+ assistências" }, box)).toMatchObject({ valor: 9, ok: false });
+    expect(conferirPalpiteJogadorNBA({ ...base, estat: "tres", linha: 2, nome: "2+ cestas de 3" }, box)).toMatchObject({ valor: 2, ok: true });
+  });
+  it("jogador que não entrou em quadra é devolução", () => {
+    const r = conferirPalpiteJogadorNBA({ ...base, jogadorId: "11", estat: "pts", linha: 10, nome: "10+ pontos" }, box);
+    expect(r.devolucao).toBe(true);
+    expect(r.ok).toBeUndefined();
+  });
+  it("monta os palpites com a data de Brasília e uma chave por jogador e estatística", () => {
+    const m = { jogadorId: "10", jogador: "J", time: "Hawks", estat: "pts" as const, linha: 20, nome: "20+ pontos", prob: 88,
+      temporada: { acertos: 1, jogos: 1 }, ultimos: { acertos: 1, jogos: 1 }, media: 20, duvida: false };
+    const [p] = palpitesJogadoresNBA([m, { ...m, linha: 25 }], { id: "7", hora: "2026-12-02T01:00:00Z", casa: "Casa", fora: "Fora" });
+    expect(p).toMatchObject({ id: "7", data: "2026-12-01", jogo: "Fora @ Casa", linha: 20 });
+    expect(chavePalpiteJogadorNBA(p!)).toBe("nba-jogador:7:10:pts");
   });
 });

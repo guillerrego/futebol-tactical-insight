@@ -21,3 +21,9 @@ export const jogadoresNBA = createServerFn({ method: "GET" })
     const { mercadosJogadoresDoJogo } = await import("./nba-jogadores.server");
     return mercadosJogadoresDoJogo(data);
   });
+
+/** Histórico público dos mercados de jogadores, conferido com o boxscore final da ESPN. */
+export const historicoJogadoresNBA = createServerFn({ method: "GET" }).handler(async () => {
+  const { historicoJogadoresNBA: ler } = await import("./nba-jogadores.server");
+  return ler();
+});
