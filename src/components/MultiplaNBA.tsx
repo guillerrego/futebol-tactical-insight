@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
+import { useCupom } from "@/lib/cupom";
 import { Prob } from "@/components/Prob";
 import { jogadoresNBA, multiplaNBA } from "@/lib/nba.functions";
 import { emLotes } from "@/lib/fonte-futebol";
@@ -14,6 +15,8 @@ const odd = (n: number) => n.toFixed(2).replace(".", ",");
 /** Múltipla do dia: 3–4 jogadores com 80% ou mais, um por jogo. A primeira montada no dia fica guardada. */
 export function MultiplaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
   const queryClient = useQueryClient();
+  const cupom = useCupom();
+  const navegar = useNavigate();
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const [erro, setErro] = useState("");
   const guardada = useQuery({ queryKey: ["nba", "multipla", data], queryFn: () => multiplaNBA({ data: { data, somenteGuardada: true } }) });
@@ -53,7 +56,7 @@ export function MultiplaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
           <span className="text-foreground">Odd estimada: <strong>{odd(m.oddEstimada)}</strong> <span className="text-xs text-muted-foreground">(justa {odd(m.oddJusta)})</span></span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Odds estimadas pela probabilidade, já descontando a margem típica da casa. Confira as linhas e odds reais na 99play antes de apostar. Sem garantia de acerto.</p>
-        <Button asChild size="sm" variant="outline" className="mt-2"><Link to="/apostas" search={{ jogo: `Múltipla do dia NBA · ${m.data.split("-").reverse().join("/")}`, mercado: m.pernas.map((p) => `${p.jogador} ${p.nome}`).join(" + ").slice(0, 300), prob: m.chance }}>Registrar esta aposta</Link></Button>
+        <Button size="sm" variant="outline" className="mt-2" onClick={() => { cupom.adicionar(m.pernas.map((p) => ({ fixture_id: Number(p.eventoId), jogo: p.jogo, mercado: `${p.jogador} · ${p.nome}`, probabilidade: p.prob }))); void navegar({ to: "/apostas" }); }}>Levar para o cupom e registrar</Button>
       </>
       : abertos.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data ainda por começar.</p>
       : progresso ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Analisando os jogadores… jogo {progresso.feitos} de {progresso.total}. Na primeira vez pode levar um minuto.</p>

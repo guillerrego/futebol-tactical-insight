@@ -17,6 +17,7 @@ import { VariacoesNBA } from "@/components/VariacoesNBA";
 import { JogadoresNBA } from "@/components/JogadoresNBA";
 import { MultiplaNBA } from "@/components/MultiplaNBA";
 import { CombinadaNBA } from "@/components/CombinadaNBA";
+import { CupomFlutuante } from "@/components/CupomFlutuante";
 
 export const Route = createFileRoute("/nba")({
   head: () => ({
@@ -53,6 +54,7 @@ function PaginaNBA() {
       {q.data && q.data.length > 0 && <CombinadaNBA jogos={q.data} data={data} />}
       <TotaisNBA jogos={q.data ?? []} data={data} />
       <div className="space-y-4">{q.data?.map((j) => <Cartao key={j.id} j={j} />)}</div>
+      <CupomFlutuante />
     </main>
   );
 }

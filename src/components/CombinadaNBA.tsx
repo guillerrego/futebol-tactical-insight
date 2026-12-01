@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
+import { useCupom } from "@/lib/cupom";
 import { Prob } from "@/components/Prob";
 import { combinadaNBA } from "@/lib/nba-combinada.functions";
 import { jogadoresNBA } from "@/lib/nba.functions";
@@ -18,6 +19,8 @@ const odd = (n: number) => n.toFixed(2).replace(".", ",");
 export function CombinadaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
   const { userId, carregando } = useContaApostas();
   const queryClient = useQueryClient();
+  const cupom = useCupom();
+  const navegar = useNavigate();
   const pedir = useServerFn(combinadaNBA);
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const [erro, setErro] = useState("");
@@ -65,7 +68,7 @@ export function CombinadaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
           <span className="text-foreground">Odd das pernas multiplicadas: <strong>{odd(m.odd)}</strong></span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Pernas do mesmo jogo combinadas no "Criar Aposta" costumam pagar menos que a soma das odds, porque a casa também desconta a correlação. Confira a odd final na 99play. Sem garantia de acerto.</p>
-        <Button asChild size="sm" variant="outline" className="mt-2"><Link to="/apostas" search={{ jogo: `Múltipla combinada NBA · ${m.data.split("-").reverse().join("/")}`, mercado: m.pares.flatMap((p) => p.pernas.map((x) => x.nome)).join(" + ").slice(0, 300), prob: m.chance }}>Registrar esta aposta</Link></Button>
+        <Button size="sm" variant="outline" className="mt-2" onClick={() => { cupom.adicionar(m.pares.flatMap((par) => par.pernas.map((x) => ({ fixture_id: Number(par.eventoId), jogo: par.jogo, mercado: x.nome, probabilidade: x.prob })))); void navegar({ to: "/apostas" }); }}>Levar para o cupom e registrar</Button>
       </>
       : abertos.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data ainda por começar.</p>
       : progresso ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Analisando jogadores e pontos… jogo {progresso.feitos} de {progresso.total}.</p>
