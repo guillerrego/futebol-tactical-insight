@@ -22,14 +22,23 @@ const merc = (linha: number, prob: number): MercadoJogadorNBA => ({ jogadorId: "
 
 describe("chance conjunta jogador + pontos", () => {
   it("conta as vezes em que as duas pernas bateram juntas (correlação real)", () => {
-    const r = chanceParNBA(merc(25, 55), astro, 34, undefined, box, { tipo: "time", linha: 110.5, odd: 1.8 });
+    const r = chanceParNBA(merc(25, 55), astro, 34, undefined, box, { tipo: "time", lado: "mais", linha: 110.5, odd: 1.8 });
     expect(r.amostra).toBe(12);
     // Bate junto nos 6 jogos bons: conjunta ≈ jogador ≈ time ≈ 50%, bem acima da independente (≈25%).
     expect(r.conjunta).toBeCloseTo(r.jogador, 0);
     expect(r.conjunta).toBeGreaterThan(r.independente + 15);
   });
+  it("\"menos de\" com jogador de linha baixa: a chance conjunta medida decide", () => {
+    // Jogador 15+ (bate sempre) e time menos de 125,5 (sempre): par seguro mesmo sendo "menos".
+    const r = chanceParNBA(merc(15, 92), astro, 34, undefined, box, { tipo: "time", lado: "menos", linha: 125.5, odd: 1.4 });
+    expect(r.pontos).toBeGreaterThan(90);
+    expect(r.conjunta).toBeGreaterThan(90);
+    // Jogador 25+ com time menos de 110,5: nunca bateram juntos (correlação negativa).
+    const ruim = chanceParNBA(merc(25, 55), astro, 34, undefined, box, { tipo: "time", lado: "menos", linha: 110.5, odd: 1.9 });
+    expect(ruim.conjunta).toBeLessThan(10);
+  });
   it("total do jogo soma os dois times", () => {
-    const r = chanceParNBA(merc(18, 92), astro, 34, undefined, box, { tipo: "total", linha: 200.5, odd: 1.5 });
+    const r = chanceParNBA(merc(18, 92), astro, 34, undefined, box, { tipo: "total", lado: "mais", linha: 200.5, odd: 1.5 });
     expect(r.pontos).toBeGreaterThan(90); // 205 ou 225 sempre passam de 200,5
   });
 });
@@ -38,7 +47,7 @@ describe("melhor par e múltipla combinada", () => {
   const jogo = { id: "J1", hora: new Date(Date.now() + 3600_000).toISOString(), casa: "Hawks", fora: "Nets" };
   it("só aceita perna de pontos com 70%+ sozinha e escolhe a maior chance conjunta", () => {
     const par = melhorParNBA(jogo, [{ m: merc(18, 92), j: astro, minRecentes: 34, ctx: undefined }],
-      { "1": [{ tipo: "time", linha: 110.5, odd: 1.85 }] }, [{ tipo: "total", linha: 200.5, odd: 1.3 }], box);
+      { "1": [{ tipo: "time", lado: "mais", linha: 110.5, odd: 1.85 }] }, [{ tipo: "total", lado: "mais", linha: 200.5, odd: 1.3 }], box);
     expect(par?.pernas[1]?.tipo).toBe("total"); // o time só passa de 110,5 em metade dos jogos
     expect(par?.odd).toBeCloseTo((par?.pernas[0]?.odd ?? 0) * 1.3, 2);
   });
@@ -52,10 +61,11 @@ describe("melhor par e múltipla combinada", () => {
       pernas: [
         { tipo: "jogador", jogadorId: "astro", jogador: "Astro", time: "Hawks", estat: "pts", linha: 25, nome: "Astro: 25+ pontos", prob: 85, odd: 1.1, oddEstimada: true },
         { tipo: "time", timeId: "1", time: "Hawks", linha: 110.5, nome: "Hawks: mais de 110,5", prob: 80, odd: 1.8, oddEstimada: false },
-        { tipo: "total", linha: 220.5, nome: "Total: mais de 220,5", prob: 75, odd: 1.9, oddEstimada: false },
+        { tipo: "total", lado: "mais", linha: 220.5, nome: "Total: mais de 220,5", prob: 75, odd: 1.9, oddEstimada: false },
+        { tipo: "total", lado: "menos", linha: 240.5, nome: "Total: menos de 240,5", prob: 75, odd: 1.3, oddEstimada: false },
       ] }, { ...{ eventoId: "2", hora: new Date(Date.now() + 3600_000).toISOString(), jogo: "y", conjunta: 80, independente: 70, amostra: 12, odd: 2 }, pernas: [] }], "d");
     const r = conferirCombinadaNBA(m, box); // jogo "1": astro 30, time 120, total 225
-    expect(r.pares[0]?.pernas.map((p) => [p.valor, p.ok])).toEqual([[30, true], [120, true], [225, true]]);
+    expect(r.pares[0]?.pernas.map((p) => [p.valor, p.ok])).toEqual([[30, true], [120, true], [225, true], [225, true]]);
     expect(conferirCombinadaNBA(m, new Map([["1", boxes[1]!]])).ok).toBe(false); // jogo ruim: 18 pontos
   });
 });

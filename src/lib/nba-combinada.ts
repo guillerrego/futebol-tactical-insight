@@ -1,4 +1,4 @@
-// Múltipla combinada da NBA: em cada jogo, um jogador + "mais de" pontos do time dele ou do total do jogo.
+// Múltipla combinada da NBA: em cada jogo, um jogador + "mais de" ou "menos de" pontos do time dele ou do total do jogo.
 // A chance de cada par é a frequência REAL de as duas pernas baterem juntas nos jogos da temporada
 // (capta a correlação: quando o jogador vai bem, o time costuma pontuar mais). Regras puras, sem rede.
 import {
@@ -18,10 +18,10 @@ export const MIN_PARES_NBA = 2;
 /** Com 3 pares a chance total não deve cair abaixo disso; senão fica em 2. */
 export const CHANCE_MIN_COMBINADA_NBA = 0.3;
 
-export type LinhaPontosNBA = { tipo: "time" | "total"; linha: number; odd: number };
+export type LinhaPontosNBA = { tipo: "time" | "total"; lado: "mais" | "menos"; linha: number; odd: number };
 export type PernaCombinadaNBA =
   | { tipo: "jogador"; jogadorId: string; jogador: string; time: string; estat: EstatNBA; linha: number; nome: string; prob: number; odd: number; oddEstimada: true }
-  | { tipo: "time" | "total"; timeId?: string; time?: string; linha: number; nome: string; prob: number; odd: number; oddEstimada: false };
+  | { tipo: "time" | "total"; lado?: "mais" | "menos"; timeId?: string; time?: string; linha: number; nome: string; prob: number; odd: number; oddEstimada: false };
 export type ParCombinadoNBA = { eventoId: string; hora: string; jogo: string; pernas: PernaCombinadaNBA[]; conjunta: number; independente: number; amostra: number; odd: number };
 export type MultiplaCombinadaNBA = { data: string; criadaEm: string; pares: ParCombinadoNBA[]; chance: number; chanceIndependente: number; odd: number };
 
@@ -52,7 +52,8 @@ export function chanceParNBA(
   const pts = jogos.map((l) => {
     const b = box.get(l.jogo);
     if (!b) return false;
-    return (pontos.tipo === "time" ? totalDoTime(b, j.timeId) * fPts : totalDoJogo(b)) > pontos.linha;
+    const v = pontos.tipo === "time" ? totalDoTime(b, j.timeId) * fPts : totalDoJogo(b);
+    return pontos.lado === "menos" ? v < pontos.linha : v > pontos.linha;
   });
   const juntos = jog.map((x, i) => x && pts[i] === true);
   const pJog = mistura(jog), pPts = mistura(pts);
@@ -75,8 +76,8 @@ export function melhorParNBA(
       const pernas: PernaCombinadaNBA[] = [
         { tipo: "jogador", jogadorId: c.m.jogadorId, jogador: c.m.jogador, time: c.m.time, estat: c.m.estat, linha: c.m.linha, nome: `${c.m.jogador}: ${c.m.nome}`, prob: r.jogador, odd: oddJog, oddEstimada: true },
         pontos.tipo === "time"
-          ? { tipo: "time", timeId: c.j.timeId, time: c.j.time, linha: pontos.linha, nome: `${c.j.time}: mais de ${pontos.linha} pontos`, prob: r.pontos, odd: pontos.odd, oddEstimada: false }
-          : { tipo: "total", linha: pontos.linha, nome: `Total do jogo: mais de ${pontos.linha} pontos`, prob: r.pontos, odd: pontos.odd, oddEstimada: false },
+          ? { tipo: "time", lado: pontos.lado, timeId: c.j.timeId, time: c.j.time, linha: pontos.linha, nome: `${c.j.time}: ${pontos.lado} de ${pontos.linha} pontos`, prob: r.pontos, odd: pontos.odd, oddEstimada: false }
+          : { tipo: "total", lado: pontos.lado, linha: pontos.linha, nome: `Total do jogo: ${pontos.lado} de ${pontos.linha} pontos`, prob: r.pontos, odd: pontos.odd, oddEstimada: false },
       ];
       const par: ParCombinadoNBA = { eventoId: jogo.id, hora: jogo.hora, jogo: `${jogo.fora} @ ${jogo.casa}`, pernas, conjunta: r.conjunta, independente: r.independente, amostra: r.amostra, odd: duas(oddJog * pontos.odd) };
       if (!melhor || par.conjunta > melhor.conjunta || (par.conjunta === melhor.conjunta && par.odd > melhor.odd)) melhor = par;
@@ -115,7 +116,7 @@ export function conferirCombinadaNBA(m: MultiplaCombinadaNBA, box: Map<string, B
         return l ? { ...p, valor: l[p.estat], ok: l[p.estat] >= p.linha } : { ...p, devolucao: true };
       }
       const valor = p.tipo === "time" ? totalDoTime(b, p.timeId ?? "") : totalDoJogo(b);
-      return { ...p, valor, ok: valor > p.linha };
+      return { ...p, valor, ok: p.lado === "menos" ? valor < p.linha : valor > p.linha };
     }) };
   });
   const pernas = pares.flatMap((p) => p.pernas);
