@@ -9,9 +9,9 @@ const inicioFormatado = INICIO_ESTATISTICAS_PALPITES.split("-").reverse().join("
 export const Route = createFileRoute("/acertos")({
   head: () => ({
     meta: [
-      { title: "Histórico do futebol — Craque IA" },
+      { title: "Histórico dos palpites — Craque IA" },
       { name: "description", content: `Taxa de acerto das oportunidades EV+ desde ${inicioFormatado}.` },
-      { property: "og:title", content: "Histórico do futebol — Craque IA" },
+      { property: "og:title", content: "Histórico dos palpites — Craque IA" },
       { property: "og:description", content: `Acompanhe os acertos das oportunidades EV+ desde ${inicioFormatado}.` },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -48,7 +48,7 @@ function Acertos() {
       <div className="mx-auto max-w-3xl">
         <header className="mb-6 text-center">
           <Link to="/" className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</Link>
-          <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-6xl">Histórico do futebol</h1>
+          <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-6xl">Histórico dos palpites</h1>
           <p className="mt-3 text-muted-foreground">Acertos das oportunidades EV+ da 99play desde {inicioFormatado}.</p>
         </header>
         {erro && <p className="text-center text-destructive">Não foi possível carregar.</p>}

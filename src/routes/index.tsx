@@ -44,7 +44,7 @@ function Index() {
           <section role="tabpanel" aria-label="Futebol">
             <p className="mb-2 text-center text-muted-foreground">Probabilidades e os melhores mercados de cada jogo, com base nas estatísticas.</p>
             <p className="mb-4 text-center text-sm">
-              <Link to="/acertos" className="text-accent underline">Histórico do futebol →</Link>{" "}·{" "}<Link to="/apostas" className="text-accent underline">Minhas apostas →</Link>
+              <Link to="/acertos" className="text-accent underline">Histórico dos palpites →</Link>{" "}·{" "}<Link to="/apostas" className="text-accent underline">Minhas apostas →</Link>
             </p>
             <JogosDoDia />
           </section>
