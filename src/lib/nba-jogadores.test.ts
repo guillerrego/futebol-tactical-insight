@@ -192,4 +192,9 @@ describe("histórico por jogo", () => {
     expect(g[1]).toMatchObject({ jogo: "X @ Y", acertos: 1, conferidos: 2, pendentes: 0 });
     expect(g[0]).toMatchObject({ conferidos: 0, pendentes: 1 });
   });
+  it("dentro do jogo, ordena por porcentagem decrescente", () => {
+    const b = { id: "1", data: "", hora: "2026-11-28T00:00:00Z", jogo: "X @ Y", time: "T", estat: "pts" as const, linha: 10, nome: "10+ pontos" };
+    const [g] = agruparPorJogoNBA([{ ...b, jogadorId: "1", jogador: "A", prob: 72 }, { ...b, jogadorId: "2", jogador: "B", prob: 91 }, { ...b, jogadorId: "3", jogador: "C", prob: 85 }]);
+    expect(g?.palpites.map((p) => p.prob)).toEqual([91, 85, 72]);
+  });
 });

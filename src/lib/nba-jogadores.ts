@@ -249,7 +249,7 @@ export function agruparPorJogoNBA<T extends PalpiteJogadorNBAConferido>(lista: T
   }
   return [...mapa.values()].sort((a, b) => b.hora.localeCompare(a.hora)).map((g) => {
     const conferidos = g.palpites.filter((p) => p.ok !== undefined);
-    return { ...g, palpites: [...g.palpites].sort((a, b) => a.time.localeCompare(b.time) || a.jogador.localeCompare(b.jogador) || b.prob - a.prob),
+    return { ...g, palpites: [...g.palpites].sort((a, b) => b.prob - a.prob || a.jogador.localeCompare(b.jogador)),
       acertos: conferidos.filter((p) => p.ok).length, conferidos: conferidos.length,
       pendentes: g.palpites.filter((p) => p.ok === undefined && !p.devolucao).length };
   });
