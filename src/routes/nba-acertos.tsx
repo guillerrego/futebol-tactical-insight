@@ -4,7 +4,7 @@ import { useState } from "react";
 import { historicoPalpitesNBA } from "@/lib/nba-palpites.functions";
 import { historicoJogadoresNBA, historicoMultiplasNBA } from "@/lib/nba.functions";
 import { historicoCombinadasNBA } from "@/lib/nba-combinada.functions";
-import { chavePalpiteJogadorNBA, LIMITE_JOGADOR_NBA } from "@/lib/nba-jogadores";
+import { agruparPorJogoNBA, chavePalpiteJogadorNBA, LIMITE_JOGADOR_NBA } from "@/lib/nba-jogadores";
 import { chavePalpiteNBA, resumoPorPeriodo } from "@/lib/nba-palpites";
 import { Prob } from "@/components/Prob";
 import { Button } from "@/components/ui/button";
@@ -88,12 +88,20 @@ function PaginaHistoricoNBA() {
               </li>)}</ul>
             </li>))}
           </ul>) : jogadores ? (listaJog.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite de jogador guardado ainda. Eles entram no histórico quando os mercados de jogadores de um jogo são abertos antes do início.</p> :
-          <ul className="divide-y divide-border rounded-xl border border-border bg-card">{listaJog.map((p) => (
-            <li key={chavePalpiteJogadorNBA(p)} className="grid grid-cols-1 items-center gap-2 p-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
-              <div className="min-w-0"><p className="text-foreground"><strong>{p.jogador}</strong> · {p.nome}</p><p className="text-xs text-accent">{p.time}</p><p className="text-muted-foreground">{quando(p.hora)} · {p.jogo} · <Prob prob={p.prob} /></p></div>
-              <span className={p.ok === undefined ? "text-muted-foreground" : p.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>{p.devolucao ? "↔ Não jogou" : p.ok === undefined ? "Aguardando" : `${p.ok ? "✓" : "✗"} ${p.valor}`}</span>
-            </li>))}
-          </ul>) : lista.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite guardado neste filtro.</p> :
+          <div className="space-y-3">{agruparPorJogoNBA(listaJog).map((g, i) => (
+            <details key={g.id} open={i < 3} className="rounded-xl border border-border bg-card">
+              <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                <span className="min-w-0"><span className="font-semibold text-foreground">{g.jogo}</span> <span className="text-xs text-muted-foreground">· {quando(g.hora)} · {g.palpites.length} palpites</span></span>
+                <span className={g.conferidos === 0 ? "text-xs text-muted-foreground" : g.acertos === g.conferidos ? "font-semibold text-primary" : "font-semibold text-foreground"}>{g.conferidos === 0 ? "Aguardando" : `${g.acertos}/${g.conferidos} acertos${g.pendentes ? ` · ${g.pendentes} aguardando` : ""}`}</span>
+              </summary>
+              <ul className="divide-y divide-border border-t border-border">{g.palpites.map((p) => (
+                <li key={chavePalpiteJogadorNBA(p)} className="grid grid-cols-1 items-center gap-2 px-3 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
+                  <div className="min-w-0"><p className="text-foreground"><strong>{p.jogador}</strong> · {p.nome}</p><p className="text-xs text-muted-foreground"><span className="text-accent">{p.time}</span> · <Prob prob={p.prob} /></p></div>
+                  <span className={p.ok === undefined ? "text-muted-foreground" : p.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>{p.devolucao ? "↔ Não jogou" : p.ok === undefined ? "Aguardando" : `${p.ok ? "✓" : "✗"} ${p.valor}`}</span>
+                </li>))}
+              </ul>
+            </details>))}
+          </div>) : lista.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite guardado neste filtro.</p> :
           <ul className="divide-y divide-border rounded-xl border border-border bg-card">{lista.map((p) => (
             <li key={chavePalpiteNBA(p)} className="grid grid-cols-1 items-center gap-2 p-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
               <div className="min-w-0"><p className="text-foreground">{p.jogo}</p><p className="text-xs text-accent">{p.tipo === "variacao" ? "Variação" : "Linha principal"}</p><p className="text-muted-foreground">{quando(p.hora)} · {p.resultado} · odd {p.odd.toFixed(2)} · <Prob prob={Math.round(p.prob * 10) / 10} /></p></div>

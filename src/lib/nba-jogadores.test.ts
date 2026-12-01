@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chanceJogadorNBA, compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, LIMITE_JOGADOR_NBA,
-  chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA, linhaSetentaPorCentoNBA, setentaPorMinutagemNBA, faixaMinutosNBA, contextoJogoNBA,
+  chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA, agruparPorJogoNBA, linhaSetentaPorCentoNBA, setentaPorMinutagemNBA, faixaMinutosNBA, contextoJogoNBA,
   type BoxscoreCompactoNBA, type LinhaJogadorNBA,
 } from "./nba-jogadores";
 
@@ -176,5 +176,20 @@ describe("contexto do jogo", () => {
     const cansado = mercadosJogadoresNBA(js, [], ult, { "1": { fator, b2b: true, lavada: true, margem: 15 } }).find((m) => m.estat === "pts");
     expect(cansado?.linha).toBe(15); // 19 × 1,06 × 0,95 × 0,94 = 17,98: não chega a 18
     expect(cansado?.ajustes).toEqual(expect.arrayContaining(["jogo seguido", "risco de lavada (diferença esperada 15)"]));
+  });
+});
+
+describe("histórico por jogo", () => {
+  it("agrupa por jogo, mais recente primeiro, com acertos e pendentes", () => {
+    const b = { data: "", jogo: "", jogadorId: "1", jogador: "A", time: "T", estat: "pts" as const, linha: 10, nome: "10+ pontos", prob: 80 };
+    const g = agruparPorJogoNBA([
+      { ...b, id: "1", hora: "2026-11-28T00:00:00Z", jogo: "X @ Y", ok: true, valor: 12 },
+      { ...b, id: "2", hora: "2026-11-30T00:00:00Z", jogo: "Z @ W" },
+      { ...b, id: "1", hora: "2026-11-28T00:00:00Z", jogo: "X @ Y", jogadorId: "2", jogador: "B", ok: false, valor: 5 },
+      { ...b, id: "1", hora: "2026-11-28T00:00:00Z", jogo: "X @ Y", jogadorId: "3", jogador: "C", devolucao: true },
+    ]);
+    expect(g.map((x) => x.id)).toEqual(["2", "1"]);
+    expect(g[1]).toMatchObject({ jogo: "X @ Y", acertos: 1, conferidos: 2, pendentes: 0 });
+    expect(g[0]).toMatchObject({ conferidos: 0, pendentes: 1 });
   });
 });

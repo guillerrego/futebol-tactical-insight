@@ -238,3 +238,19 @@ export function conferirPalpiteJogadorNBA(p: PalpiteJogadorNBA, box: BoxscoreCom
   const valor = l[p.estat];
   return { ...p, valor, ok: valor >= p.linha };
 }
+
+/** Agrupa o histórico de jogadores por jogo (mais recente primeiro), com o placar de acertos de cada jogo. */
+export function agruparPorJogoNBA<T extends PalpiteJogadorNBAConferido>(lista: T[]) {
+  const mapa = new Map<string, { id: string; jogo: string; hora: string; palpites: T[] }>();
+  for (const p of lista) {
+    const g = mapa.get(p.id) ?? { id: p.id, jogo: p.jogo, hora: p.hora, palpites: [] };
+    g.palpites.push(p);
+    mapa.set(p.id, g);
+  }
+  return [...mapa.values()].sort((a, b) => b.hora.localeCompare(a.hora)).map((g) => {
+    const conferidos = g.palpites.filter((p) => p.ok !== undefined);
+    return { ...g, palpites: [...g.palpites].sort((a, b) => a.time.localeCompare(b.time) || a.jogador.localeCompare(b.jogador) || b.prob - a.prob),
+      acertos: conferidos.filter((p) => p.ok).length, conferidos: conferidos.length,
+      pendentes: g.palpites.filter((p) => p.ok === undefined && !p.devolucao).length };
+  });
+}
