@@ -27,7 +27,7 @@ function Jogos() {
         </header>
         <JogosDoDia />
       </div>
-      <CupomFlutuante />
+      <CupomFlutuante esporte="futebol" />
     </main>
   );
 }

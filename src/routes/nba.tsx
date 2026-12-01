@@ -17,5 +17,5 @@ export const Route = createFileRoute("/nba")({
 });
 
 function PaginaNBA() {
-  return <main className="mx-auto max-w-4xl px-4 py-8"><ConteudoNBA /><CupomFlutuante /></main>;
+  return <main className="mx-auto max-w-4xl px-4 py-8"><ConteudoNBA /><CupomFlutuante esporte="nba" /></main>;
 }

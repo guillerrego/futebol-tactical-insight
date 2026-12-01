@@ -36,10 +36,11 @@ const decimal = (n: number, casas = 2) => n.toFixed(casas).replace(".", ",");
 
 function PaginaApostas() {
   const { userId, carregando } = useContaApostas();
+  const { esporte } = Route.useSearch();
   return <main className="mx-auto max-w-3xl px-4 py-8">
     <header className="mb-6 text-center">
-      <Link to="/" className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</Link>
-      <h1 className="mt-2 font-display text-4xl text-foreground">Minhas apostas</h1>
+      <Link to="/" search={esporte === "nba" ? { aba: "nba" } : {}} className="font-display text-sm tracking-[0.3em] text-accent">← CRAQUE IA</Link>
+      <h1 className="mt-2 font-display text-4xl text-foreground">Minhas apostas{esporte === "futebol" ? " · ⚽ Futebol" : esporte === "nba" ? " · 🏀 NBA" : ""}</h1>
       <p className="mt-1 text-sm text-muted-foreground">Registre a odd que você realmente pegou e veja se o método dá lucro de verdade.</p>
     </header>
     {carregando ? <p className="text-center text-muted-foreground">Conferindo sua conta…</p>
@@ -54,7 +55,6 @@ function Conteudo() {
   const listar = useServerFn(listarApostas), salvar = useServerFn(salvarAposta), salvarMult = useServerFn(salvarMultipla), alterar = useServerFn(alterarResultado), excluir = useServerFn(excluirAposta);
   const q = useQuery({ queryKey: ["apostas"], queryFn: () => listar(), refetchInterval: 30_000, refetchOnWindowFocus: true });
   const cupom = useCupom();
-  const navegar = Route.useNavigate();
   const filtro: Esporte | "todas" = busca.esporte ?? "todas";
   const idManual = busca.fixture ?? ID_MANUAL[filtro === "nba" ? "nba" : "futebol"];
   const [jogo, setJogo] = useState("");
@@ -106,13 +106,6 @@ function Conteudo() {
   const pendentes = apostas.filter((x) => x.status === "pendente");
 
   return <div className="space-y-6">
-    <div role="tablist" aria-label="Esporte" className="mx-auto grid max-w-md grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1">
-      {([["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["todas", "Todas"]] as const).map(([valor, nome]) => (
-        <button key={valor} type="button" role="tab" aria-selected={filtro === valor}
-          onClick={() => void navegar({ search: (b: Busca) => ({ ...b, esporte: valor === "todas" ? undefined : valor }), replace: true })}
-          className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${filtro === valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{nome}</button>
-      ))}
-    </div>
     <section className="rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold text-foreground">Registrar aposta</h2>
       <p className="text-xs text-muted-foreground">Junte uma ou várias seleções (jogadores, mercados, jogos). Com duas ou mais, ela é salva como múltipla.</p>
