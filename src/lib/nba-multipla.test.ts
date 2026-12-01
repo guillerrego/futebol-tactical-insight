@@ -5,7 +5,7 @@ import type { BoxscoreCompactoNBA, MercadoJogadorNBA } from "./nba-jogadores";
 const agora = Date.parse("2026-12-01T20:00:00Z");
 const merc = (jogadorId: string, prob: number, extra: Partial<MercadoJogadorNBA> = {}): MercadoJogadorNBA => ({
   jogadorId, jogador: `J${jogadorId}`, time: "T", estat: "pts", linha: 15, nome: "15+ pontos", prob,
-  temporada: { acertos: 1, jogos: 1 }, ultimos: { acertos: 1, jogos: 1 }, media: 20, duvida: false,
+  temporada: { acertos: 1, jogos: 1 }, ultimos: { acertos: 1, jogos: 1 }, media: 20, duvida: false, ajustes: [],
   setenta: { linha: 14, prob, temporada: { acertos: 1, jogos: 1 }, ultimos: { acertos: 1, jogos: 1 }, minutos: 30, mediaAjustada: 20, faixa: [26, 35], amostraPequena: false },
   ...extra,
 });

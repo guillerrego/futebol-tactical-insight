@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chanceJogadorNBA, compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, LIMITE_JOGADOR_NBA,
-  chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA, linhaSetentaPorCentoNBA, setentaPorMinutagemNBA, faixaMinutosNBA,
+  chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA, linhaSetentaPorCentoNBA, setentaPorMinutagemNBA, faixaMinutosNBA, contextoJogoNBA,
   type BoxscoreCompactoNBA, type LinhaJogadorNBA,
 } from "./nba-jogadores";
 
@@ -124,9 +124,51 @@ describe("histórico dos jogadores", () => {
   });
   it("monta os palpites com a data de Brasília e uma chave por jogador e estatística", () => {
     const m = { jogadorId: "10", jogador: "J", time: "Hawks", estat: "pts" as const, linha: 20, nome: "20+ pontos", prob: 88,
-      temporada: { acertos: 1, jogos: 1 }, ultimos: { acertos: 1, jogos: 1 }, media: 20, duvida: false };
+      temporada: { acertos: 1, jogos: 1 }, ultimos: { acertos: 1, jogos: 1 }, media: 20, duvida: false, ajustes: [],
+      setenta: { linha: 14, prob: 88, temporada: { acertos: 1, jogos: 1 }, ultimos: { acertos: 1, jogos: 1 }, minutos: 30, mediaAjustada: 20, faixa: [26, 35] as [number, number], amostraPequena: false } };
     const [p] = palpitesJogadoresNBA([m, { ...m, linha: 25 }], { id: "7", hora: "2026-12-02T01:00:00Z", casa: "Casa", fora: "Fora" });
     expect(p).toMatchObject({ id: "7", data: "2026-12-01", jogo: "Fora @ Casa", linha: 20 });
     expect(chavePalpiteJogadorNBA(p!)).toBe("nba-jogador:7:10:pts");
+  });
+});
+
+describe("contexto do jogo", () => {
+  // Time "A" (casa) e "B" (fora). Cada boxscore tem um jogador por lado com o total do time.
+  const box = (id: string, dia: number, a: [string, number], b: [string, number]): BoxscoreCompactoNBA => ({ id, hora: `2026-11-${String(dia).padStart(2, "0")}T00:00:00Z`, times: {
+    [a[0]]: [{ id: `${a[0]}p`, nome: a[0], linha: { jogo: id, hora: "", min: 240, pts: a[1], reb: 44, ast: 25, tres: 12 } }],
+    [b[0]]: [{ id: `${b[0]}p`, nome: b[0], linha: { jogo: id, hora: "", min: 240, pts: b[1], reb: 44, ast: 25, tres: 12 } }],
+  } });
+  // A vence por 20 todo jogo; B perde por 10 e cede muitos pontos (125).
+  const boxA = Array.from({ length: 10 }, (_, i) => box(`a${i}`, i + 1, ["A", 120], [`X${i}`, 100]));
+  const boxB = Array.from({ length: 10 }, (_, i) => box(`b${i}`, i + 1, ["B", 115], [`Y${i}`, 125]));
+
+  it("adversário que cede mais pontos aumenta o fator, suavizado e limitado", () => {
+    const c = contextoJogoNBA(boxA, boxB, "A", "B", "2026-11-20T00:00:00Z");
+    expect(c["A"]?.fator.pts).toBeGreaterThan(1);
+    expect(c["A"]?.fator.pts).toBeLessThanOrEqual(1.12);
+    expect(c["B"]?.fator.pts).toBeLessThan(1);
+    expect(c["A"]?.fator.reb).toBe(1);
+  });
+  it("detecta risco de lavada pela diferença de saldo e jogo seguido", () => {
+    const c = contextoJogoNBA(boxA, boxB, "A", "B", "2026-11-10T20:00:00Z");
+    expect(c["A"]?.margem).toBe(17.5); // (20 − (−10)) / 2 + 2,5
+    expect(c["A"]?.lavada).toBe(true);
+    expect(c["A"]?.b2b).toBe(true); // último jogo em 10/11 00:00, 20 h antes
+    expect(contextoJogoNBA(boxA, boxB, "A", "B", "2026-11-13T00:00:00Z")["A"]?.b2b).toBe(false);
+  });
+  it("fator aplicado em cada jogo antigo muda a chance e aparece nos ajustes", () => {
+    const jogos = Array.from({ length: 12 }, (_, i) => linha(String(i + 1), 19));
+    expect(chanceJogadorNBA(jogos, "pts", 20).prob).toBeLessThan(20);
+    expect(chanceJogadorNBA(jogos, "pts", 20, 1.06).prob).toBeGreaterThan(90);
+    const boxes: BoxscoreCompactoNBA[] = jogos.map((l) => ({ id: l.jogo, hora: l.hora, times: { "1": [{ id: "10", nome: "T", linha: l }] } }));
+    const js = jogadoresDoTime(boxes, "1", "Hawks");
+    const ult = { "1": ["12", "11", "10", "9", "8"] };
+    const fator = { pts: 1.06, reb: 1, ast: 1, tres: 1 };
+    const com = mercadosJogadoresNBA(js, [], ult, { "1": { fator, b2b: false, lavada: false, margem: 0 } }).find((m) => m.estat === "pts");
+    expect(com?.linha).toBe(20);
+    expect(com?.ajustes.some((a) => a.includes("adversário cede +6%"))).toBe(true);
+    const cansado = mercadosJogadoresNBA(js, [], ult, { "1": { fator, b2b: true, lavada: true, margem: 15 } }).find((m) => m.estat === "pts");
+    expect(cansado?.linha).toBe(15); // 19 × 1,06 × 0,95 × 0,94 = 17,98: não chega a 18
+    expect(cansado?.ajustes).toEqual(expect.arrayContaining(["jogo seguido", "risco de lavada (diferença esperada 15)"]));
   });
 });

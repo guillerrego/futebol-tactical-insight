@@ -22,6 +22,8 @@ export const ULTIMOS_JOGADOR_NBA = 10;
 export type MercadoJogadorNBA = {
   jogadorId: string; jogador: string; time: string; estat: EstatNBA; linha: number; nome: string; prob: number;
   temporada: { acertos: number; jogos: number }; ultimos: { acertos: number; jogos: number }; media: number; duvida: boolean;
+  /** O que mudou a chance: adversário, jogo seguido, risco de lavada, amostra pela minutagem. */
+  ajustes: string[];
   /**
    * Comparação: 70% da média ajustada à minutagem esperada (média dos últimos 5 jogos) e quantas vezes
    * o jogador bateu essa linha nos jogos em que teve minutagem parecida.
@@ -101,8 +103,9 @@ export function jogadoresDoTime(boxscores: BoxscoreCompactoNBA[], timeId: string
 }
 
 /** Chance de o jogador fazer `linha` ou mais: metade temporada, metade últimos 10 jogos, ambas suavizadas. */
-export function chanceJogadorNBA(jogos: LinhaJogadorNBA[], estat: EstatNBA, linha: number) {
-  const bate = (l: LinhaJogadorNBA) => l[estat] >= linha;
+export function chanceJogadorNBA(jogos: LinhaJogadorNBA[], estat: EstatNBA, linha: number, fator = 1) {
+  // `fator` ajusta cada jogo antigo ao contexto de hoje (adversário, jogo seguido, lavada).
+  const bate = (l: LinhaJogadorNBA) => l[estat] * fator >= linha - 1e-9;
   const recentes = jogos.slice(0, ULTIMOS_JOGADOR_NBA);
   const temporada = { acertos: jogos.filter(bate).length, jogos: jogos.length };
   const ultimos = { acertos: recentes.filter(bate).length, jogos: recentes.length };
@@ -112,13 +115,58 @@ export function chanceJogadorNBA(jogos: LinhaJogadorNBA[], estat: EstatNBA, linh
   return { prob: Math.round((s + u) * 50 * 10) / 10, temporada, ultimos };
 }
 
+export type ContextoTimeNBA = { fator: Record<EstatNBA, number>; b2b: boolean; lavada: boolean; margem: number };
+/** Jogo no dia seguinte a outro (até 30 h depois): produção cai um pouco. */
+export const FATOR_B2B_NBA = 0.95;
+/** Diferença esperada de 12+ pontos: titulares (28+ min) podem sair cedo. */
+export const MARGEM_LAVADA_NBA = 12;
+export const FATOR_LAVADA_NBA = 0.94;
+const ESTATS = ["pts", "reb", "ast", "tres"] as const;
+
+/**
+ * Contexto do jogo a partir dos boxscores da temporada dos dois times: quanto cada adversário cede de
+ * pontos, rebotes, assistências e cestas de 3 em relação à média (suavizado e limitado a ±12%),
+ * jogo seguido e risco de lavada pela diferença de saldo de pontos (+2,5 de mando).
+ */
+export function contextoJogoNBA(boxCasa: BoxscoreCompactoNBA[], boxFora: BoxscoreCompactoNBA[], casaId: string, foraId: string, horaJogo: string): Record<string, ContextoTimeNBA> {
+  const total = (b: BoxscoreCompactoNBA, t: string, e: EstatNBA) => (b.times[t] ?? []).reduce((a, p) => a + p.linha[e], 0);
+  const outro = (b: BoxscoreCompactoNBA, t: string) => Object.keys(b.times).find((k) => k !== t && (b.times[k]?.length ?? 0) > 0);
+  const todos = [...new Map([...boxCasa, ...boxFora].map((b) => [b.id, b])).values()];
+  const lados = todos.flatMap((b) => Object.keys(b.times).filter((k) => (b.times[k]?.length ?? 0) > 0).map((k) => ({ b, k })));
+  const media = Object.fromEntries(ESTATS.map((e) => [e, lados.length ? lados.reduce((a, { b, k }) => a + total(b, k, e), 0) / lados.length : 0])) as Record<EstatNBA, number>;
+  const cede = (t: string, boxes: BoxscoreCompactoNBA[]) => {
+    const validos = boxes.filter((b) => outro(b, t));
+    const n = validos.length;
+    return Object.fromEntries(ESTATS.map((e) => {
+      if (!n || !media[e]) return [e, 1];
+      const f = validos.reduce((a, b) => a + total(b, outro(b, t) ?? "", e), 0) / n / media[e];
+      const suave = 1 + (f - 1) * n / (n + 10);
+      return [e, Math.round(Math.min(1.12, Math.max(0.88, suave)) * 1000) / 1000];
+    })) as Record<EstatNBA, number>;
+  };
+  const saldo = (t: string, boxes: BoxscoreCompactoNBA[]) => {
+    const validos = boxes.filter((b) => outro(b, t));
+    return validos.length ? validos.reduce((a, b) => a + total(b, t, "pts") - total(b, outro(b, t) ?? "", "pts"), 0) / validos.length : 0;
+  };
+  const inicio = Date.parse(horaJogo);
+  const b2b = (boxes: BoxscoreCompactoNBA[]) => boxes.some((b) => { const h = Date.parse(b.hora); return h < inicio && inicio - h <= 30 * 3600_000; });
+  const margem = Math.round(((saldo(casaId, boxCasa) - saldo(foraId, boxFora)) / 2 + 2.5) * 10) / 10;
+  const lavada = Math.abs(margem) >= MARGEM_LAVADA_NBA;
+  return {
+    [casaId]: { fator: cede(foraId, boxFora), b2b: b2b(boxCasa), lavada, margem },
+    [foraId]: { fator: cede(casaId, boxCasa), b2b: b2b(boxFora), lavada, margem: -margem },
+  };
+}
+
 /**
  * Mercados de jogador com chance de LIMITE_JOGADOR_NBA% ou mais. Para cada jogador e estatística,
- * fica só a linha mais alta que passa do limite. Ficam de fora: desfalques confirmados, quem tem menos de
+ * fica só a linha mais alta que passa do limite. A chance usa os jogos com minutagem parecida com a atual
+ * (quando há jogos suficientes) e cada jogo antigo é ajustado ao adversário, a jogo seguido e a risco de lavada. Ficam de fora: desfalques confirmados, quem tem menos de
  * MIN_JOGOS_JOGADOR_NBA jogos, quem não jogou pelo menos 3 dos últimos 5 jogos do time e quem joga menos de 15 minutos.
  */
 export function mercadosJogadoresNBA(
   jogadores: JogadorTemporadaNBA[], desfalques: DesfalqueJogadorNBA[], ultimosJogosDoTime: Record<string, string[]>,
+  contexto: Record<string, ContextoTimeNBA> = {},
 ): MercadoJogadorNBA[] {
   const out: MercadoJogadorNBA[] = [];
   for (const j of jogadores) {
@@ -127,16 +175,33 @@ export function mercadosJogadoresNBA(
     const ultimos5 = ultimosJogosDoTime[j.timeId] ?? [];
     const recentes = j.jogos.filter((l) => ultimos5.includes(l.jogo));
     if (recentes.length < 3) continue;
-    if (recentes.reduce((s, l) => s + l.min, 0) / recentes.length < 15) continue;
+    const minRecentes = recentes.reduce((s, l) => s + l.min, 0) / recentes.length;
+    if (minRecentes < 15) continue;
+    // Minutagem: com jogos suficientes de minutagem parecida com a atual, usa só eles.
+    const esperado = j.jogos.slice(0, 5).reduce((s, l) => s + l.min, 0) / Math.min(5, j.jogos.length);
+    const faixa = faixaMinutosNBA(esperado);
+    const parecidos = j.jogos.filter((l) => l.min >= faixa[0] && l.min <= faixa[1]);
+    const porMinutagem = parecidos.length >= MIN_JOGOS_JOGADOR_NBA && parecidos.length < j.jogos.length;
+    const amostra = porMinutagem ? parecidos : j.jogos;
+    const ctx = contexto[j.timeId];
+    const titular = minRecentes >= 28;
+    const fatorBase = (ctx?.b2b ? FATOR_B2B_NBA : 1) * (ctx?.lavada && titular ? FATOR_LAVADA_NBA : 1);
     for (const estat of Object.keys(ESTATS_NBA) as EstatNBA[]) {
       const { nome, linhas } = ESTATS_NBA[estat];
+      const fatorAdv = ctx?.fator[estat] ?? 1;
+      const fator = fatorBase * fatorAdv;
+      const ajustes: string[] = [];
+      if (Math.abs(fatorAdv - 1) >= 0.03) ajustes.push(`adversário ${fatorAdv > 1 ? "cede" : "segura"} ${fatorAdv > 1 ? "+" : "−"}${Math.round(Math.abs(fatorAdv - 1) * 100)}% de ${nome}`);
+      if (ctx?.b2b) ajustes.push("jogo seguido");
+      if (ctx?.lavada && titular) ajustes.push(`risco de lavada (diferença esperada ${Math.round(Math.abs(ctx.margem))})`);
+      if (porMinutagem) ajustes.push(`só jogos com ${faixa[0]}–${faixa[1]} min`);
       let melhor: MercadoJogadorNBA | undefined;
       for (const linha of linhas) {
-        const c = chanceJogadorNBA(j.jogos, estat, linha);
+        const c = chanceJogadorNBA(amostra, estat, linha, fator);
         if (c.prob < LIMITE_JOGADOR_NBA) break;
         melhor = { jogadorId: j.id, jogador: j.nome, time: j.time, estat, linha, nome: `${linha}+ ${nome}`, prob: c.prob,
           temporada: c.temporada, ultimos: c.ultimos, media: Math.round(j.jogos.reduce((s, l) => s + l[estat], 0) / j.jogos.length * 10) / 10, duvida: Boolean(d),
-          setenta: setentaPorMinutagemNBA(j.jogos, estat) };
+          ajustes, setenta: setentaPorMinutagemNBA(j.jogos, estat) };
       }
       if (melhor) out.push(melhor);
     }

@@ -4,7 +4,7 @@ import { conferirMultiplaNBA, montarMultiplaNBA, type MultiplaConferidaNBA, type
 import { emLotes } from "./fonte-futebol";
 import type { Json } from "@/integrations/supabase/types";
 import {
-  compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, MIN_JOGOS_JOGADOR_NBA,
+  compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, contextoJogoNBA, MIN_JOGOS_JOGADOR_NBA,
   chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA,
   type BoxscoreCompactoNBA, type MercadoJogadorNBA, type PalpiteJogadorNBA, type PalpiteJogadorNBAConferido,
 } from "./nba-jogadores";
@@ -80,15 +80,14 @@ export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; cas
     const unicas = [...new Map([...pc, ...pf].map((p) => [p.id, { id: p.id, hora: p.hora }])).values()];
     const box = await boxscores(unicas);
     const doTime = (ids: string[]) => box.filter((b) => ids.includes(b.id));
-    const jogadores = [
-      ...jogadoresDoTime(doTime(pc.map((p) => p.id)), e.casaId, e.casa),
-      ...jogadoresDoTime(doTime(pf.map((p) => p.id)), e.foraId, e.fora),
-    ];
+    const boxCasa = doTime(pc.map((p) => p.id)), boxFora = doTime(pf.map((p) => p.id));
+    const jogadores = [...jogadoresDoTime(boxCasa, e.casaId, e.casa), ...jogadoresDoTime(boxFora, e.foraId, e.fora)];
+    const contexto = contextoJogoNBA(boxCasa, boxFora, e.casaId, e.foraId, e.hora);
     // Boletim de lesões só vale para jogos das próximas 48 horas.
     const atual = Date.parse(e.hora) > Date.now() && Date.parse(e.hora) < Date.now() + 48 * 3600_000;
     const desfalques = lesoes && atual ? [...desfalquesDoTime(lesoes, e.casaId), ...desfalquesDoTime(lesoes, e.foraId)] : [];
     const ultimos = { [e.casaId]: pc.slice(0, 5).map((p) => p.id), [e.foraId]: pf.slice(0, 5).map((p) => p.id) };
-    const mercados = mercadosJogadoresNBA(jogadores, desfalques, ultimos);
+    const mercados = mercadosJogadoresNBA(jogadores, desfalques, ultimos, contexto);
     await guardarPalpites(mercados, e);
     return { mercados, jogos: { casa: pc.length, fora: pf.length }, geradoEm: new Date().toISOString() };
   })().catch((): ResultadoJogadoresNBA => ({ erro: "Não foi possível calcular os mercados dos jogadores agora." }));
