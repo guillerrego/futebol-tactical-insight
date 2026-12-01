@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Link } from "@tanstack/react-router";
 import { Prob } from "@/components/Prob";
 import { jogadoresNBA, multiplaNBA } from "@/lib/nba.functions";
 import { emLotes } from "@/lib/fonte-futebol";
@@ -52,6 +53,7 @@ export function MultiplaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
           <span className="text-foreground">Odd estimada: <strong>{odd(m.oddEstimada)}</strong> <span className="text-xs text-muted-foreground">(justa {odd(m.oddJusta)})</span></span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Odds estimadas pela probabilidade, já descontando a margem típica da casa. Confira as linhas e odds reais na 99play antes de apostar. Sem garantia de acerto.</p>
+        <Button asChild size="sm" variant="outline" className="mt-2"><Link to="/apostas" search={{ jogo: `Múltipla do dia NBA · ${m.data.split("-").reverse().join("/")}`, mercado: m.pernas.map((p) => `${p.jogador} ${p.nome}`).join(" + ").slice(0, 300), prob: m.chance }}>Registrar esta aposta</Link></Button>
       </>
       : abertos.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data ainda por começar.</p>
       : progresso ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Analisando os jogadores… jogo {progresso.feitos} de {progresso.total}. Na primeira vez pode levar um minuto.</p>

@@ -1,0 +1,139 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Prob } from "@/components/Prob";
+import { EntrarApostas, SairApostas, useContaApostas } from "@/components/ContaApostas";
+import { alterarResultado, excluirAposta, listarApostas, salvarAposta } from "@/lib/apostas.functions";
+import { dinheiro, nomesStatus, resultadoAposta, UNIDADE_CENTAVOS, type StatusAposta } from "@/lib/apostas";
+import { analiseApostas } from "@/lib/calibracao";
+
+type Busca = { jogo?: string; mercado?: string; prob?: number; fixture?: number };
+
+export const Route = createFileRoute("/apostas")({
+  validateSearch: (s: Record<string, unknown>): Busca => {
+    const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.slice(0, 300) : undefined);
+    const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : undefined; };
+    const out: Busca = {};
+    const jogo = texto(s["jogo"]), mercado = texto(s["mercado"]), prob = num(s["prob"]), fixture = num(s["fixture"]);
+    if (jogo) out.jogo = jogo;
+    if (mercado) out.mercado = mercado;
+    if (prob !== undefined && prob <= 100) out.prob = prob;
+    if (fixture !== undefined && Number.isInteger(fixture)) out.fixture = fixture;
+    return out;
+  },
+  head: () => ({ meta: [{ title: "Minhas apostas — Craque IA" }, { name: "description", content: "Registro das suas apostas com a odd real, lucro, ROI e comparação com a chance do app." }] }),
+  component: PaginaApostas,
+});
+
+const numero = (v: string) => Number(v.replace(/\s/g, "").replace(",", "."));
+const decimal = (n: number, casas = 2) => n.toFixed(casas).replace(".", ",");
+
+function PaginaApostas() {
+  const { userId, carregando } = useContaApostas();
+  return <main className="mx-auto max-w-3xl px-4 py-8">
+    <header className="mb-6 text-center">
+      <Link to="/" className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</Link>
+      <h1 className="mt-2 font-display text-4xl text-foreground">Minhas apostas</h1>
+      <p className="mt-1 text-sm text-muted-foreground">Registre a odd que você realmente pegou e veja se o método dá lucro de verdade.</p>
+    </header>
+    {carregando ? <p className="text-center text-muted-foreground">Conferindo sua conta…</p>
+      : !userId ? <div className="mx-auto max-w-md space-y-3"><p className="text-center text-sm text-muted-foreground">Entre na sua conta para registrar apostas. Só você vê as suas.</p><EntrarApostas /></div>
+      : <Conteudo />}
+  </main>;
+}
+
+function Conteudo() {
+  const busca = Route.useSearch();
+  const queryClient = useQueryClient();
+  const listar = useServerFn(listarApostas), salvar = useServerFn(salvarAposta), alterar = useServerFn(alterarResultado), excluir = useServerFn(excluirAposta);
+  const q = useQuery({ queryKey: ["apostas"], queryFn: () => listar(), refetchInterval: 30_000, refetchOnWindowFocus: true });
+  const [jogo, setJogo] = useState(busca.jogo ?? "");
+  const [mercado, setMercado] = useState(busca.mercado ?? "");
+  const [odd, setOdd] = useState("");
+  const [valor, setValor] = useState("");
+  const [prob, setProb] = useState(busca.prob ? String(busca.prob).replace(".", ",") : "");
+  const [erro, setErro] = useState("");
+  const [apagar, setApagar] = useState<string | null>(null);
+  const atualizar = () => queryClient.invalidateQueries({ queryKey: ["apostas"] });
+
+  const nova = useMutation({
+    mutationFn: async () => {
+      const o = numero(odd), v = numero(valor), p = prob.trim() ? numero(prob) : 0;
+      if (!jogo.trim() || !mercado.trim()) throw new Error("Preencha o jogo e o mercado.");
+      if (!(o > 1)) throw new Error("A odd precisa ser maior que 1 (ex.: 1,85).");
+      if (!(v > 0)) throw new Error("Informe o valor apostado em reais.");
+      if (!(p >= 0 && p <= 100)) throw new Error("A chance do app vai de 0 a 100.");
+      // O valor é guardado em unidades do registro (R$ 22,22), com o valor da unidade salvo junto.
+      await salvar({ data: { fixture_id: busca.fixture ?? 1, jogo: jogo.trim(), mercado: mercado.trim(), probabilidade: p, unidades: Math.round(v * 100) / UNIDADE_CENTAVOS, odd: o, status: "pendente" } });
+    },
+    onSuccess: () => { setErro(""); setOdd(""); setValor(""); setMercado(""); setJogo(""); setProb(""); void atualizar(); },
+    onError: (e) => setErro(e instanceof Error ? e.message : "Não foi possível salvar."),
+  });
+  const mudar = useMutation({ mutationFn: (x: { id: string; status: StatusAposta }) => alterar({ data: x }), onSettled: () => void atualizar() });
+  const remover = useMutation({ mutationFn: (id: string) => excluir({ data: { id } }), onSettled: () => { setApagar(null); void atualizar(); } });
+
+  const apostas = q.data ?? [];
+  const a = analiseApostas(apostas.map((x) => ({ probabilidade: x.probabilidade, odd: x.odd, valor: resultadoAposta(x).valor, status: x.status })));
+  const pendentes = apostas.filter((x) => x.status === "pendente");
+
+  return <div className="space-y-6">
+    <section className="rounded-xl border border-border bg-card p-4">
+      <h2 className="font-semibold text-foreground">Registrar aposta</h2>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <label className="text-xs text-muted-foreground sm:col-span-2">Jogo<Input value={jogo} onChange={(e) => setJogo(e.target.value)} placeholder="Ex.: Hawks @ Celtics" /></label>
+        <label className="text-xs text-muted-foreground sm:col-span-2">Mercado<Input value={mercado} onChange={(e) => setMercado(e.target.value)} placeholder="Ex.: Jalen Johnson 15+ pontos" /></label>
+        <label className="text-xs text-muted-foreground">Odd que você pegou<Input inputMode="decimal" value={odd} onChange={(e) => setOdd(e.target.value)} placeholder="1,85" /></label>
+        <label className="text-xs text-muted-foreground">Valor apostado (R$)<Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="20,00" /></label>
+        <label className="text-xs text-muted-foreground">Chance do app (%) · opcional<Input inputMode="decimal" value={prob} onChange={(e) => setProb(e.target.value)} placeholder="82" /></label>
+      </div>
+      {numero(odd) > 1 && <p className="mt-2 text-xs text-muted-foreground">Com odd {decimal(numero(odd))}, você precisa acertar mais de <strong className="text-foreground">{decimal(100 / numero(odd), 1)}%</strong> das vezes para ter lucro.{numero(prob) > 0 && <> O app diz {decimal(numero(prob), 1)}%: {numero(prob) > 100 / numero(odd) ? <span className="text-primary">aposta com valor (EV+), se a chance estiver certa.</span> : <span className="text-destructive">a odd paga menos do que a chance vale.</span>}</>}</p>}
+      {erro && <p role="alert" className="mt-2 text-sm text-destructive">{erro}</p>}
+      <Button className="mt-3" disabled={nova.isPending} onClick={() => nova.mutate()}>{nova.isPending ? "Salvando…" : "Salvar aposta"}</Button>
+    </section>
+
+    {q.isLoading ? <p className="text-center text-muted-foreground">Carregando suas apostas…</p>
+      : q.isError ? <p className="text-center text-destructive">Não foi possível carregar suas apostas.</p>
+      : <>
+        <section className="grid gap-3 sm:grid-cols-3">
+          <Cartao titulo="Lucro" valor={dinheiro(a.lucro)} cor={a.lucro > 0 ? "text-primary" : a.lucro < 0 ? "text-destructive" : ""} detalhe={`${dinheiro(a.apostado)} apostados em ${a.resolvidas} apostas resolvidas`} />
+          <Cartao titulo="ROI" valor={a.roi === null ? "—" : `${a.roi > 0 ? "+" : ""}${decimal(a.roi, 1)}%`} cor={a.roi !== null && a.roi > 0 ? "text-primary" : a.roi !== null && a.roi < 0 ? "text-destructive" : ""} detalhe="Lucro dividido pelo valor apostado" />
+          <Cartao titulo="Acerto" valor={a.acerto === null ? "—" : `${decimal(a.acerto, 1)}%`} detalhe={a.empate === null ? "—" : `Para empatar com as odds pegas: ${decimal(a.empate, 1)}%`} />
+        </section>
+        {a.chanceMedia !== null && <p className="text-sm text-muted-foreground">Nas apostas com chance do app: o app dizia em média <strong className="text-foreground">{decimal(a.chanceMedia, 1)}%</strong>. Se essas chances estivessem certas, o lucro esperado seria <strong className={a.lucroEsperado >= 0 ? "text-primary" : "text-destructive"}>{dinheiro(a.lucroEsperado)}</strong>. Compare com o lucro real acima.</p>}
+        {a.resolvidas > 0 && a.resolvidas < 300 && <p className="text-xs text-muted-foreground">Com menos de umas 300 apostas, o resultado ainda pode ser sorte (para o bem ou para o mal).</p>}
+
+        <section>
+          <h2 className="mb-2 font-semibold text-foreground">Apostas ({apostas.length}){pendentes.length ? ` · ${pendentes.length} pendentes` : ""}</h2>
+          {apostas.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma aposta registrada ainda.</p>
+            : <ul className="divide-y divide-border rounded-xl border border-border bg-card">{apostas.map((x) => {
+              const r = resultadoAposta(x);
+              return <li key={x.id} className="space-y-2 p-3 text-sm">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0"><p className="text-foreground">{x.mercado}</p><p className="text-xs text-muted-foreground">{x.jogo} · {new Date(x.criado_em).toLocaleDateString("pt-BR")} · odd {decimal(x.odd)} · {dinheiro(r.valor)}{x.probabilidade > 0 && <> · app <Prob prob={x.probabilidade} /></>}</p></div>
+                  <span className={x.status === "ganhou" ? "font-semibold text-primary" : x.status === "perdeu" ? "font-semibold text-destructive" : "text-muted-foreground"}>{x.status === "pendente" ? "Pendente" : `${nomesStatus[x.status as StatusAposta]} · ${r.lucro >= 0 ? "+" : ""}${dinheiro(r.lucro)}`}</span>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {(["ganhou", "perdeu", "anulada", "pendente"] as const).filter((s) => s !== x.status).map((s) => <Button key={s} size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={mudar.isPending} onClick={() => mudar.mutate({ id: x.id, status: s })}>{nomesStatus[s]}</Button>)}
+                  {apagar === x.id
+                    ? <Button size="sm" variant="destructive" className="h-7 px-2 text-xs" disabled={remover.isPending} onClick={() => remover.mutate(x.id)}>Confirmar exclusão</Button>
+                    : <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => setApagar(x.id)}>Excluir</Button>}
+                </div>
+              </li>;
+            })}</ul>}
+          <p className="mt-2 text-xs text-muted-foreground">Apostas de futebol registradas pelos jogos do app são conferidas sozinhas duas horas após o início. As outras (NBA, múltiplas, manuais) você marca como Ganhou, Perdeu ou Anulada.</p>
+        </section>
+        <div className="text-center"><SairApostas /></div>
+      </>}
+  </div>;
+}
+
+function Cartao({ titulo, valor, detalhe, cor = "" }: { titulo: string; valor: string; detalhe: string; cor?: string }) {
+  return <div className="rounded-xl border border-border bg-card p-4 text-center">
+    <p className="text-xs text-muted-foreground">{titulo}</p>
+    <p className={`mt-1 text-2xl font-bold text-foreground ${cor}`}>{valor}</p>
+    <p className="text-xs text-muted-foreground">{detalhe}</p>
+  </div>;
+}

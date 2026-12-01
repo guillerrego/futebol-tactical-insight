@@ -8,6 +8,7 @@ import { agruparPorJogoNBA, chavePalpiteJogadorNBA, LIMITE_JOGADOR_NBA } from "@
 import { chavePalpiteNBA, resumoPorPeriodo } from "@/lib/nba-palpites";
 import { Prob } from "@/components/Prob";
 import { Button } from "@/components/ui/button";
+import { calibracao, leituraCalibracao, resumoCalibracao } from "@/lib/calibracao";
 
 export const Route = createFileRoute("/nba-acertos")({
   head: () => ({
@@ -27,11 +28,12 @@ const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10
 const quando = (h: string) => new Date(h).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 function PaginaHistoricoNBA() {
-  const [filtro, setFiltro] = useState<"todos" | "principal" | "variacao" | "jogadores" | "multiplas" | "combinadas">("todos");
+  const [filtro, setFiltro] = useState<"todos" | "principal" | "variacao" | "jogadores" | "multiplas" | "combinadas" | "calibracao">("todos");
+  const calib = filtro === "calibracao";
   const jogadores = filtro === "jogadores";
   const multiplas = filtro === "multiplas";
   const combinadas = filtro === "combinadas";
-  const qTotais = useQuery({ queryKey: ["nba", "historico-palpites"], queryFn: () => historicoPalpitesNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: !jogadores && !multiplas && !combinadas });
+  const qTotais = useQuery({ queryKey: ["nba", "historico-palpites"], queryFn: () => historicoPalpitesNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: !jogadores && !multiplas && !combinadas && !calib });
   const qComb = useQuery({ queryKey: ["nba", "historico-combinadas"], queryFn: () => historicoCombinadasNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: combinadas });
   const listaComb = qComb.data ?? [];
   const qJog = useQuery({ queryKey: ["nba", "historico-jogadores"], queryFn: () => historicoJogadoresNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: jogadores });
@@ -49,11 +51,12 @@ function PaginaHistoricoNBA() {
         <p className="mt-1 text-sm text-muted-foreground">Total de pontos da 99play e mercados de jogadores · resultado final da ESPN</p>
       </header>
       <div className="mb-5 flex flex-wrap justify-center gap-2" role="group" aria-label="Tipo de palpite">
-        {([ ["todos", "Totais (todos)"], ["principal", "Linha principal"], ["variacao", "Variações"], ["jogadores", "Jogadores"], ["multiplas", "Múltiplas"], ["combinadas", "Combinadas"] ] as const).map(([valor, nome]) => <Button key={valor} size="sm" variant={filtro === valor ? "default" : "outline"} aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{nome}</Button>)}
+        {([ ["todos", "Totais (todos)"], ["principal", "Linha principal"], ["variacao", "Variações"], ["jogadores", "Jogadores"], ["multiplas", "Múltiplas"], ["combinadas", "Combinadas"], ["calibracao", "Calibração"] ] as const).map(([valor, nome]) => <Button key={valor} size="sm" variant={filtro === valor ? "default" : "outline"} aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{nome}</Button>)}
       </div>
-      {q.isLoading && <p className="text-center text-muted-foreground">Carregando…</p>}
-      {q.isError && <p className="text-center text-destructive">Não foi possível carregar o histórico.</p>}
-      {q.data && <>
+      {calib && <CalibracaoNBA />}
+      {!calib && q.isLoading && <p className="text-center text-muted-foreground">Carregando…</p>}
+      {!calib && q.isError && <p className="text-center text-destructive">Não foi possível carregar o histórico.</p>}
+      {!calib && q.data && <>
         <div className="mb-6 grid gap-3 sm:grid-cols-3">{periodos.map((p) => (
           <div key={p.nome} className="rounded-xl border border-border bg-card p-4 text-center">
             <p className="text-xs text-muted-foreground">{p.nome}</p>
@@ -112,4 +115,41 @@ function PaginaHistoricoNBA() {
       </>}
     </main>
   );
+}
+
+/** O app disse X% — quantas vezes acertou? Totais (principal e variações) e jogadores, separados. */
+function CalibracaoNBA() {
+  const opcoes = { refetchInterval: 5 * 60_000, refetchOnWindowFocus: true } as const;
+  const qT = useQuery({ queryKey: ["nba", "historico-palpites"], queryFn: () => historicoPalpitesNBA(), ...opcoes });
+  const qJ = useQuery({ queryKey: ["nba", "historico-jogadores"], queryFn: () => historicoJogadoresNBA(), ...opcoes });
+  if (qT.isLoading || qJ.isLoading) return <p className="text-center text-muted-foreground">Carregando…</p>;
+  if (qT.isError || qJ.isError) return <p className="text-center text-destructive">Não foi possível carregar o histórico.</p>;
+  const grupos = [
+    { nome: "Jogadores", lista: qJ.data ?? [] },
+    { nome: "Total de pontos · linha principal", lista: (qT.data ?? []).filter((p) => (p.tipo ?? "principal") === "principal") },
+    { nome: "Total de pontos · variações", lista: (qT.data ?? []).filter((p) => p.tipo === "variacao") },
+  ];
+  return <div className="space-y-5">
+    <p className="text-center text-sm text-muted-foreground">Se o app diz 80%, deveria acertar perto de 80 em cada 100. Aqui você vê se isso acontece. Só palpites já conferidos; devoluções ficam de fora.</p>
+    {grupos.map((g) => {
+      const r = resumoCalibracao(g.lista);
+      const faixas = calibracao(g.lista);
+      return <section key={g.nome} className="rounded-xl border border-border bg-card p-4">
+        <h2 className="font-semibold text-foreground">{g.nome}</h2>
+        {!r ? <p className="mt-2 text-sm text-muted-foreground">Nenhum palpite conferido ainda.</p> : <>
+          <p className="mt-1 text-sm text-foreground">O app disse em média <strong>{r.prevista.toFixed(1).replace(".", ",")}%</strong> · acertou <strong>{r.real.toFixed(1).replace(".", ",")}%</strong> em {r.palpites} palpites <span className={r.diferenca < -2 ? "text-destructive" : r.diferenca > 2 ? "text-primary" : "text-muted-foreground"}>({r.diferenca > 0 ? "+" : ""}{r.diferenca.toFixed(1).replace(".", ",")} pontos)</span></p>
+          <p className="text-xs text-muted-foreground">{leituraCalibracao(r)}</p>
+          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-xs">
+            <thead className="text-muted-foreground"><tr><th className="py-2 pr-3">Chance do app</th><th className="pr-3">Palpites</th><th className="pr-3">Prometido</th><th className="pr-3">Acertou</th><th>Diferença</th></tr></thead>
+            <tbody>{faixas.map((f) => <tr key={f.nome} className="border-t border-border text-foreground">
+              <td className="py-2 pr-3">{f.nome}</td><td className="pr-3">{f.palpites}</td><td className="pr-3">{f.prevista.toFixed(1).replace(".", ",")}%</td>
+              <td className="pr-3">{f.real === null ? "—" : `${f.real.toFixed(1).replace(".", ",")}%`} <span className="text-muted-foreground">({f.acertos}/{f.palpites})</span></td>
+              <td className={f.diferenca !== null && f.diferenca < -2 ? "text-destructive" : f.diferenca !== null && f.diferenca > 2 ? "text-primary" : ""}>{f.diferenca === null ? "—" : `${f.diferenca > 0 ? "+" : ""}${f.diferenca.toFixed(1).replace(".", ",")}`}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </>}
+      </section>;
+    })}
+    <p className="text-xs text-muted-foreground">Com menos de 30 palpites numa faixa, a diferença pode ser só sorte. Acertar bem não garante lucro: compare com a odd que você pega em Minhas apostas.</p>
+  </div>;
 }

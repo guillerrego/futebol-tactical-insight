@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Link } from "@tanstack/react-router";
 import { Prob } from "@/components/Prob";
 import { jogadoresNBA } from "@/lib/nba.functions";
 import { LIMITE_JOGADOR_NBA, ULTIMOS_JOGADOR_NBA } from "@/lib/nba-jogadores";
@@ -41,7 +42,7 @@ export function JogadoresNBA({ j }: { j: JogoNBA }) {
             {m.ajustes?.length ? <p className="mt-1 flex flex-wrap gap-1">{m.ajustes.map((a) => <span key={a} className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] text-foreground">{a}</span>)}</p> : null}
             {m.setenta && <p className="text-xs text-muted-foreground">70% da média pela minutagem (~{Math.round(m.setenta.minutos)} min, média ajustada {decimal(m.setenta.mediaAjustada)}): <strong className="text-foreground">{m.setenta.linha}+</strong> · {m.setenta.amostraPequena ? <>poucos jogos com {m.setenta.faixa[0]}–{m.setenta.faixa[1]} min, usando a temporada: {m.setenta.temporada.acertos}/{m.setenta.temporada.jogos}</> : <>em jogos com {m.setenta.faixa[0]}–{m.setenta.faixa[1]} min: {m.setenta.temporada.acertos}/{m.setenta.temporada.jogos}</>} · <Prob prob={m.setenta.prob} /></p>}
           </div>
-          <Prob prob={m.prob} />
+          <span className="flex items-center gap-2"><Prob prob={m.prob} /><Link to="/apostas" search={{ jogo: `${j.fora.nome} @ ${j.casa.nome}`, mercado: `${m.jogador} · ${m.nome}`, prob: m.prob, fixture: Number(j.id) }} className="text-xs text-accent underline">Registrar</Link></span>
         </li>)}</ul>
         {lista.length > INICIAL && <Button size="sm" variant="ghost" className="mt-1" onClick={() => setTodos(!todos)}>{todos ? "Mostrar menos" : `Ver todos (${lista.length})`}</Button>}
         <p className="mt-2 text-xs text-muted-foreground">Sem odds da casa: confira a linha na 99play antes de apostar. Sem garantia de acerto.</p>
