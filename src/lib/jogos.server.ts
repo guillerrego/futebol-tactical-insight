@@ -7,7 +7,7 @@ import { ErroFonte, mensagemErroFonte, emLotes, naoComecou, dadosIncompletos } f
 
 const IDS = LIGAS;
 // Muda quando a cobertura de campeonatos muda, para renovar também as listas já guardadas.
-const COBERTURA_V = 4;
+const COBERTURA_V = 5;
 
 type Fx = { fixture: { id: number; date: string; status: { short: string } };
   league: { id: number; name: string; logo: string };
