@@ -12,6 +12,11 @@ export type EventoESPN = { id: string; date: string; status?: { type?: { complet
 }[] };
 
 export function ultimos15NBA(eventos: EventoESPN[], timeId: string, inicio: string): PartidaRecenteNBA[] {
+  return partidasConcluidasNBA(eventos, timeId, inicio).slice(0, AMOSTRA_NBA);
+}
+
+/** Todas as partidas encerradas do time antes de `inicio`, da mais recente para a mais antiga. */
+export function partidasConcluidasNBA(eventos: EventoESPN[], timeId: string, inicio: string): PartidaRecenteNBA[] {
   const unicos = new Map<string, PartidaRecenteNBA>();
   for (const e of eventos) {
     const c = e.competitions?.[0];
@@ -24,7 +29,7 @@ export function ultimos15NBA(eventos: EventoESPN[], timeId: string, inicio: stri
     if (!Number.isFinite(feitos) || !Number.isFinite(sofridos) || feitos === undefined || sofridos === undefined) continue;
     unicos.set(e.id, { id: e.id, hora: e.date, adversario: rival.team?.displayName ?? "—", casa: t.homeAway === "home", feitos, sofridos });
   }
-  return [...unicos.values()].sort((a, b) => b.hora.localeCompare(a.hora)).slice(0, AMOSTRA_NBA);
+  return [...unicos.values()].sort((a, b) => b.hora.localeCompare(a.hora));
 }
 
 export function resumirNBA(partidas: PartidaRecenteNBA[]): EstatisticaNBA {

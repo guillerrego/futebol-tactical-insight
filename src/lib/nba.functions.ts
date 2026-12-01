@@ -9,3 +9,15 @@ export const jogosNBA = createServerFn({ method: "GET" })
     const { carregarNBA } = await import("./nba.server");
     return carregarNBA(data.data);
   });
+
+/** Mercados de jogadores de um jogo, calculados com as estatísticas da temporada (ESPN). Sem IA. */
+export const jogadoresNBA = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({
+    eventoId: z.string().regex(/^\d{1,15}$/), hora: z.string().max(40),
+    casaId: z.string().regex(/^\d{1,6}$/), casa: z.string().max(80),
+    foraId: z.string().regex(/^\d{1,6}$/), fora: z.string().max(80),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const { mercadosJogadoresDoJogo } = await import("./nba-jogadores.server");
+    return mercadosJogadoresDoJogo(data);
+  });

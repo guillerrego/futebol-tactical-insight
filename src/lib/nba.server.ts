@@ -6,7 +6,7 @@ const BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const cache = new Map<string, { expira: number; valor: Promise<unknown> }>();
 let ativos = 0;
 const fila: (() => void)[] = [];
-async function ler<T>(caminho: string, ttl: number): Promise<T> {
+export async function ler<T>(caminho: string, ttl: number): Promise<T> {
   const antigo = cache.get(caminho);
   if (antigo && antigo.expira > Date.now()) return antigo.valor as Promise<T>;
   const valor = (async () => {
@@ -29,8 +29,8 @@ async function ler<T>(caminho: string, ttl: number): Promise<T> {
   try { return await valor; } catch (e) { cache.delete(caminho); throw e; }
 }
 
-type LesoesESPN = { injuries?: { id: string; injuries?: { status?: string; date?: string; shortComment?: string; athlete?: { id?: string; uid?: string; displayName?: string; links?: { href: string }[] }; details?: { type?: string; fantasyStatus?: { abbreviation?: string } } }[] }[] };
-function desfalquesDoTime(j: LesoesESPN, id: string): DesfalqueNBA[] {
+export type LesoesESPN = { injuries?: { id: string; injuries?: { status?: string; date?: string; shortComment?: string; athlete?: { id?: string; uid?: string; displayName?: string; links?: { href: string }[] }; details?: { type?: string; fantasyStatus?: { abbreviation?: string } } }[] }[] };
+export function desfalquesDoTime(j: LesoesESPN, id: string): DesfalqueNBA[] {
   return (j.injuries?.find((t) => t.id === id)?.injuries ?? []).map((i) => {
     const aid = i.athlete?.id ?? i.athlete?.links?.map((l) => l.href.match(/\/_\/id\/(\d+)/)?.[1]).find(Boolean) ?? "";
     const estado = (i.status ?? "").toLowerCase();
@@ -85,7 +85,7 @@ export async function carregarNBA(data: string): Promise<JogoNBA[]> {
       const campanha = `${h.geral.vitorias}-${h.geral.derrotas}`;
       const campanhaLocal = h.local.jogos ? `${h.local.vitorias}-${h.local.derrotas}` : "";
       const score = t?.score;
-      return { nome: t?.team?.displayName ?? "—", ...(t?.team?.logo ? { logo: t.team.logo } : {}), campanha, campanhaLocal, mediaPontos: h.geral.feitos, historico: h, ...(e.status?.type?.state !== "pre" && score !== undefined ? { placar: typeof score === "object" ? score.value ?? 0 : Number(score) } : {}) };
+      return { ...(id ? { id } : {}), nome: t?.team?.displayName ?? "—", ...(t?.team?.logo ? { logo: t.team.logo } : {}), campanha, campanhaLocal, mediaPontos: h.geral.feitos, historico: h, ...(e.status?.type?.state !== "pre" && score !== undefined ? { placar: typeof score === "object" ? score.value ?? 0 : Number(score) } : {}) };
     };
     const [casa, fora] = await Promise.all([time("home"), time("away")]);
     return { id: e.id, hora: e.date, status: e.status?.type?.shortDetail ?? "", encerrado: Boolean(e.status?.type?.completed), casa, fora };

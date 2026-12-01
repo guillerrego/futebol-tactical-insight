@@ -1,6 +1,6 @@
 import { estatisticaAjustadaNBA, type HistoricoNBA } from "./nba-historico";
 // Recent form and empirical absence samples, without bookmaker odds.
-export type TimeNBA = { nome: string; logo?: string; campanha: string; campanhaLocal: string; mediaPontos: number; placar?: number; historico?: HistoricoNBA };
+export type TimeNBA = { id?: string; nome: string; logo?: string; campanha: string; campanhaLocal: string; mediaPontos: number; placar?: number; historico?: HistoricoNBA };
 export type JogoNBA = { id: string; hora: string; status: string; encerrado: boolean; casa: TimeNBA; fora: TimeNBA };
 
 export function aproveitamento(c: string): number | null {

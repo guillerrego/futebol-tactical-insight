@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import {
+  chanceJogadorNBA, compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, LIMITE_JOGADOR_NBA,
+  type BoxscoreCompactoNBA, type LinhaJogadorNBA,
+} from "./nba-jogadores";
+
+const NOMES = ["MIN", "PTS", "FG", "3PT", "FT", "REB", "AST", "TO", "STL", "BLK", "OREB", "DREB", "PF", "+/-"];
+const summary = {
+  boxscore: { players: [
+    { team: { id: "1" }, statistics: [{ names: NOMES, athletes: [
+      { athlete: { id: "10", displayName: "Jalen Johnson" }, didNotPlay: false, stats: ["34", "18", "6-15", "2-4", "4-6", "11", "9", "4", "1", "1", "1", "10", "1", "+20"] },
+      { athlete: { id: "11", displayName: "Reserva" }, didNotPlay: true, stats: [] },
+      { athlete: { id: "12", displayName: "Zero Minutos" }, didNotPlay: false, stats: ["0", "0", "0-0", "0-0", "0-0", "0", "0", "0", "0", "0", "0", "0", "0", "0"] },
+    ] }] },
+    { team: { id: "2" }, statistics: [{ names: NOMES, athletes: [] }] },
+  ] },
+};
+
+const linha = (jogo: string, pts: number, extra: Partial<LinhaJogadorNBA> = {}): LinhaJogadorNBA =>
+  ({ jogo, hora: `2026-11-${jogo.padStart(2, "0")}T00:00:00Z`, min: 30, pts, reb: 5, ast: 4, tres: 2, ...extra });
+
+describe("boxscore da ESPN", () => {
+  it("lê minutos, pontos, rebotes, assistências e cestas de 3, sem quem não jogou", () => {
+    const b = compactarBoxscoreNBA(summary, "99", "2026-11-20T00:00:00Z");
+    expect(b.times["1"]).toEqual([{ id: "10", nome: "Jalen Johnson", linha: { jogo: "99", hora: "2026-11-20T00:00:00Z", min: 34, pts: 18, reb: 11, ast: 9, tres: 2 } }]);
+    expect(b.times["2"]).toEqual([]);
+  });
+  it("aguenta resposta vazia ou inesperada", () => {
+    expect(compactarBoxscoreNBA(null, "1", "").times).toEqual({});
+    expect(compactarBoxscoreNBA({ boxscore: {} }, "1", "").times).toEqual({});
+  });
+});
+
+describe("chance do jogador", () => {
+  it("mistura temporada e últimos 10, sem chegar a 100% com poucos jogos", () => {
+    const jogos = Array.from({ length: 20 }, (_, i) => linha(String(20 - i), 25));
+    const c = chanceJogadorNBA(jogos, "pts", 20);
+    expect(c.temporada).toEqual({ acertos: 20, jogos: 20 });
+    expect(c.ultimos).toEqual({ acertos: 10, jogos: 10 });
+    expect(c.prob).toBeLessThan(100);
+    expect(c.prob).toBeGreaterThan(90);
+  });
+  it("forma recente ruim derruba a chance mesmo com boa temporada", () => {
+    const jogos = [...Array.from({ length: 10 }, (_, i) => linha(String(30 - i), 8)), ...Array.from({ length: 20 }, (_, i) => linha(String(20 - i), 25))];
+    expect(chanceJogadorNBA(jogos, "pts", 20).prob).toBeLessThan(LIMITE_JOGADOR_NBA);
+  });
+});
+
+describe("mercados de jogadores", () => {
+  const boxes: BoxscoreCompactoNBA[] = Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1), hora: `2026-11-${String(i + 1).padStart(2, "0")}T00:00:00Z`, times: {
+    "1": [
+      { id: "10", nome: "Titular", linha: linha(String(i + 1), 24, { reb: 9, ast: 3, tres: 3 }) },
+      { id: "20", nome: "Lesionado", linha: linha(String(i + 1), 30) },
+      { id: "30", nome: "Pouco tempo", linha: linha(String(i + 1), 12, { min: 10 }) },
+    ],
+  } }));
+  const ultimos = { "1": ["12", "11", "10", "9", "8"] };
+  const jogadores = jogadoresDoTime(boxes, "1", "Hawks");
+
+  it("agrupa por jogador do jogo mais recente para o mais antigo", () => {
+    expect(jogadores.find((j) => j.id === "10")?.jogos.map((l) => l.jogo).slice(0, 3)).toEqual(["12", "11", "10"]);
+  });
+  it("escolhe a linha mais alta acima do limite para cada estatística", () => {
+    const m = mercadosJogadoresNBA(jogadores, [], ultimos);
+    const titular = m.filter((x) => x.jogadorId === "10");
+    expect(titular.find((x) => x.estat === "pts")?.linha).toBe(22);
+    expect(titular.find((x) => x.estat === "tres")?.linha).toBe(3);
+    expect(m.every((x) => x.prob >= LIMITE_JOGADOR_NBA)).toBe(true);
+    expect(m.map((x) => x.prob)).toEqual([...m.map((x) => x.prob)].sort((a, b) => b - a));
+  });
+  it("tira desfalques confirmados e quem joga pouco; marca dúvidas", () => {
+    const m = mercadosJogadoresNBA(jogadores, [{ id: "20", confirmado: true }, { id: "10", confirmado: false }], ultimos);
+    expect(m.some((x) => x.jogadorId === "20")).toBe(false);
+    expect(m.some((x) => x.jogadorId === "30")).toBe(false);
+    expect(m.filter((x) => x.jogadorId === "10").every((x) => x.duvida)).toBe(true);
+  });
+  it("exige jogos suficientes e presença nos últimos jogos do time", () => {
+    expect(mercadosJogadoresNBA(jogadoresDoTime(boxes.slice(0, 5), "1", "Hawks"), [], ultimos)).toEqual([]);
+    expect(mercadosJogadoresNBA(jogadores, [], { "1": ["99", "98", "97", "96", "95"] })).toEqual([]);
+  });
+});

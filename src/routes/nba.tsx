@@ -14,6 +14,7 @@ import { oportunidadesPontosTimeNBA, oportunidadesTotalNBA } from "@/lib/odds-99
 import { linkEvento99 } from "@/lib/odds-99play";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { VariacoesNBA } from "@/components/VariacoesNBA";
+import { JogadoresNBA } from "@/components/JogadoresNBA";
 
 export const Route = createFileRoute("/nba")({
   head: () => ({
@@ -143,6 +144,7 @@ function Cartao({ j }: { j: JogoNBA }) {
           {mercados.map((m) => <li key={m.nome} className="flex justify-between text-foreground"><span>{m.nome}</span><Prob prob={m.prob} /></li>)}
         </ul>
       )}
+      <JogadoresNBA j={j} />
       <HistoricoTime t={j.fora} />
       <HistoricoTime t={j.casa} />
     </article>
