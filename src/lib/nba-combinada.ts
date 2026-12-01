@@ -9,6 +9,8 @@ import { oddEstimadaNBA } from "./nba-multipla";
 
 /** Perna de pontos (time ou total) só entra com chance própria de 70% ou mais. */
 export const MIN_PERNA_PONTOS_NBA = 70;
+/** Na combinada, jogadores entram a partir de 70% (na lista de jogadores e na múltipla simples continua 80%). */
+export const LIMITE_JOGADOR_COMBINADA_NBA = 70;
 export const MAX_PARES_NBA = 3;
 export const MIN_PARES_NBA = 2;
 /** Com 3 pares a chance total não deve cair abaixo disso; senão fica em 2. */

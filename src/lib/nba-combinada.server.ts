@@ -3,9 +3,10 @@ import { emLotes } from "./fonte-futebol";
 import { totaisFinaisNBA } from "./nba.server";
 import { dadosJogoNBA, placarNBA, boxscoresNBA } from "./nba-jogadores.server";
 import { mesmoTime } from "./odds-99play";
+import { mercadosJogadoresNBA } from "./nba-jogadores";
 import { carregarTotaisNBA99 } from "./odds-99play-nba.functions";
 import {
-  conferirCombinadaNBA, melhorParNBA, montarCombinadaNBA,
+  conferirCombinadaNBA, melhorParNBA, montarCombinadaNBA, LIMITE_JOGADOR_COMBINADA_NBA,
   type LinhaPontosNBA, type MultiplaCombinadaConferida, type MultiplaCombinadaNBA, type ParCombinadoNBA,
 } from "./nba-combinada";
 
@@ -40,7 +41,10 @@ export async function combinadaDoDia(data: string, somenteGuardada: boolean): Pr
     // Total: linha principal e as alternativas até 6 pontos abaixo dela (lado "mais de").
     const totais: LinhaPontosNBA[] = [{ tipo: "total", linha: t.linha, odd: t.mais },
       ...(t.variacoes ?? []).filter((v) => v.linha < t.linha && t.linha - v.linha <= 6 && !Number.isInteger(v.linha)).map((v) => ({ tipo: "total" as const, linha: v.linha, odd: v.mais }))];
-    const candidatos = r.mercados.flatMap((m) => {
+    // Jogadores a partir de 70%: a linha mais alta com 80%+ e também a mais alta com 70%+ (odd maior).
+    const de70 = mercadosJogadoresNBA(d.jogadores, d.desfalques, d.ultimos, d.contexto, LIMITE_JOGADOR_COMBINADA_NBA);
+    const mercados = [...new Map([...r.mercados, ...de70].map((m) => [`${m.jogadorId}:${m.estat}:${m.linha}`, m])).values()];
+    const candidatos = mercados.flatMap((m) => {
       const jog = d.jogadores.find((x) => x.id === m.jogadorId);
       if (!jog) return [];
       const ult = d.ultimos[jog.timeId] ?? [];

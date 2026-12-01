@@ -44,7 +44,7 @@ export function CombinadaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
   const m: MultiplaCombinadaNBA | null = r && "multipla" in r ? r.multipla : null;
   return <section className="mb-6 rounded-xl border-2 border-accent bg-accent/10 p-4" aria-label="Múltipla combinada">
     <h2 className="font-semibold text-foreground">Múltipla combinada · jogador + pontos</h2>
-    <p className="text-xs text-muted-foreground">Em cada jogo, um jogador com 80% ou mais junto com "mais de" pontos do time dele ou do total. A chance de cada par é quantas vezes os dois bateram juntos na temporada (já com adversário, jogo seguido, lavada e minutagem). Odds de pontos da 99play; odd de jogador estimada.</p>
+    <p className="text-xs text-muted-foreground">Em cada jogo, um jogador com 70% ou mais junto com "mais de" pontos do time dele ou do total. A chance de cada par é quantas vezes os dois bateram juntos na temporada (já com adversário, jogo seguido, lavada e minutagem). Odds de pontos da 99play; odd de jogador estimada.</p>
     {carregando ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p>
       : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para usar as linhas da 99play.</p><EntrarApostas /></div>
       : guardada.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Conferindo a múltipla combinada do dia…</p>

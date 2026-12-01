@@ -70,7 +70,7 @@ async function partidasDaTemporada(timeId: string, inicio: string) {
 }
 
 /** Dados usados no cálculo de cada jogo (para a múltipla combinada), guardados junto com o resultado. */
-export type InternosJogoNBA = { jogadores: JogadorTemporadaNBA[]; box: Map<string, BoxscoreCompactoNBA>; contexto: Record<string, ContextoTimeNBA>; ultimos: Record<string, string[]> };
+export type InternosJogoNBA = { jogadores: JogadorTemporadaNBA[]; box: Map<string, BoxscoreCompactoNBA>; contexto: Record<string, ContextoTimeNBA>; ultimos: Record<string, string[]>; desfalques: { id: string; confirmado: boolean }[] };
 const internos = new Map<string, InternosJogoNBA>();
 function guardarInternos(id: string, d: InternosJogoNBA) {
   if (internos.size >= 60) {
@@ -112,7 +112,7 @@ export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; cas
     const desfalques = lesoes && atual ? [...desfalquesDoTime(lesoes, e.casaId), ...desfalquesDoTime(lesoes, e.foraId)] : [];
     const ultimos = { [e.casaId]: pc.slice(0, 5).map((p) => p.id), [e.foraId]: pf.slice(0, 5).map((p) => p.id) };
     const mercados = mercadosJogadoresNBA(jogadores, desfalques, ultimos, contexto);
-    guardarInternos(e.eventoId, { jogadores, box: new Map(box.map((b) => [b.id, b])), contexto, ultimos });
+    guardarInternos(e.eventoId, { jogadores, box: new Map(box.map((b) => [b.id, b])), contexto, ultimos, desfalques });
     await guardarPalpites(mercados, e);
     return { mercados, jogos: { casa: pc.length, fora: pf.length }, geradoEm: new Date().toISOString() };
   })().catch((): ResultadoJogadoresNBA => ({ erro: "Não foi possível calcular os mercados dos jogadores agora." }));

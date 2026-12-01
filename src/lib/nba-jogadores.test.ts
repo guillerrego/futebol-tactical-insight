@@ -97,6 +97,12 @@ describe("mercados de jogadores", () => {
     expect(r.amostraPequena).toBe(true);
     expect(r.temporada.jogos).toBe(18);
   });
+  it("com limite de 70% a linha escolhida pode subir (odd maior)", () => {
+    const de80 = mercadosJogadoresNBA(jogadores, [], ultimos).find((x) => x.jogadorId === "10" && x.estat === "pts");
+    const de70 = mercadosJogadoresNBA(jogadores, [], ultimos, {}, 70).find((x) => x.jogadorId === "10" && x.estat === "pts");
+    expect(de70!.linha).toBeGreaterThanOrEqual(de80!.linha);
+    expect(de70!.prob).toBeGreaterThanOrEqual(70);
+  });
   it("tira desfalques confirmados e quem joga pouco; marca dúvidas", () => {
     const m = mercadosJogadoresNBA(jogadores, [{ id: "20", confirmado: true }, { id: "10", confirmado: false }], ultimos);
     expect(m.some((x) => x.jogadorId === "20")).toBe(false);

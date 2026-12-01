@@ -180,7 +180,7 @@ export function amostraJogadorNBA(j: JogadorTemporadaNBA, minRecentes: number, c
  */
 export function mercadosJogadoresNBA(
   jogadores: JogadorTemporadaNBA[], desfalques: DesfalqueJogadorNBA[], ultimosJogosDoTime: Record<string, string[]>,
-  contexto: Record<string, ContextoTimeNBA> = {},
+  contexto: Record<string, ContextoTimeNBA> = {}, limite = LIMITE_JOGADOR_NBA,
 ): MercadoJogadorNBA[] {
   const out: MercadoJogadorNBA[] = [];
   for (const j of jogadores) {
@@ -205,7 +205,7 @@ export function mercadosJogadoresNBA(
       let melhor: MercadoJogadorNBA | undefined;
       for (const linha of linhas) {
         const c = chanceJogadorNBA(amostra, estat, linha, fator);
-        if (c.prob < LIMITE_JOGADOR_NBA) break;
+        if (c.prob < limite) break;
         melhor = { jogadorId: j.id, jogador: j.nome, time: j.time, estat, linha, nome: `${linha}+ ${nome}`, prob: c.prob,
           temporada: c.temporada, ultimos: c.ultimos, media: Math.round(j.jogos.reduce((s, l) => s + l[estat], 0) / j.jogos.length * 10) / 10, duvida: Boolean(d),
           ajustes, setenta: setentaPorMinutagemNBA(j.jogos, estat) };
