@@ -31,7 +31,7 @@ export function ConteudoNBA({ inicio = false }: { inicio?: boolean }) {
         {!inicio && <Link to="/" className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</Link>}
         {!inicio && <h1 className="mt-2 font-display text-4xl text-foreground">NBA</h1>}
         <p className="mt-1 text-sm text-muted-foreground">Últimos 15 jogos · Desfalques · ESPN</p>
-        <Link to="/nba-acertos" className="mt-2 inline-block text-sm text-accent underline">Histórico dos palpites →</Link>{" "}·{" "}<Link to="/apostas" className="mt-2 inline-block text-sm text-accent underline">Minhas apostas →</Link>
+        <Link to="/nba-acertos" className="mt-2 inline-block text-sm text-accent underline">Histórico dos palpites →</Link>{" "}·{" "}<Link to="/apostas" search={{ esporte: "nba" }} className="mt-2 inline-block text-sm text-accent underline">Minhas apostas →</Link>
         <div className="mx-auto mt-4 w-48"><Input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} /></div>
       </header>
       {q.isLoading && <p className="text-center text-muted-foreground">Carregando jogos…</p>}

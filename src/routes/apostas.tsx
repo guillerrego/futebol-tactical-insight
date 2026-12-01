@@ -9,9 +9,10 @@ import { EntrarApostas, SairApostas, useContaApostas } from "@/components/ContaA
 import { alterarResultado, excluirAposta, listarApostas, salvarAposta, salvarMultipla } from "@/lib/apostas.functions";
 import { dinheiro, nomesStatus, probMultipla, resultadoAposta, UNIDADE_CENTAVOS, type StatusAposta } from "@/lib/apostas";
 import { useCupom } from "@/lib/cupom";
+import { apostaNoEsporte, esporteDaAposta, ID_MANUAL, type Esporte } from "@/lib/esporte-aposta";
 import { analiseApostas } from "@/lib/calibracao";
 
-type Busca = { jogo?: string; mercado?: string; prob?: number; fixture?: number };
+type Busca = { jogo?: string; mercado?: string; prob?: number; fixture?: number; esporte?: Esporte };
 
 export const Route = createFileRoute("/apostas")({
   validateSearch: (s: Record<string, unknown>): Busca => {
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/apostas")({
     if (mercado) out.mercado = mercado;
     if (prob !== undefined && prob <= 100) out.prob = prob;
     if (fixture !== undefined && Number.isInteger(fixture)) out.fixture = fixture;
+    if (s["esporte"] === "futebol" || s["esporte"] === "nba") out.esporte = s["esporte"];
     return out;
   },
   head: () => ({ meta: [{ title: "Minhas apostas — Craque IA" }, { name: "description", content: "Registro das suas apostas com a odd real, lucro, ROI e comparação com a chance do app." }] }),
@@ -52,6 +54,9 @@ function Conteudo() {
   const listar = useServerFn(listarApostas), salvar = useServerFn(salvarAposta), salvarMult = useServerFn(salvarMultipla), alterar = useServerFn(alterarResultado), excluir = useServerFn(excluirAposta);
   const q = useQuery({ queryKey: ["apostas"], queryFn: () => listar(), refetchInterval: 30_000, refetchOnWindowFocus: true });
   const cupom = useCupom();
+  const navegar = Route.useNavigate();
+  const filtro: Esporte | "todas" = busca.esporte ?? "todas";
+  const idManual = busca.fixture ?? ID_MANUAL[filtro === "nba" ? "nba" : "futebol"];
   const [jogo, setJogo] = useState("");
   const [mercado, setMercado] = useState("");
   const [odd, setOdd] = useState("");
@@ -62,7 +67,7 @@ function Conteudo() {
   const atualizar = () => queryClient.invalidateQueries({ queryKey: ["apostas"] });
   // Link antigo com a seleção no endereço: vai para o cupom.
   useEffect(() => {
-    if (busca.jogo && busca.mercado) cupom.adicionar([{ fixture_id: busca.fixture ?? 1, jogo: busca.jogo, mercado: busca.mercado, probabilidade: busca.prob ?? 0 }]);
+    if (busca.jogo && busca.mercado) cupom.adicionar([{ fixture_id: idManual, jogo: busca.jogo, mercado: busca.mercado, probabilidade: busca.prob ?? 0 }]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -70,7 +75,7 @@ function Conteudo() {
     const p = prob.trim() ? numero(prob) : 0;
     if (!jogo.trim() || !mercado.trim()) { setErro("Preencha o jogo e o mercado da seleção."); return; }
     if (!(p >= 0 && p <= 100)) { setErro("A chance do app vai de 0 a 100."); return; }
-    cupom.adicionar([{ fixture_id: busca.fixture ?? 1, jogo: jogo.trim().slice(0, 300), mercado: mercado.trim().slice(0, 300), probabilidade: p }]);
+    cupom.adicionar([{ fixture_id: idManual, jogo: jogo.trim().slice(0, 300), mercado: mercado.trim().slice(0, 300), probabilidade: p }]);
     setErro(""); setMercado(""); setProb("");
   }
 
@@ -95,11 +100,19 @@ function Conteudo() {
   const mudar = useMutation({ mutationFn: (x: { id: string; status: StatusAposta }) => alterar({ data: x }), onSettled: () => void atualizar() });
   const remover = useMutation({ mutationFn: (id: string) => excluir({ data: { id } }), onSettled: () => { setApagar(null); void atualizar(); } });
 
-  const apostas = q.data ?? [];
+  const todasApostas = q.data ?? [];
+  const apostas = todasApostas.filter((x) => apostaNoEsporte(x, filtro));
   const a = analiseApostas(apostas.map((x) => ({ probabilidade: x.probabilidade, odd: x.odd, valor: resultadoAposta(x).valor, status: x.status })));
   const pendentes = apostas.filter((x) => x.status === "pendente");
 
   return <div className="space-y-6">
+    <div role="tablist" aria-label="Esporte" className="mx-auto grid max-w-md grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1">
+      {([["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["todas", "Todas"]] as const).map(([valor, nome]) => (
+        <button key={valor} type="button" role="tab" aria-selected={filtro === valor}
+          onClick={() => void navegar({ search: (b: Busca) => ({ ...b, esporte: valor === "todas" ? undefined : valor }), replace: true })}
+          className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${filtro === valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{nome}</button>
+      ))}
+    </div>
     <section className="rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold text-foreground">Registrar aposta</h2>
       <p className="text-xs text-muted-foreground">Junte uma ou várias seleções (jogadores, mercados, jogos). Com duas ou mais, ela é salva como múltipla.</p>
@@ -109,7 +122,7 @@ function Conteudo() {
       </li>)}</ul>}
       {selecoes.length > 1 && chanceJunta > 0 && <p className="mt-1 text-xs text-muted-foreground">Chance de bater tudo pelo app (se fossem independentes): <strong className="text-foreground">{decimal(chanceJunta, 1)}%</strong></p>}
       <details className="mt-3" open={selecoes.length === 0}>
-        <summary className="cursor-pointer text-sm text-accent">+ Adicionar seleção à mão</summary>
+        <summary className="cursor-pointer text-sm text-accent">+ Adicionar seleção à mão{filtro === "nba" ? " (NBA)" : " (futebol)"}</summary>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           <label className="text-xs text-muted-foreground sm:col-span-2">Jogo<Input value={jogo} onChange={(e) => setJogo(e.target.value)} placeholder="Ex.: Hawks @ Celtics" /></label>
           <label className="text-xs text-muted-foreground">Mercado<Input value={mercado} onChange={(e) => setMercado(e.target.value)} placeholder="Ex.: Jalen Johnson 15+ pontos" /></label>
@@ -141,13 +154,13 @@ function Conteudo() {
         {a.resolvidas > 0 && a.resolvidas < 300 && <p className="text-xs text-muted-foreground">Com menos de umas 300 apostas, o resultado ainda pode ser sorte (para o bem ou para o mal).</p>}
 
         <section>
-          <h2 className="mb-2 font-semibold text-foreground">Apostas ({apostas.length}){pendentes.length ? ` · ${pendentes.length} pendentes` : ""}</h2>
+          <h2 className="mb-2 font-semibold text-foreground">{filtro === "futebol" ? "Apostas de futebol" : filtro === "nba" ? "Apostas de NBA" : "Todas as apostas"} ({apostas.length}){pendentes.length ? ` · ${pendentes.length} pendentes` : ""}</h2>
           {apostas.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma aposta registrada ainda.</p>
             : <ul className="divide-y divide-border rounded-xl border border-border bg-card">{apostas.map((x) => {
               const r = resultadoAposta(x);
               return <li key={x.id} className="space-y-2 p-3 text-sm">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0"><p className="text-foreground">{x.mercado}</p><p className="text-xs text-muted-foreground">{x.jogo} · {new Date(x.criado_em).toLocaleDateString("pt-BR")} · odd {decimal(x.odd)} · {dinheiro(r.valor)}{x.probabilidade > 0 && <> · app <Prob prob={x.probabilidade} /></>}</p></div>
+                  <div className="min-w-0"><p className="text-foreground">{x.mercado}</p><p className="text-xs text-muted-foreground">{filtro === "todas" || esporteDaAposta(x) === "mista" ? <span className="mr-1 rounded bg-accent/15 px-1 text-foreground">{({ futebol: "⚽", nba: "🏀", mista: "⚽+🏀" } as const)[esporteDaAposta(x)]}</span> : null}{x.jogo} · {new Date(x.criado_em).toLocaleDateString("pt-BR")} · odd {decimal(x.odd)} · {dinheiro(r.valor)}{x.probabilidade > 0 && <> · app <Prob prob={x.probabilidade} /></>}</p></div>
                   <span className={x.status === "ganhou" ? "font-semibold text-primary" : x.status === "perdeu" ? "font-semibold text-destructive" : "text-muted-foreground"}>{x.status === "pendente" ? "Pendente" : `${nomesStatus[x.status as StatusAposta]} · ${r.lucro >= 0 ? "+" : ""}${dinheiro(r.lucro)}`}</span>
                 </div>
                 <div className="flex flex-wrap gap-1">

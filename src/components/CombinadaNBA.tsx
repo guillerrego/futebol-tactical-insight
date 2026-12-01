@@ -68,7 +68,7 @@ export function CombinadaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
           <span className="text-foreground">Odd das pernas multiplicadas: <strong>{odd(m.odd)}</strong></span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Pernas do mesmo jogo combinadas no "Criar Aposta" costumam pagar menos que a soma das odds, porque a casa também desconta a correlação. Confira a odd final na 99play. Sem garantia de acerto.</p>
-        <Button size="sm" variant="outline" className="mt-2" onClick={() => { cupom.adicionar(m.pares.flatMap((par) => par.pernas.map((x) => ({ fixture_id: Number(par.eventoId), jogo: par.jogo, mercado: x.nome, probabilidade: x.prob })))); void navegar({ to: "/apostas" }); }}>Levar para o cupom e registrar</Button>
+        <Button size="sm" variant="outline" className="mt-2" onClick={() => { cupom.adicionar(m.pares.flatMap((par) => par.pernas.map((x) => ({ fixture_id: Number(par.eventoId), jogo: par.jogo, mercado: x.nome, probabilidade: x.prob })))); void navegar({ to: "/apostas", search: { esporte: "nba" } }); }}>Levar para o cupom e registrar</Button>
       </>
       : abertos.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data ainda por começar.</p>
       : progresso ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Analisando jogadores e pontos… jogo {progresso.feitos} de {progresso.total}.</p>
