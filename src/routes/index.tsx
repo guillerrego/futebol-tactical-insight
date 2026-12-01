@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { JogosDoDia } from "@/components/JogosDoDia";
 import { ConteudoNBA } from "@/components/NBA";
+import { CupomFlutuante } from "@/components/CupomFlutuante";
 
 type Aba = "futebol" | "nba";
 
@@ -54,6 +55,7 @@ function Index() {
           </section>
         )}
       </div>
+      <CupomFlutuante />
     </main>
   );
 }

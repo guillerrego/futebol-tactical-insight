@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { JogosDoDia } from "@/components/JogosDoDia";
+import { CupomFlutuante } from "@/components/CupomFlutuante";
 
 export const Route = createFileRoute("/jogos")({
   head: () => ({
@@ -26,6 +27,7 @@ function Jogos() {
         </header>
         <JogosDoDia />
       </div>
+      <CupomFlutuante />
     </main>
   );
 }

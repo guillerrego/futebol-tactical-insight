@@ -17,7 +17,7 @@ import { VariacoesNBA } from "@/components/VariacoesNBA";
 import { JogadoresNBA } from "@/components/JogadoresNBA";
 import { MultiplaNBA } from "@/components/MultiplaNBA";
 import { CombinadaNBA } from "@/components/CombinadaNBA";
-import { CupomFlutuante } from "@/components/CupomFlutuante";
+import { BotaoCupom } from "@/components/BotaoCupom";
 
 const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 
@@ -41,7 +41,6 @@ export function ConteudoNBA({ inicio = false }: { inicio?: boolean }) {
       {q.data && q.data.length > 0 && <CombinadaNBA jogos={q.data} data={data} />}
       <TotaisNBA jogos={q.data ?? []} data={data} />
       <div className="space-y-4">{q.data?.map((j) => <Cartao key={j.id} j={j} />)}</div>
-      <CupomFlutuante />
     </>
   );
 }
@@ -72,7 +71,7 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
         : lista.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data com 70% ou mais na linha da 99play.</p>
         : <ul className="mt-3 divide-y divide-border">{lista.map((o) => <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <div className="min-w-0"><p className="text-foreground">{o.jogo}</p><p className="text-muted-foreground">{o.resultado} · odd {o.odd.toFixed(2)}</p></div>
-            <div className="flex items-center gap-2"><Prob prob={o.prob} /><Button asChild size="sm" variant="outline"><a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button></div>
+            <div className="flex flex-wrap items-center gap-2"><Prob prob={o.prob} /><BotaoCupom sel={{ fixture_id: Number(String(o.id).split(":")[0]), jogo: o.jogo, mercado: o.resultado, probabilidade: o.prob }} /><Button asChild size="sm" variant="outline"><a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button></div>
           </li>)}</ul>}
       {userId && t.data && "totais" in t.data && <div className="mt-4 border-t border-border pt-3">
         <h3 className="font-semibold text-foreground">Pontos de cada time · 99play</h3>
@@ -80,7 +79,7 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
         {porTime.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum time desta data com 70% ou mais na linha da 99play.</p>
           : <ul className="mt-3 divide-y divide-border">{porTime.map((o) => <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <div className="min-w-0"><p className="text-foreground">{o.jogo}</p><p className="text-muted-foreground">{o.resultado} · odd {o.odd.toFixed(2)}</p></div>
-            <div className="flex items-center gap-2"><Prob prob={o.prob} /><Button asChild size="sm" variant="outline"><a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button></div>
+            <div className="flex flex-wrap items-center gap-2"><Prob prob={o.prob} /><BotaoCupom sel={{ fixture_id: Number(String(o.id).split(":")[0]), jogo: o.jogo, mercado: o.resultado, probabilidade: o.prob }} /><Button asChild size="sm" variant="outline"><a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button></div>
           </li>)}</ul>}
       </div>}
     </section>
@@ -134,7 +133,7 @@ function Cartao({ j }: { j: JogoNBA }) {
       {j.casa.mediaPontos > 0 && <p className="mt-3 text-center text-xs text-muted-foreground">Total previsto: {Math.round(totalPrevisto(j))} pontos</p>}
       {mercados.length > 0 && (
         <ul className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
-          {mercados.map((m) => <li key={m.nome} className="flex justify-between text-foreground"><span>{m.nome}</span><Prob prob={m.prob} /></li>)}
+          {mercados.map((m) => <li key={m.nome} className="flex items-center justify-between gap-2 text-foreground"><span>{m.nome}</span><span className="flex items-center gap-2"><Prob prob={m.prob} /><BotaoCupom sel={{ fixture_id: Number(j.id), jogo: `${j.fora.nome} @ ${j.casa.nome}`, mercado: m.nome, probabilidade: m.prob }} /></span></li>)}
         </ul>
       )}
       <JogadoresNBA j={j} />

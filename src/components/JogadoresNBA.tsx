@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { useCupom } from "@/lib/cupom";
+import { BotaoCupom } from "@/components/BotaoCupom";
 import { Prob } from "@/components/Prob";
 import { jogadoresNBA } from "@/lib/nba.functions";
 import { LIMITE_JOGADOR_NBA, ULTIMOS_JOGADOR_NBA } from "@/lib/nba-jogadores";
@@ -14,7 +14,6 @@ const decimal = (n: number) => n.toFixed(1).replace(".", ",");
 export function JogadoresNBA({ j }: { j: JogoNBA }) {
   const [aberto, setAberto] = useState(false);
   const [todos, setTodos] = useState(false);
-  const cupom = useCupom();
   const pode = Boolean(j.casa.id && j.fora.id) && !j.encerrado && j.casa.placar === undefined;
   const q = useQuery({
     queryKey: ["nba", "jogadores", j.id],
@@ -43,11 +42,7 @@ export function JogadoresNBA({ j }: { j: JogoNBA }) {
             {m.ajustes?.length ? <p className="mt-1 flex flex-wrap gap-1">{m.ajustes.map((a) => <span key={a} className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] text-foreground">{a}</span>)}</p> : null}
             {m.setenta && <p className="text-xs text-muted-foreground">70% da média pela minutagem (~{Math.round(m.setenta.minutos)} min, média ajustada {decimal(m.setenta.mediaAjustada)}): <strong className="text-foreground">{m.setenta.linha}+</strong> · {m.setenta.amostraPequena ? <>poucos jogos com {m.setenta.faixa[0]}–{m.setenta.faixa[1]} min, usando a temporada: {m.setenta.temporada.acertos}/{m.setenta.temporada.jogos}</> : <>em jogos com {m.setenta.faixa[0]}–{m.setenta.faixa[1]} min: {m.setenta.temporada.acertos}/{m.setenta.temporada.jogos}</>} · <Prob prob={m.setenta.prob} /></p>}
           </div>
-          <span className="flex items-center gap-2"><Prob prob={m.prob} />{(() => {
-            const sel = { fixture_id: Number(j.id), jogo: `${j.fora.nome} @ ${j.casa.nome}`, mercado: `${m.jogador} · ${m.nome}`, probabilidade: m.prob };
-            const no = cupom.tem(sel);
-            return <Button size="sm" variant={no ? "default" : "outline"} className="h-7 px-2 text-xs" onClick={() => no ? cupom.remover(sel) : cupom.adicionar([sel])} aria-pressed={no}>{no ? "✓ No cupom" : "+ Cupom"}</Button>;
-          })()}</span>
+          <span className="flex items-center gap-2"><Prob prob={m.prob} /><BotaoCupom sel={{ fixture_id: Number(j.id), jogo: `${j.fora.nome} @ ${j.casa.nome}`, mercado: `${m.jogador} · ${m.nome}`, probabilidade: m.prob }} /></span>
         </li>)}</ul>
         {lista.length > INICIAL && <Button size="sm" variant="ghost" className="mt-1" onClick={() => setTodos(!todos)}>{todos ? "Mostrar menos" : `Ver todos (${lista.length})`}</Button>}
         <p className="mt-2 text-xs text-muted-foreground">Sem odds da casa: confira a linha na 99play antes de apostar. Sem garantia de acerto.</p>

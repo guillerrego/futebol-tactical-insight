@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Prob } from "@/components/Prob";
+import { BotaoCupom } from "@/components/BotaoCupom";
 import { compararVariacoesNBA, melhorVariacaoNBA, palpitesVariacoesNBA } from "@/lib/nba-variacoes";
 import { registrarPalpitesNBA } from "@/lib/nba-palpites.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -59,12 +60,13 @@ export function VariacoesNBA({ jogos, totais }: { jogos: JogoNBA[]; totais: Tota
         </div>
         <p className="mt-1 text-xs text-muted-foreground">Total previsto: {c.previsto.toFixed(1)} · Linha principal: {c.principal} · Intervalo: {c.principal - 6} a {c.principal + 6}</p>
         {linhas.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">{todas ? "Nenhuma linha disponível neste intervalo." : "Nenhuma variação entre −6 e +6 atinge 70% neste jogo."}</p> : <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-xs">
-          <thead className="text-muted-foreground"><tr><th className="py-2 pr-3">Total da partida</th><th className="pr-3">Odd 99play</th><th className="pr-3">Chance estimada</th><th className="pr-3">Histórico {c.casa}</th><th>Histórico {c.fora}</th></tr></thead>
+          <thead className="text-muted-foreground"><tr><th className="py-2 pr-3">Total da partida</th><th className="pr-3">Odd 99play</th><th className="pr-3">Chance estimada</th><th className="pr-3">Histórico {c.casa}</th><th>Histórico {c.fora}</th><th></th></tr></thead>
           <tbody>{linhas.map((l) => <tr key={`${l.linha}:${l.sentido}`} className="border-t border-border text-foreground">
             <td className="whitespace-nowrap py-2 pr-3">{l.sentido === "mais" ? "Mais" : "Menos"} de {l.linha}{l.linha === c.principal ? " · principal" : ""}</td>
             <td className="pr-3">{l.odd.toFixed(2)}</td><td className="pr-3"><Prob prob={Math.round(l.prob * 10) / 10} /></td>
             <td className="pr-3">{l.casa.acertos}/{l.casa.jogos}{l.casa.devolucoes > 0 ? ` · ${l.casa.devolucoes} igual` : ""}</td>
             <td>{l.fora.acertos}/{l.fora.jogos}{l.fora.devolucoes > 0 ? ` · ${l.fora.devolucoes} igual` : ""}</td>
+            <td className="pl-2"><BotaoCupom sel={{ fixture_id: Number(c.id), jogo: `${c.fora} @ ${c.casa}`, mercado: `${l.sentido === "mais" ? "Mais" : "Menos"} de ${l.linha} pontos`, probabilidade: Math.round(l.prob * 10) / 10 }} /></td>
           </tr>)}</tbody>
         </table></div>}
       </div>;
