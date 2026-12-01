@@ -20,7 +20,12 @@ describe("total de pontos NBA da 99play", () => {
 
 describe("pontos de cada time NBA da 99play", () => {
   const det = { ...ev, markets: [{ name: "Miami Heat Pontos Totais (incluindo Prorrogação)", odds: [{ label: "Mais de 110,5", price: 1.5 }, { label: "Menos de 110,5", price: 2.4 }, { label: "Mais de 112,5", price: 1.85 }, { label: "Menos de 112,5", price: 1.88 }] }] };
-  it("escolhe a linha mais equilibrada", () => expect(lerPontosTimes99(det)).toEqual([{ nome: "Miami Heat", linha: 112.5, mais: 1.85, menos: 1.88 }]));
+  it("escolhe a linha mais equilibrada e guarda todas as linhas do time", () => {
+    const [t] = lerPontosTimes99(det);
+    expect(t).toMatchObject({ nome: "Miami Heat", linha: 112.5, mais: 1.85, menos: 1.88 });
+    expect(t?.variacoes?.some((v) => v.linha === 112.5 && v.mais === 1.85)).toBe(true);
+    expect(t?.variacoes?.map((v) => v.linha)).toEqual([...(t?.variacoes ?? []).map((v) => v.linha)].sort((a, b) => a - b));
+  });
   it("mostra só times com 70% ou mais", () => {
     const t = [{ ...lerTotalNBA99(ev)!, times: lerPontosTimes99(det) }];
     expect(oportunidadesPontosTimeNBA([jogo(113)], t)).toEqual([]);
