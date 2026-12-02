@@ -164,7 +164,7 @@ function Conteudo() {
                 </div>
               </li>;
             })}</ul>}
-          <p className="mt-2 text-xs text-muted-foreground">Apostas de futebol postas no cupom pelos jogos do app (também em múltiplas só de futebol) são conferidas sozinhas duas horas após o início. As de NBA e as lançadas à mão você marca como Ganhou, Perdeu ou Anulada.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Apostas postas no cupom pelos jogos do app são conferidas sozinhas: futebol duas horas após o início, NBA assim que a ESPN marca o jogo como encerrado (simples e múltiplas do mesmo esporte). As lançadas à mão, as que misturam futebol e NBA e múltiplas com jogador que não entrou em quadra você marca como Ganhou, Perdeu ou Anulada.</p>
         </section>
         <div className="text-center"><SairApostas /></div>
       </>}

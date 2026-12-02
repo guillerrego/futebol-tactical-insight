@@ -2,7 +2,7 @@
 // Regras puras, sem rede: o servidor junta os dados e estas funções calculam as chances.
 
 export type LinhaJogadorNBA = { jogo: string; hora: string; min: number; pts: number; reb: number; ast: number; tres: number };
-export type BoxscoreCompactoNBA = { id: string; hora: string; times: Record<string, { id: string; nome: string; linha: LinhaJogadorNBA }[]> };
+export type BoxscoreCompactoNBA = { id: string; hora: string; times: Record<string, { id: string; nome: string; linha: LinhaJogadorNBA }[]>; nomes?: Record<string, string> };
 export type JogadorTemporadaNBA = { id: string; nome: string; timeId: string; time: string; jogos: LinhaJogadorNBA[] };
 export type DesfalqueJogadorNBA = { id: string; confirmado: boolean };
 
@@ -66,9 +66,11 @@ type SummaryESPN = { boxscore?: { players?: { team?: { id?: string; displayName?
 /** Extrai do boxscore da ESPN só o que o cálculo usa (minutos, pontos, rebotes, assistências e cestas de 3). */
 export function compactarBoxscoreNBA(j: unknown, id: string, hora: string): BoxscoreCompactoNBA {
   const times: BoxscoreCompactoNBA["times"] = {};
+  const nomes: Record<string, string> = {};
   for (const t of (j as SummaryESPN)?.boxscore?.players ?? []) {
     const timeId = t.team?.id;
     if (!timeId) continue;
+    if (t.team?.displayName) nomes[timeId] = t.team.displayName;
     const lista: BoxscoreCompactoNBA["times"][string] = [];
     for (const s of t.statistics ?? []) {
       const n = s.names ?? [];
@@ -86,7 +88,7 @@ export function compactarBoxscoreNBA(j: unknown, id: string, hora: string): Boxs
     }
     times[timeId] = lista;
   }
-  return { id, hora, times };
+  return { id, hora, times, ...(Object.keys(nomes).length ? { nomes } : {}) };
 }
 
 /** Junta os jogos da temporada de um time por jogador (do jogo mais recente para o mais antigo). */

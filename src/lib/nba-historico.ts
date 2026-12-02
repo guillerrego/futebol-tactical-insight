@@ -52,3 +52,12 @@ export function estatisticaAjustadaNBA(h: HistoricoNBA): EstatisticaNBA {
   const taxa = (1 - peso) * h.geral.vitorias / n + peso * h.semDesfalques.vitorias / h.semDesfalques.jogos;
   return { jogos: n, vitorias: taxa * n, derrotas: (1 - taxa) * n, feitos: (1 - peso) * h.geral.feitos + peso * h.semDesfalques.feitos, sofridos: (1 - peso) * h.geral.sofridos + peso * h.semDesfalques.sofridos };
 }
+/**
+ * Datas do placar da ESPN em que um jogo pode aparecer. O placar é organizado pela data dos EUA (leste);
+ * jogos que começam depois da meia-noite de Brasília ficam na data anterior. Devolve as duas.
+ */
+export function datasPlacarNBA(hora: string): string[] {
+  const t = Date.parse(hora);
+  if (!Number.isFinite(t)) return [];
+  return [...new Set([5, 3].map((h) => new Date(t - h * 3600_000).toISOString().slice(0, 10)))];
+}

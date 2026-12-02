@@ -33,11 +33,11 @@ function PaginaHistoricoNBA() {
   const jogadores = filtro === "jogadores";
   const multiplas = filtro === "multiplas";
   const combinadas = filtro === "combinadas";
-  const qTotais = useQuery({ queryKey: ["nba", "historico-palpites"], queryFn: () => historicoPalpitesNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: !jogadores && !multiplas && !combinadas && !calib });
-  const qComb = useQuery({ queryKey: ["nba", "historico-combinadas"], queryFn: () => historicoCombinadasNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: combinadas });
+  const qTotais = useQuery({ queryKey: ["nba", "historico-palpites"], queryFn: () => historicoPalpitesNBA(), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: !jogadores && !multiplas && !combinadas && !calib });
+  const qComb = useQuery({ queryKey: ["nba", "historico-combinadas"], queryFn: () => historicoCombinadasNBA(), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: combinadas });
   const listaComb = qComb.data ?? [];
-  const qJog = useQuery({ queryKey: ["nba", "historico-jogadores"], queryFn: () => historicoJogadoresNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: jogadores });
-  const qMult = useQuery({ queryKey: ["nba", "historico-multiplas"], queryFn: () => historicoMultiplasNBA(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: multiplas });
+  const qJog = useQuery({ queryKey: ["nba", "historico-jogadores"], queryFn: () => historicoJogadoresNBA(), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: jogadores });
+  const qMult = useQuery({ queryKey: ["nba", "historico-multiplas"], queryFn: () => historicoMultiplasNBA(), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: multiplas });
   const q = combinadas ? qComb : multiplas ? qMult : jogadores ? qJog : qTotais;
   const listaMult = qMult.data ?? [];
   const lista = (qTotais.data ?? []).filter((p) => filtro === "todos" || (p.tipo ?? "principal") === filtro);
@@ -119,7 +119,7 @@ function PaginaHistoricoNBA() {
 
 /** O app disse X% — quantas vezes acertou? Totais (principal e variações) e jogadores, separados. */
 function CalibracaoNBA() {
-  const opcoes = { refetchInterval: 5 * 60_000, refetchOnWindowFocus: true } as const;
+  const opcoes = { refetchInterval: 2 * 60_000, refetchOnWindowFocus: true } as const;
   const qT = useQuery({ queryKey: ["nba", "historico-palpites"], queryFn: () => historicoPalpitesNBA(), ...opcoes });
   const qJ = useQuery({ queryKey: ["nba", "historico-jogadores"], queryFn: () => historicoJogadoresNBA(), ...opcoes });
   if (qT.isLoading || qJ.isLoading) return <p className="text-center text-muted-foreground">Carregando…</p>;

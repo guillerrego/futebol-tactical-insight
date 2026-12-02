@@ -1,5 +1,5 @@
 import { ler, desfalquesDoTime, totaisFinaisNBA, type LesoesESPN } from "./nba.server";
-import { partidasConcluidasNBA, type EventoESPN } from "./nba-historico";
+import { datasPlacarNBA, partidasConcluidasNBA, type EventoESPN } from "./nba-historico";
 import { conferirMultiplaNBA, montarMultiplaNBA, type MultiplaConferidaNBA, type MultiplaNBA } from "./nba-multipla";
 import { emLotes } from "./fonte-futebol";
 import type { Json } from "@/integrations/supabase/types";
@@ -171,7 +171,7 @@ export async function historicoJogadoresNBA(): Promise<PalpiteJogadorNBAConferid
     if (!data || data.length < 1000) break;
   }
   // Só jogos encerrados no placar da ESPN: boxscore de jogo em andamento nunca é guardado.
-  const datas = [...new Set(lista.filter((p) => Date.parse(p.hora) < Date.now()).map((p) => p.data))];
+  const datas = [...new Set(lista.filter((p) => Date.parse(p.hora) < Date.now()).flatMap((p) => [p.data, ...datasPlacarNBA(p.hora)]))];
   const encerrados = new Set<string>();
   for (const d of datas) for (const id of Object.keys(await totaisFinaisNBA(d).catch(() => ({})))) encerrados.add(id);
   const jogos = [...new Map(lista.filter((p) => encerrados.has(p.id)).map((p) => [p.id, { id: p.id, hora: p.hora }])).values()];

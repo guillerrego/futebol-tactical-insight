@@ -31,7 +31,9 @@ export const historicoPalpitesNBA = createServerFn({ method: "GET" }).handler(as
     lista.push(...(data ?? []).map((r) => r.resposta as unknown as PalpiteNBA));
     if (!data || data.length < 500) break;
   }
-  const datas = [...new Set(lista.filter((p) => Date.parse(p.hora) < Date.now()).map((p) => p.data))];
+  // Data do placar da ESPN (horário dos EUA) e a de Brasília: jogos depois da meia-noite ficavam sem conferir.
+  const { datasPlacarNBA } = await import("./nba-historico");
+  const datas = [...new Set(lista.filter((p) => Date.parse(p.hora) < Date.now()).flatMap((p) => [p.data, ...datasPlacarNBA(p.hora)]))];
   const totais: Record<string, number> = {};
   for (const d of datas) Object.assign(totais, await totaisFinaisNBA(d).catch(() => ({})));
   return umaVariacaoPorJogo(lista).map((p) => {
