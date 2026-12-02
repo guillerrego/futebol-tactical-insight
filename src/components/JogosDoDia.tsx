@@ -148,7 +148,9 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
     id,
     jogo: jogos?.find((j) => j.id === id),
     oportunidades: evAtuais.filter((o) => o.id === id),
-  }));
+  }))
+    // Jogos em ordem de horário (o mais cedo primeiro); dentro do jogo, maior EV primeiro.
+    .sort((a, b) => (a.jogo?.hora ?? "9999").localeCompare(b.jogo?.hora ?? "9999"));
   const assinaturaEV = evAtuais.map((o) => `${o.id}:${o.resultado}`).join("|");
   useEffect(() => {
     if (evAtuais.length) gravarEV({ data: { itens: evAtuais.slice(0, 300) } }).catch(() => {});
