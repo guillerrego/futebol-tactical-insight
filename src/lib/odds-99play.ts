@@ -58,6 +58,11 @@ export const chanceDaCasa = (odd: number) => 100 / odd / 1.05;
 export const chanceAjustada = (prob: number, odd: number) => Math.round(PESO_APP_EV * prob + (1 - PESO_APP_EV) * chanceDaCasa(odd));
 /** EV+ = chance estimada × odd da 99play − 1 acima de zero, em todos os mercados com odd na 99play. */
 export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV[] {
+  return candidatos99(jogos, lista).filter((x) => x.prob >= PROB_MINIMA_EV && x.ev > 0).sort((a, b) => b.ev - a.ev);
+}
+
+/** Todos os mercados do app com odd na 99play, já com a chance ajustada pela odd da casa (sem cortes de chance ou EV). */
+export function candidatos99(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV[] {
   return jogos.flatMap((j) => {
     const o = j.placar ? null : oddsDoJogo(lista, j.casa, j.fora);
     if (!o) return [];
@@ -74,7 +79,6 @@ export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV
       .map(([resultado, p, od]) => {
         const prob = chanceAjustada(p, od);
         return { id: j.id, eventoId: o.eventoId, jogo: `${j.casa} × ${j.fora}`, resultado, prob, odd: od, ev: Math.round((prob / 100 * od - 1) * 100) };
-      })
-      .filter((x) => x.prob >= PROB_MINIMA_EV && x.ev > 0);
-  }).sort((a, b) => b.ev - a.ev);
+      });
+  });
 }
