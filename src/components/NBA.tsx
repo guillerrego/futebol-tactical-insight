@@ -24,6 +24,7 @@ const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10
 /** Página da NBA. `inicio`: dentro da tela inicial (sem o link "Craque IA" e sem o título grande). */
 export function ConteudoNBA({ inicio = false }: { inicio?: boolean }) {
   const [data, setData] = useState(hoje);
+  const [secao, setSecao] = useState<"jogos" | "jogadores">("jogos");
   const q = useQuery({ queryKey: ["nba", "ultimos15", data], queryFn: () => jogosNBA({ data: { data } }), refetchInterval: 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true });
   return (
     <>
@@ -34,13 +35,23 @@ export function ConteudoNBA({ inicio = false }: { inicio?: boolean }) {
         <Link to="/nba-acertos" className="mt-2 inline-block text-sm text-accent underline">Histórico dos palpites →</Link>{" "}·{" "}<Link to="/apostas" search={{ esporte: "nba" }} className="mt-2 inline-block text-sm text-accent underline">Minhas apostas →</Link>
         <div className="mx-auto mt-4 w-48"><Input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} /></div>
       </header>
+      <div role="tablist" aria-label="Seções da NBA" className="mx-auto mb-6 grid max-w-sm grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1">
+        {([["jogos", "Jogos e pontos"], ["jogadores", "Jogadores"]] as const).map(([valor, nome]) => (
+          <button key={valor} type="button" role="tab" aria-selected={secao === valor} onClick={() => setSecao(valor)}
+            className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${secao === valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{nome}</button>
+        ))}
+      </div>
       {q.isLoading && <p className="text-center text-muted-foreground">Carregando jogos…</p>}
       {q.isError && <p className="text-center text-destructive">Não foi possível carregar os jogos da NBA.</p>}
       {q.data?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo da NBA nesta data.</p>}
-      {q.data && q.data.length > 0 && <MultiplaNBA jogos={q.data} data={data} />}
-      {q.data && q.data.length > 0 && <CombinadaNBA jogos={q.data} data={data} />}
-      <TotaisNBA jogos={q.data ?? []} data={data} />
-      <div className="space-y-4">{q.data?.map((j) => <Cartao key={j.id} j={j} />)}</div>
+      {secao === "jogos" ? <section role="tabpanel" aria-label="Jogos e pontos">
+        {q.data && q.data.length > 0 && <CombinadaNBA jogos={q.data} data={data} />}
+        <TotaisNBA jogos={q.data ?? []} data={data} />
+        <div className="space-y-4">{q.data?.map((j) => <Cartao key={j.id} j={j} />)}</div>
+      </section> : <section role="tabpanel" aria-label="Jogadores">
+        {q.data && q.data.length > 0 && <MultiplaNBA jogos={q.data} data={data} />}
+        <JogadoresDoDia jogos={q.data ?? []} />
+      </section>}
     </>
   );
 }
@@ -136,9 +147,24 @@ function Cartao({ j }: { j: JogoNBA }) {
           {mercados.map((m) => <li key={m.nome} className="flex items-center justify-between gap-2 text-foreground"><span>{m.nome}</span><span className="flex items-center gap-2"><Prob prob={m.prob} /><BotaoCupom sel={{ fixture_id: Number(j.id), jogo: `${j.fora.nome} @ ${j.casa.nome}`, mercado: m.nome, probabilidade: m.prob }} /></span></li>)}
         </ul>
       )}
-      <JogadoresNBA j={j} />
       <HistoricoTime t={j.fora} />
       <HistoricoTime t={j.casa} />
     </article>
   );
+}
+
+/** Aba Jogadores: os mercados de jogadores de cada jogo que ainda não começou, um bloco por jogo. */
+function JogadoresDoDia({ jogos }: { jogos: JogoNBA[] }) {
+  const abertos = jogos.filter((j) => !j.encerrado && j.casa.placar === undefined).sort((a, b) => a.hora.localeCompare(b.hora));
+  if (!jogos.length) return null;
+  if (!abertos.length) return <p className="text-center text-muted-foreground">Nenhum jogo desta data ainda por começar.</p>;
+  return <div className="space-y-4">{abertos.map((j) => (
+    <article key={j.id} className="rounded-2xl border border-border bg-card p-4">
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-display text-lg uppercase text-foreground">{j.fora.nome} @ {j.casa.nome}</h3>
+        <span className="text-xs text-muted-foreground">{new Date(j.hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}</span>
+      </header>
+      <JogadoresNBA j={j} />
+    </article>
+  ))}</div>;
 }
