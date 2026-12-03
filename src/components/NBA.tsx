@@ -20,6 +20,7 @@ import { DestaquesNBA } from "@/components/DestaquesNBA";
 import { CombinadaNBA } from "@/components/CombinadaNBA";
 import { BotaoCupom } from "@/components/BotaoCupom";
 import { SeloValorNBA } from "@/components/SeloValorNBA";
+import { valorNBA } from "@/lib/nba-valor";
 
 const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 
@@ -65,6 +66,9 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
   const t = useQuery({ queryKey: ["nba", "totais-99play", userId], queryFn: () => ler(), enabled: !!userId, refetchInterval: 5 * 60_000, refetchOnWindowFocus: true });
   const lista = t.data && "totais" in t.data ? oportunidadesTotalNBA(jogos, t.data.totais) : [];
   const porTime = t.data && "totais" in t.data ? oportunidadesPontosTimeNBA(jogos, t.data.totais) : [];
+  // Na tela só as linhas EV+ (pedido do usuário); o histórico continua guardando todas as de 70%+.
+  const ev = <T extends { prob: number; odd: number }>(xs: T[]) => xs.filter((o) => valorNBA(o.prob, o.odd).ev > 0);
+  const listaEV = ev(lista), porTimeEV = ev(porTime);
   const gravar = useServerFn(registrarPalpitesNBA);
   const assinatura = lista.map((o) => `${o.id}:${o.resultado}`).join("|");
   useEffect(() => {
@@ -77,21 +81,21 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
     <>
     <section className="mb-6 rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold text-foreground">Total de pontos · 99play</h2>
-      <p className="text-xs text-muted-foreground">Linha principal da 99play comparada com os últimos 15 jogos e desfalques · só chances de 70% ou mais. <strong className="text-foreground">EV+</strong>: a chance do app (misturada com a da casa, para não confiar cegamente no modelo) vezes a odd passa de 1 — é a aposta que paga mais do que vale. Prefira essas.</p>
+      <p className="text-xs text-muted-foreground">Linha principal da 99play comparada com os últimos 15 jogos e desfalques · só chances de 70% ou mais e <strong className="text-foreground">só EV+</strong>: a chance do app (misturada com a da casa, para não confiar cegamente no modelo) vezes a odd passa de 1 — é a aposta que paga mais do que vale.</p>
       {carregando ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p>
         : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para ver as linhas da 99play.</p><EntrarApostas /></div>
         : t.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Lendo a 99play…</p>
         : t.isError || (t.data && "erro" in t.data) ? <p className="mt-2 text-sm text-destructive">Não foi possível ler a 99play agora.</p>
-        : lista.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data com 70% ou mais na linha da 99play.</p>
-        : <ul className="mt-3 divide-y divide-border">{lista.map((o) => <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+        : listaEV.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhuma linha EV+ nesta data{lista.length ? ` (${lista.length} com 70% ou mais, mas a odd paga menos do que a chance vale)` : ""}.</p>
+        : <ul className="mt-3 divide-y divide-border">{listaEV.map((o) => <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <div className="min-w-0"><p className="text-foreground">{o.jogo}</p><p className="text-muted-foreground">{o.resultado} · odd {o.odd.toFixed(2)}</p></div>
             <div className="flex flex-wrap items-center gap-2"><Prob prob={o.prob} /><SeloValorNBA prob={o.prob} odd={o.odd} /><BotaoCupom sel={{ fixture_id: Number(String(o.id).split(":")[0]), jogo: o.jogo, mercado: o.resultado, probabilidade: o.prob }} /><Button asChild size="sm" variant="outline"><a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button></div>
           </li>)}</ul>}
       {userId && t.data && "totais" in t.data && <div className="mt-4 border-t border-border pt-3">
         <h3 className="font-semibold text-foreground">Pontos de cada time · 99play</h3>
-        <p className="text-xs text-muted-foreground">Linha principal de pontos de cada equipe comparada com o que ela marca e o adversário sofre · só chances de 70% ou mais</p>
-        {porTime.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum time desta data com 70% ou mais na linha da 99play.</p>
-          : <ul className="mt-3 divide-y divide-border">{porTime.map((o) => <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+        <p className="text-xs text-muted-foreground">Linha principal de pontos de cada equipe comparada com o que ela marca e o adversário sofre · só chances de 70% ou mais e só EV+</p>
+        {porTimeEV.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhuma linha de time EV+ nesta data{porTime.length ? ` (${porTime.length} com 70% ou mais, sem valor na odd)` : ""}.</p>
+          : <ul className="mt-3 divide-y divide-border">{porTimeEV.map((o) => <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <div className="min-w-0"><p className="text-foreground">{o.jogo}</p><p className="text-muted-foreground">{o.resultado} · odd {o.odd.toFixed(2)}</p></div>
             <div className="flex flex-wrap items-center gap-2"><Prob prob={o.prob} /><SeloValorNBA prob={o.prob} odd={o.odd} /><BotaoCupom sel={{ fixture_id: Number(String(o.id).split(":")[0]), jogo: o.jogo, mercado: o.resultado, probabilidade: o.prob }} /><Button asChild size="sm" variant="outline"><a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button></div>
           </li>)}</ul>}
