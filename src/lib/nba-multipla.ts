@@ -1,6 +1,6 @@
 // Múltipla do dia da NBA: 3 ou 4 pernas de jogadores com 80% ou mais, uma por jogo.
 // Regras puras, sem rede. A odd é estimada pela probabilidade (não temos as odds de jogadores da casa).
-import type { BoxscoreCompactoNBA, MercadoJogadorNBA } from "./nba-jogadores";
+import { valorEstatNBA, type BoxscoreCompactoNBA, type MercadoJogadorNBA } from "./nba-jogadores";
 
 /** Margem típica da casa por perna: a odd paga costuma ser ~7% menor que a odd justa. */
 export const MARGEM_CASA_NBA = 0.93;
@@ -61,7 +61,7 @@ export function conferirMultiplaNBA(m: MultiplaNBA, box: Map<string, BoxscoreCom
     if (!b) return p;
     const l = Object.values(b.times).flat().find((x) => x.id === p.jogadorId)?.linha;
     if (!l) return { ...p, devolucao: true };
-    return { ...p, valor: l[p.estat], ok: l[p.estat] >= p.linha };
+    return { ...p, valor: valorEstatNBA(l, p.estat), ok: valorEstatNBA(l, p.estat) >= p.linha };
   });
   const base = { ...m, pernas, id: m.data };
   if (pernas.some((p) => p.ok === false)) return { ...base, ok: false };

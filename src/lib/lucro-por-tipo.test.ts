@@ -31,3 +31,10 @@ describe("lucro por tipo", () => {
     ]);
   });
 });
+
+describe("tipo dos combinados", () => {
+  it("pontos + rebotes é combinado", () => {
+    expect(tipoMercadoNBA("Fulano · 25+ pontos + rebotes")).toBe("Jogador · combinados");
+    expect(tipoMercadoNBA("Fulano · 30+ pontos + rebotes + assistências")).toBe("Jogador · combinados");
+  });
+});

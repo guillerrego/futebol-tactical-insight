@@ -45,3 +45,14 @@ describe("datas do placar", () => {
     expect(datasPlacarNBA("2026-12-02T00:00:00Z")).toEqual(["2026-12-01"]);
   });
 });
+
+describe("mercados combinados de jogador", () => {
+  const box = { id: "1", hora: "2026-12-01T00:00:00Z", times: { "1": [{ id: "10", nome: "Jalen Johnson", linha: { jogo: "1", hora: "", min: 34, pts: 18, reb: 11, ast: 9, tres: 2 } }] } };
+  it("confere pontos + rebotes, pontos + assistências, rebotes + assistências e PRA", () => {
+    expect(liquidarMercadoNBA("Jalen Johnson · 28+ pontos + rebotes", box)).toBe("ganhou");
+    expect(liquidarMercadoNBA("Jalen Johnson · 28+ pontos + assistências", box)).toBe("perdeu");
+    expect(liquidarMercadoNBA("Jalen Johnson: 20+ rebotes + assistências", box)).toBe("ganhou");
+    expect(liquidarMercadoNBA("Jalen Johnson · 38+ pontos + rebotes + assistências", box)).toBe("ganhou");
+    expect(liquidarMercadoNBA("Jalen Johnson · 39+ pontos + rebotes + assistências", box)).toBe("perdeu");
+  });
+});

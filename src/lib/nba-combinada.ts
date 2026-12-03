@@ -2,7 +2,7 @@
 // A chance de cada par é a frequência REAL de as duas pernas baterem juntas nos jogos da temporada
 // (capta a correlação: quando o jogador vai bem, o time costuma pontuar mais). Regras puras, sem rede.
 import {
-  amostraJogadorNBA, ESTATS_NBA, ULTIMOS_JOGADOR_NBA,
+  amostraJogadorNBA, ESTATS_NBA, valorEstatNBA, ULTIMOS_JOGADOR_NBA,
   type BoxscoreCompactoNBA, type ContextoTimeNBA, type EstatNBA, type JogadorTemporadaNBA, type MercadoJogadorNBA,
 } from "./nba-jogadores";
 import { oddEstimadaNBA } from "./nba-multipla";
@@ -48,7 +48,7 @@ export function chanceParNBA(
   const fJog = fatorBase * (ctx?.fator[m.estat] ?? 1);
   const fPts = pontos.tipo === "time" ? (ctx?.b2b ? 0.98 : 1) * (ctx?.fator.pts ?? 1) : 1;
   const jogos = amostra.filter((l) => box.has(l.jogo));
-  const jog = jogos.map((l) => l[m.estat] * fJog >= m.linha - 1e-9);
+  const jog = jogos.map((l) => valorEstatNBA(l, m.estat) * fJog >= m.linha - 1e-9);
   const pts = jogos.map((l) => {
     const b = box.get(l.jogo);
     if (!b) return false;
@@ -113,7 +113,7 @@ export function conferirCombinadaNBA(m: MultiplaCombinadaNBA, box: Map<string, B
       if (!b) return p;
       if (p.tipo === "jogador") {
         const l = Object.values(b.times).flat().find((x) => x.id === p.jogadorId)?.linha;
-        return l ? { ...p, valor: l[p.estat], ok: l[p.estat] >= p.linha } : { ...p, devolucao: true };
+        return l ? { ...p, valor: valorEstatNBA(l, p.estat), ok: valorEstatNBA(l, p.estat) >= p.linha } : { ...p, devolucao: true };
       }
       const valor = p.tipo === "time" ? totalDoTime(b, p.timeId ?? "") : totalDoJogo(b);
       return { ...p, valor, ok: p.lado === "menos" ? valor < p.linha : valor > p.linha };

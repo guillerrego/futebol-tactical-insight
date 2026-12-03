@@ -1,16 +1,18 @@
 // Lucro e ROI das apostas da NBA separados por tipo de mercado. Regras puras, usadas no navegador.
 
-export type TipoMercadoNBA = "Jogador · pontos" | "Jogador · rebotes" | "Jogador · assistências" | "Jogador · cestas de 3"
+import { RE_ESTAT_NBA } from "./nba-liquidacao";
+
+export type TipoMercadoNBA = "Jogador · pontos" | "Jogador · rebotes" | "Jogador · assistências" | "Jogador · cestas de 3" | "Jogador · combinados"
   | "Pontos do time" | "Total do jogo" | "Vencedor" | "Múltiplas" | "Outros";
 
 /** Tipo do mercado pelo nome que o app gera (o mesmo que a conferência automática entende). */
 export function tipoMercadoNBA(mercado: string, pernas?: unknown): TipoMercadoNBA {
   if (Array.isArray(pernas) && pernas.length > 1) return "Múltiplas";
   const m = mercado.trim();
-  const j = m.match(/[·:]\s*\d+\+\s*(pontos|rebotes|assist[eê]ncias|cestas de 3)$/i);
+  const j = m.match(new RegExp(`[·:]\\s*\\d+\\+\\s*${RE_ESTAT_NBA}$`, "i"));
   if (j) {
     const e = j[1]!.toLowerCase();
-    return e === "pontos" ? "Jogador · pontos" : e === "rebotes" ? "Jogador · rebotes" : e.startsWith("assist") ? "Jogador · assistências" : "Jogador · cestas de 3";
+    return e.includes("+") ? "Jogador · combinados" : e === "pontos" ? "Jogador · pontos" : e === "rebotes" ? "Jogador · rebotes" : e.startsWith("assist") ? "Jogador · assistências" : "Jogador · cestas de 3";
   }
   const t = m.match(/^(?:(.+?)\s*:\s*)?(mais|menos) de \d+(?:[.,]\d+)? pontos$/i);
   if (t) return !t[1] || /^total do jogo$/i.test(t[1].trim()) ? "Total do jogo" : "Pontos do time";

@@ -1,15 +1,19 @@
 // Conferência automática das apostas da NBA pelo boxscore final da ESPN. Regras puras.
 // Entende os nomes de mercado que o app gera:
-//   jogador: "Fulano · 15+ pontos" ou "Fulano: 8+ rebotes" (pontos, rebotes, assistências, cestas de 3)
+//   jogador: "Fulano · 15+ pontos" ou "Fulano: 8+ rebotes" (pontos, rebotes, assistências, cestas de 3 e as
+//            combinadas "pontos + rebotes", "pontos + assistências", "rebotes + assistências", "pontos + rebotes + assistências")
 //   time:    "Atlanta Hawks: mais de 110.5 pontos"
 //   total:   "Mais de 220.5 pontos", "Total do jogo: menos de 230.5 pontos"
 //   vencedor:"Vitória Atlanta Hawks"
-import type { BoxscoreCompactoNBA, EstatNBA } from "./nba-jogadores";
+import { valorEstatNBA, type BoxscoreCompactoNBA, type EstatNBA } from "./nba-jogadores";
 
 export type ResultadoPernaNBA = "ganhou" | "perdeu" | "anulada" | null;
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-const ESTAT: Record<string, EstatNBA> = { pontos: "pts", rebotes: "reb", "assistencias": "ast", "cestas de 3": "tres" };
+const ESTAT: Record<string, EstatNBA> = { pontos: "pts", rebotes: "reb", "assistencias": "ast", "cestas de 3": "tres",
+  "pontos rebotes": "pr", "pontos assistencias": "pa", "rebotes assistencias": "ra", "pontos rebotes assistencias": "pra" };
+/** Nome da estatística no fim do mercado (combinadas primeiro). */
+export const RE_ESTAT_NBA = "(pontos \\+ rebotes \\+ assist[eê]ncias|pontos \\+ rebotes|pontos \\+ assist[eê]ncias|rebotes \\+ assist[eê]ncias|pontos|rebotes|assist[eê]ncias|cestas de 3)";
 const numero = (s: string) => Number(s.replace(",", "."));
 
 /** Time do boxscore pelo nome (igual ou um contido no outro, ex.: "Hawks" × "Atlanta Hawks"). */
@@ -27,14 +31,14 @@ const pontosDo = (box: BoxscoreCompactoNBA, id: string) => (box.times[id] ?? [])
 export function liquidarMercadoNBA(mercado: string, box: BoxscoreCompactoNBA): ResultadoPernaNBA {
   const m = mercado.trim();
   // Jogador: "Nome · 15+ pontos" / "Nome: 15+ pontos"
-  const j = m.match(/^(.+?)\s*[·:]\s*(\d+)\+\s*(pontos|rebotes|assist[eê]ncias|cestas de 3)$/i);
+  const j = m.match(new RegExp(`^(.+?)\\s*[·:]\\s*(\\d+)\\+\\s*${RE_ESTAT_NBA}$`, "i"));
   if (j) {
     const estat = ESTAT[norm(j[3]!)];
     if (!estat) return null;
     const alvo = norm(j[1]!);
     const p = Object.values(box.times).flat().find((x) => norm(x.nome) === alvo);
     if (!p) return "anulada"; // não entrou em quadra
-    return p.linha[estat] >= Number(j[2]) ? "ganhou" : "perdeu";
+    return valorEstatNBA(p.linha, estat) >= Number(j[2]) ? "ganhou" : "perdeu";
   }
   // Pontos: "[Prefixo: ]mais|menos de L pontos"
   const t = m.match(/^(?:(.+?)\s*:\s*)?(mais|menos) de (\d+(?:[.,]\d+)?) pontos$/i);
