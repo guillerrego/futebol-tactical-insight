@@ -1,4 +1,5 @@
 import { ler, desfalquesDoTime, totaisFinaisNBA, type LesoesESPN } from "./nba.server";
+import { alertasJogoNBA, type AlertaJogoNBA } from "./nba-valor";
 import { datasPlacarNBA, partidasConcluidasNBA, type EventoESPN } from "./nba-historico";
 import { conferirMultiplaNBA, montarMultiplaNBA, type MultiplaConferidaNBA, type MultiplaNBA } from "./nba-multipla";
 import { emLotes } from "./fonte-futebol";
@@ -89,7 +90,7 @@ export async function dadosJogoNBA(e: Parameters<typeof mercadosJogadoresDoJogo>
   return { r, d: internos.get(e.eventoId) };
 }
 
-export type ResultadoJogadoresNBA = { mercados: MercadoJogadorNBA[]; jogos: { casa: number; fora: number }; geradoEm: string } | { erro: string };
+export type ResultadoJogadoresNBA = { mercados: MercadoJogadorNBA[]; jogos: { casa: number; fora: number }; geradoEm: string; alertas?: AlertaJogoNBA[] } | { erro: string };
 const resultados = new Map<string, { expira: number; valor: Promise<ResultadoJogadoresNBA> }>();
 
 export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; casaId: string; casa: string; foraId: string; fora: string }): Promise<ResultadoJogadoresNBA> {
@@ -114,7 +115,7 @@ export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; cas
     const mercados = mercadosJogadoresNBA(jogadores, desfalques, ultimos, contexto);
     guardarInternos(e.eventoId, { jogadores, box: new Map(box.map((b) => [b.id, b])), contexto, ultimos, desfalques });
     await guardarPalpites(mercados, e);
-    return { mercados, jogos: { casa: pc.length, fora: pf.length }, geradoEm: new Date().toISOString() };
+    return { mercados, jogos: { casa: pc.length, fora: pf.length }, geradoEm: new Date().toISOString(), alertas: alertasJogoNBA(contexto, { [e.casaId]: e.casa, [e.foraId]: e.fora }) };
   })().catch((): ResultadoJogadoresNBA => ({ erro: "Não foi possível calcular os mercados dos jogadores agora." }));
   if (resultados.size >= 200) {
     const primeira = resultados.keys().next().value;

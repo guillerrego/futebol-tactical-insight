@@ -11,6 +11,7 @@ import { dinheiro, nomesStatus, probMultipla, resultadoAposta, UNIDADE_CENTAVOS,
 import { useCupom } from "@/lib/cupom";
 import { apostaNoEsporte, esporteDaAposta, ID_MANUAL, type Esporte } from "@/lib/esporte-aposta";
 import { analiseApostas } from "@/lib/calibracao";
+import { lucroPorTipoNBA } from "@/lib/lucro-por-tipo";
 
 type Busca = { jogo?: string; mercado?: string; prob?: number; fixture?: number; esporte?: Esporte };
 
@@ -104,6 +105,7 @@ function Conteudo() {
   const apostas = todasApostas.filter((x) => apostaNoEsporte(x, filtro));
   const a = analiseApostas(apostas.map((x) => ({ probabilidade: x.probabilidade, odd: x.odd, valor: resultadoAposta(x).valor, status: x.status })));
   const pendentes = apostas.filter((x) => x.status === "pendente");
+  const porTipo = filtro === "nba" ? lucroPorTipoNBA(apostas.map((x) => ({ mercado: x.mercado, pernas: x.pernas, odd: x.odd, valor: resultadoAposta(x).valor, status: x.status }))) : [];
 
   return <div className="space-y-6">
     <section className="rounded-xl border border-border bg-card p-4">
@@ -145,6 +147,20 @@ function Conteudo() {
         </section>
         {a.chanceMedia !== null && <p className="text-sm text-muted-foreground">Nas apostas com chance do app: o app dizia em média <strong className="text-foreground">{decimal(a.chanceMedia, 1)}%</strong>. Se essas chances estivessem certas, o lucro esperado seria <strong className={a.lucroEsperado >= 0 ? "text-primary" : "text-destructive"}>{dinheiro(a.lucroEsperado)}</strong>. Compare com o lucro real acima.</p>}
         {a.resolvidas > 0 && a.resolvidas < 300 && <p className="text-xs text-muted-foreground">Com menos de umas 300 apostas, o resultado ainda pode ser sorte (para o bem ou para o mal).</p>}
+        {porTipo.length > 0 && <section className="rounded-xl border border-border bg-card p-4">
+          <h2 className="font-semibold text-foreground">Lucro por tipo de mercado</h2>
+          <p className="text-xs text-muted-foreground">Mostra onde você ganha e onde perde. Tipos com prejuízo e 30+ apostas são candidatos a cortar. Só apostas resolvidas (sem anuladas).</p>
+          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[440px] text-left text-sm">
+            <thead className="text-xs text-muted-foreground"><tr><th className="py-2 pr-3">Tipo</th><th className="pr-3 text-right">Apostas</th><th className="pr-3 text-right">Acerto</th><th className="pr-3 text-right">Lucro</th><th className="text-right">ROI</th></tr></thead>
+            <tbody>{porTipo.map((g) => <tr key={g.tipo} className="border-t border-border text-foreground">
+              <td className="py-2 pr-3">{g.tipo}</td>
+              <td className="pr-3 text-right">{g.resolvidas}</td>
+              <td className="pr-3 text-right">{decimal(g.acerto, 1)}%</td>
+              <td className={`pr-3 text-right font-semibold ${g.lucro > 0 ? "text-primary" : g.lucro < 0 ? "text-destructive" : ""}`}>{g.lucro > 0 ? "+" : ""}{dinheiro(g.lucro)}</td>
+              <td className={`text-right ${g.roi > 0 ? "text-primary" : g.roi < 0 ? "text-destructive" : ""}`}>{g.roi > 0 ? "+" : ""}{decimal(g.roi, 1)}%{g.resolvidas < 30 ? <span className="ml-1 text-xs text-muted-foreground">· poucas</span> : null}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </section>}
 
         <section>
           <h2 className="mb-2 font-semibold text-foreground">{filtro === "futebol" ? "Apostas de futebol" : filtro === "nba" ? "Apostas de NBA" : "Todas as apostas"} ({apostas.length}){pendentes.length ? ` · ${pendentes.length} pendentes` : ""}</h2>
