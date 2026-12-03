@@ -41,3 +41,19 @@ export const historicoMultiplasNBA = createServerFn({ method: "GET" }).handler(a
   const { historicoMultiplasNBA: ler } = await import("./nba-jogadores.server");
   return ler();
 });
+
+/** Destaques dos jogadores de um jogo: minutos, volta de lesão/ausência, adversário e o mercado em que cada um mais se destaca. */
+export const destaquesJogadoresNBA = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({
+    eventoId: z.string().regex(/^\d{1,15}$/), hora: z.string().max(40),
+    casaId: z.string().regex(/^\d{1,6}$/), casa: z.string().max(80),
+    foraId: z.string().regex(/^\d{1,6}$/), fora: z.string().max(80),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const { dadosJogoNBA } = await import("./nba-jogadores.server");
+    const { destaquesDoJogoNBA } = await import("./nba-destaques");
+    const { r, d } = await dadosJogoNBA(data);
+    if ("erro" in r) return { erro: r.erro };
+    if (!d) return { erro: "Não foi possível calcular os destaques agora." };
+    return { destaques: destaquesDoJogoNBA(r.mercados, d) };
+  });
