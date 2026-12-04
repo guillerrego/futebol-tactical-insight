@@ -17,6 +17,7 @@ import { VariacoesNBA } from "@/components/VariacoesNBA";
 import { JogadoresNBA } from "@/components/JogadoresNBA";
 import { MultiplaNBA } from "@/components/MultiplaNBA";
 import { DestaquesNBA } from "@/components/DestaquesNBA";
+import { AoVivoNBA } from "@/components/AoVivoNBA";
 import { CombinadaNBA } from "@/components/CombinadaNBA";
 import { BotaoCupom } from "@/components/BotaoCupom";
 import { SeloValorNBA } from "@/components/SeloValorNBA";
@@ -156,6 +157,7 @@ function Cartao({ j }: { j: JogoNBA }) {
           {mercados.map((m) => <li key={m.nome} className="flex items-center justify-between gap-2 text-foreground"><span>{m.nome}</span><span className="flex items-center gap-2"><Prob prob={m.prob} /><BotaoCupom sel={{ fixture_id: Number(j.id), jogo: `${j.fora.nome} @ ${j.casa.nome}`, mercado: m.nome, probabilidade: m.prob }} /></span></li>)}
         </ul>
       )}
+      <AoVivoNBA j={j} />
       <HistoricoTime t={j.fora} />
       <HistoricoTime t={j.casa} />
     </article>

@@ -57,3 +57,12 @@ export const destaquesJogadoresNBA = createServerFn({ method: "GET" })
     if (!d) return { erro: "Não foi possível calcular os destaques agora." };
     return { destaques: destaquesDoJogoNBA(r.mercados, d) };
   });
+
+/** Jogo ao vivo da ESPN (placar, quartos, posses e aproveitamento), lido no máximo a cada 30 segundos. */
+export const aoVivoNBA = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ eventoId: z.string().regex(/^\d{1,15}$/) }).parse(d))
+  .handler(async ({ data }) => {
+    const { jogoAoVivoNBA } = await import("./nba-intervalo.server");
+    const r = await jogoAoVivoNBA(data.eventoId);
+    return r ?? { erro: "Não foi possível ler o jogo ao vivo na ESPN agora." };
+  });
