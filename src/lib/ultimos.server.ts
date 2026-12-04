@@ -3,8 +3,8 @@ import { resumoUltimos, type Resultado } from "./ultimos";
 // 71/72 Brasileirão A/B · 2 Champions · 3 Europa League · 140 LaLiga · 78 Bundesliga · 79 Bundesliga 2 · 39 Premier · 40 Championship
 // 13/11 Libertadores/Sula · 135 Serie A · 475 Paulista A1 · 73 Copa do Brasil · 128 Argentina · 239 Colômbia · 61 Ligue 1
 // 207 Suíça · 94 Portugal · 262 Liga MX · 307 Pro League da Arábia Saudita · 119 Superliga da Dinamarca · 253 MLS
-// 143 Copa do Rei (Espanha) · 81 DFB-Pokal (Alemanha)
-export const IDS = [71, 72, 2, 3, 140, 78, 79, 39, 40, 13, 11, 135, 475, 73, 128, 239, 61, 207, 94, 262, 307, 119, 253, 143, 81];
+// 143 Copa do Rei (Espanha) · 81 DFB-Pokal (Alemanha) · 45 FA Cup (Inglaterra) · 137 Coppa Italia
+export const IDS = [71, 72, 2, 3, 140, 78, 79, 39, 40, 13, 11, 135, 475, 73, 128, 239, 61, 207, 94, 262, 307, 119, 253, 143, 81, 45, 137];
 const DIAS_ATRAS = 60;
 const MAX_POR_VEZ = 5;
 

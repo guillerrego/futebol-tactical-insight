@@ -31,7 +31,7 @@ describe("campeonatos cobertos", () => {
   });
   it("inclui a Superliga da Dinamarca e a MLS", () => {
     for (const id of [119, 253]) expect(IDS).toContain(id);
-    for (const id of [143, 81]) expect(IDS).toContain(id); // Copa do Rei e DFB-Pokal
+    for (const id of [143, 81, 45, 137]) expect(IDS).toContain(id); // Copa do Rei, DFB-Pokal, FA Cup e Coppa Italia
   });
   it("mantém as ligas que já estavam", () => {
     for (const id of [71, 72, 2, 140, 78, 39, 13, 11, 135, 475, 73]) expect(IDS).toContain(id);
