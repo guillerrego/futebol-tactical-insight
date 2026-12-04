@@ -20,13 +20,13 @@ const numero = (v: string) => Number(v.replace(",", "."));
 export function AoVivoNBA({ j }: { j: JogoNBA }) {
   const [aberto, setAberto] = useState(false);
   const [linhas, setLinhas] = useState({ total: "", casa: "", fora: "" });
-  const q = useQuery({ queryKey: ["nba", "ao-vivo", j.id], queryFn: () => aoVivoNBA({ data: { eventoId: j.id } }), enabled: aberto, refetchInterval: 30_000 });
+  const q = useQuery({ queryKey: ["nba", "ao-vivo", j.id], queryFn: () => aoVivoNBA({ data: { eventoId: j.id } }), enabled: aberto, refetchInterval: 5_000 });
   // O id do jogo na 99play vem da lista de antes do jogo (mesma consulta da seção de totais).
   const { userId } = useContaApostas();
   const lerTotais = useServerFn(buscarTotaisNBA99), lerAoVivo99 = useServerFn(linhasAoVivoNBA99);
   const tot = useQuery({ queryKey: ["nba", "totais-99play", userId], queryFn: () => lerTotais(), enabled: aberto && !!userId, refetchOnWindowFocus: false });
   const evento99 = tot.data && "totais" in tot.data ? tot.data.totais.find((o) => (mesmoTime(o.casa, j.casa.nome) && mesmoTime(o.fora, j.fora.nome)) || (mesmoTime(o.casa, j.fora.nome) && mesmoTime(o.fora, j.casa.nome)))?.eventoId : undefined;
-  const q99 = useQuery({ queryKey: ["nba", "ao-vivo-99", evento99], queryFn: () => lerAoVivo99({ data: { eventoId: evento99! } }), enabled: aberto && !!userId && !!evento99, refetchInterval: 30_000 });
+  const q99 = useQuery({ queryKey: ["nba", "ao-vivo-99", evento99], queryFn: () => lerAoVivo99({ data: { eventoId: evento99! } }), enabled: aberto && !!userId && !!evento99, refetchInterval: 5_000 });
   if (j.encerrado || j.casa.placar === undefined) return null;
   if (!aberto) return <div className="mt-3 border-t border-border pt-3 text-center"><Button size="sm" variant="outline" onClick={() => setAberto(true)}>Análise ao vivo / intervalo</Button></div>;
   const r = q.data;
@@ -89,7 +89,7 @@ export function AoVivoNBA({ j }: { j: JogoNBA }) {
             {calc(p.fora.nome, linhas.fora, p.fora.final, p.fora.desvio)}
           </div>
         </details>
-        <p className="mt-2 text-[11px] text-muted-foreground">Projeção: metade pelo ritmo e aproveitamento de agora (puxados para a média da liga, porque meio jogo engana) e metade pela previsão de antes do jogo. A ESPN chega com atraso e a casa vê antes: aposte só se a odd for maior que a "odd ≥" e com valor menor que no pré-jogo. Atualiza a cada 30 s.</p>
+        <p className="mt-2 text-[11px] text-muted-foreground">Projeção: metade pelo ritmo e aproveitamento de agora (puxados para a média da liga, porque meio jogo engana) e metade pela previsão de antes do jogo. A ESPN chega com atraso e a casa vê antes: aposte só se a odd for maior que a "odd ≥" e com valor menor que no pré-jogo. Atualiza a cada 5 s (com a aba aberta).</p>
       </>}
   </section>;
 }

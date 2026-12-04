@@ -69,7 +69,7 @@ async function guardarFechamentoNBA(totais: TotalNBA99[], agora: string) {
 
 /**
  * Linhas da 99play de UM jogo, lidas na hora (para a análise ao vivo): total principal e alternativas e pontos de
- * cada time. Cache de 20 segundos por jogo, só no servidor. Se a 99play não devolver o jogo ao vivo, vem erro.
+ * cada time. Cache de 4 segundos por jogo, só no servidor. Se a 99play não devolver o jogo ao vivo, vem erro.
  */
 const aoVivo99 = new Map<number, { expira: number; valor: Promise<TotalNBA99 | null> }>();
 export const linhasAoVivoNBA99 = createServerFn({ method: "POST" })
@@ -100,7 +100,7 @@ export const linhasAoVivoNBA99 = createServerFn({ method: "POST" })
         } catch { return null; }
       })();
       if (aoVivo99.size >= 50) { const k = aoVivo99.keys().next().value; if (k !== undefined) aoVivo99.delete(k); }
-      aoVivo99.set(data.eventoId, { expira: Date.now() + 20_000, valor });
+      aoVivo99.set(data.eventoId, { expira: Date.now() + 4_000, valor });
     }
     const t = await valor;
     if (!t) { aoVivo99.delete(data.eventoId); return { erro: "A 99play não mostrou linhas ao vivo deste jogo agora (mercado fechado ou jogo fora da lista)." }; }
