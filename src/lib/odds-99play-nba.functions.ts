@@ -66,3 +66,43 @@ async function guardarFechamentoNBA(totais: TotalNBA99[], agora: string) {
   });
   if (linhas.length) await supabaseAdmin.from("analises_futebol_cache").upsert(linhas);
 }
+
+/**
+ * Linhas da 99play de UM jogo, lidas na hora (para a análise ao vivo): total principal e alternativas e pontos de
+ * cada time. Cache de 20 segundos por jogo, só no servidor. Se a 99play não devolver o jogo ao vivo, vem erro.
+ */
+const aoVivo99 = new Map<number, { expira: number; valor: Promise<TotalNBA99 | null> }>();
+export const linhasAoVivoNBA99 = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => {
+    const x = d as { eventoId?: unknown };
+    if (typeof x?.eventoId !== "number" || !Number.isInteger(x.eventoId) || x.eventoId <= 0) throw new Error("Jogo inválido.");
+    return { eventoId: x.eventoId };
+  })
+  .handler(async ({ data }): Promise<{ total: TotalNBA99; lidoEm: string } | { erro: string }> => {
+    const c = aoVivo99.get(data.eventoId);
+    let valor = c && c.expira > Date.now() ? c.valor : null;
+    if (!valor) {
+      valor = (async () => {
+        try {
+          const r = await fetch(`${API}/events/${data.eventoId}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
+          if (!r.ok) return null;
+          const d = (await r.json()) as { data?: EventoNBA99 & { event?: EventoNBA99 } };
+          const ev = d.data?.markets ? d.data : d.data?.event;
+          if (!ev) return null;
+          const variacoes = lerVariacoesTotalNBA99(ev);
+          const principal = lerTotalNBA99(ev);
+          const meio = variacoes.slice().sort((a, b) => Math.abs(a.mais - a.menos) - Math.abs(b.mais - b.menos))[0];
+          const casa = ev.competitors?.[0]?.name, fora = ev.competitors?.[1]?.name;
+          if (!casa || !fora || (!principal && !meio)) return null;
+          const base = principal ?? { eventoId: data.eventoId, casa, fora, linha: meio!.linha, mais: meio!.mais, menos: meio!.menos };
+          return { ...base, variacoes, times: lerPontosTimes99(ev) };
+        } catch { return null; }
+      })();
+      if (aoVivo99.size >= 50) { const k = aoVivo99.keys().next().value; if (k !== undefined) aoVivo99.delete(k); }
+      aoVivo99.set(data.eventoId, { expira: Date.now() + 20_000, valor });
+    }
+    const t = await valor;
+    if (!t) { aoVivo99.delete(data.eventoId); return { erro: "A 99play não mostrou linhas ao vivo deste jogo agora (mercado fechado ou jogo fora da lista)." }; }
+    return { total: t, lidoEm: new Date().toISOString() };
+  });

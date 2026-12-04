@@ -51,3 +51,19 @@ describe("análise ao vivo da NBA", () => {
     expect(chanceMaisAoVivo(230, 12, 215.5)).toBeGreaterThan(85);
   });
 });
+
+describe("99play ao vivo × projeção", () => {
+  it("só EV+ com 70% ou mais, nomes que a conferência entende", async () => {
+    const { oportunidadesAoVivoNBA } = await import("./nba-intervalo");
+    const p = projecaoAoVivoNBA(lerAoVivoNBA(summary(62, 56))!, { casa: 116, fora: 110 })!;
+    const t = { eventoId: 5, casa: "Boston Celtics", fora: "Atlanta Hawks", linha: Math.round(p.total.final) + 0.5, mais: 1.85, menos: 1.95,
+      variacoes: [{ linha: Math.round(p.total.final) - 14.5, mais: 1.3, menos: 3.4 }],
+      times: [{ nome: "Boston Celtics", linha: Math.round(p.casa.final) - 9.5, mais: 1.35, menos: 3.1 }] };
+    const ops = oportunidadesAoVivoNBA(p, t);
+    expect(ops.length).toBeGreaterThan(0);
+    expect(ops.every((o) => o.prob >= 70 && o.ev > 0)).toBe(true);
+    expect(ops.some((o) => o.mercado === `Mais de ${Math.round(p.total.final) - 14.5} pontos`)).toBe(true);
+    expect(ops.some((o) => o.mercado === `Boston Celtics: mais de ${Math.round(p.casa.final) - 9.5} pontos`)).toBe(true);
+    expect(ops.some((o) => o.linha === t.linha)).toBe(false); // linha do meio (~50%) não entra
+  });
+});

@@ -1,3 +1,6 @@
+import { mesmoTime } from "./odds-99play";
+import type { TotalNBA99 } from "./odds-99play-nba";
+import { valorNBA } from "./nba-valor";
 // Análise ao vivo / intervalo da NBA: lê o boxscore da ESPN durante o jogo, mede ritmo (posses) e
 // aproveitamento e projeta o resto do jogo, misturando com a previsão de antes do jogo. Regras puras.
 
@@ -144,4 +147,38 @@ export function melhoresLinhasAoVivo(p: ProjecaoAoVivoNBA, minimo = 75): LinhaAo
   alvo(p.casa.atual, p.casa.final, p.casa.desvio, `${p.casa.nome}: `);
   alvo(p.fora.atual, p.fora.final, p.fora.desvio, `${p.fora.nome}: `);
   return out;
+}
+
+export type OportunidadeAoVivo = LinhaAoVivo & { odd: number; ev: number; chanceAjustada: number };
+
+/**
+ * Cruza a projeção ao vivo com as linhas da 99play lidas na hora: cada lado de cada linha (total e pontos de cada
+ * time), chance pela projeção, valor com a mesma mistura com a casa do pré-jogo. Só EV+ com a chance mínima,
+ * do maior EV para o menor. Nomes de mercado iguais aos que a conferência automática entende.
+ */
+export function oportunidadesAoVivoNBA(p: ProjecaoAoVivoNBA, t: TotalNBA99, minimo = 70): OportunidadeAoVivo[] {
+  const out: OportunidadeAoVivo[] = [];
+  const avaliar = (linhas: { linha: number; mais: number; menos: number }[], final: number, desvio: number, prefixo: string, minusculo: boolean) => {
+    for (const l of linhas) {
+      const pm = chanceMaisAoVivo(final, desvio, l.linha);
+      for (const [sentido, prob, odd] of [["mais", pm, l.mais], ["menos", Math.round((100 - pm) * 10) / 10, l.menos]] as const) {
+        if (prob < minimo || !(odd > 1)) continue;
+        const v = valorNBA(prob, odd);
+        if (v.ev <= 0) continue;
+        const palavra = minusculo ? sentido : sentido === "mais" ? "Mais" : "Menos";
+        out.push({ mercado: `${prefixo}${palavra} de ${l.linha} pontos`, linha: l.linha, sentido, prob, odd, ev: v.ev, chanceAjustada: v.chance });
+      }
+    }
+  };
+  const vistas = new Map<number, { linha: number; mais: number; menos: number }>();
+  for (const l of [t, ...(t.variacoes ?? [])]) vistas.set(l.linha, { linha: l.linha, mais: l.mais, menos: l.menos });
+  avaliar([...vistas.values()], p.total.final, p.total.desvio, "", false);
+  for (const lt of t.times ?? []) {
+    const lado = mesmoTime(lt.nome, p.casa.nome) ? p.casa : mesmoTime(lt.nome, p.fora.nome) ? p.fora : null;
+    if (!lado) continue;
+    const ls = new Map<number, { linha: number; mais: number; menos: number }>();
+    for (const l of [lt, ...(lt.variacoes ?? [])]) ls.set(l.linha, { linha: l.linha, mais: l.mais, menos: l.menos });
+    avaliar([...ls.values()], lado.final, lado.desvio, `${lado.nome}: `, true);
+  }
+  return out.sort((a, b) => b.ev - a.ev || b.prob - a.prob);
 }
