@@ -12,6 +12,7 @@ import type { TotalNBA99 } from "@/lib/odds-99play-nba";
 import { linkEvento99 } from "@/lib/odds-99play";
 import { SeloValorNBA } from "@/components/SeloValorNBA";
 import { valorNBA } from "@/lib/nba-valor";
+import { useCalibracao } from "@/lib/use-calibracao";
 
 export function VariacoesNBA({ jogos, totais }: { jogos: JogoNBA[]; totais: TotalNBA99[] }) {
   const [agora, setAgora] = useState(0);
@@ -26,7 +27,8 @@ export function VariacoesNBA({ jogos, totais }: { jogos: JogoNBA[]; totais: Tota
   }, []);
   const comparacoes = agora ? compararVariacoesNBA(jogos, totais, agora) : [];
   const palpites = palpitesVariacoesNBA(comparacoes);
-  const comVisiveis = comparacoes.map((c) => ({ c, linhas: c.linhas.filter((l) => l.elegivel && valorNBA(l.prob, l.odd).ev > 0) })).filter((x) => x.linhas.length > 0);
+  const cal = useCalibracao();
+  const comVisiveis = comparacoes.map((c) => ({ c, linhas: c.linhas.filter((l) => l.elegivel && valorNBA(cal.corrigir("nbaTotais", l.prob), l.odd).ev > 0) })).filter((x) => x.linhas.length > 0);
   const assinatura = JSON.stringify(palpites);
   useEffect(() => {
     if (!palpites.length) return;

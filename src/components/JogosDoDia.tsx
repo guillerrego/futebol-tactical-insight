@@ -11,6 +11,7 @@ import { buscarOdds99 } from "@/lib/odds-99play.functions";
 import { candidatos99, linkEvento99, oddsDoJogo, oportunidadesEV } from "@/lib/odds-99play";
 import { CotacoesFutebol } from "@/components/CotacoesFutebol";
 import { registrarEV } from "@/lib/ev-palpites.functions";
+import { useCalibracao } from "@/lib/use-calibracao";
 import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { jogoVisivel } from "@/lib/jogos-visiveis";
 
@@ -122,7 +123,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   const { userId, carregando: carregandoConta } = useContaApostas();
   const lerOdds = useServerFn(buscarOdds99);
   const queryClient = useQueryClient();
-  const times99 = (jogos ?? []).filter((j) => !j.placar).map((j) => ({ casa: j.casa, fora: j.fora }));
+  const times99 = (jogos ?? []).filter((j) => !j.placar).map((j) => ({ casa: j.casa, fora: j.fora, fixture: j.id }));
   const chaveOdds = ["odds-99play", userId, times99.map((t) => `${t.casa}-${t.fora}`).join("|")];
   const odds99 = useQuery({ queryKey: chaveOdds, queryFn: async () => {
     const resposta = await lerOdds({ data: { jogos: times99.slice(0, 150) } });
@@ -145,7 +146,9 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   useEffect(() => { setErroEV(""); }, [data, userId]);
   const lista99 = odds99.data && "odds" in odds99.data ? odds99.data.odds : [];
   const gravarEV = useServerFn(registrarEV);
-  const evAtuais = userId && jogos ? oportunidadesEV(jogos, lista99) : [];
+  const cal = useCalibracao();
+  const corrigirFut = (p: number) => cal.corrigir("futebol", p);
+  const evAtuais = userId && jogos ? oportunidadesEV(jogos, lista99, corrigirFut) : [];
   const evPorJogo = Array.from(new Set(evAtuais.map((o) => o.id))).map((id) => ({
     id,
     jogo: jogos?.find((j) => j.id === id),
@@ -155,7 +158,8 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
     .sort((a, b) => (a.jogo?.hora ?? "9999").localeCompare(b.jogo?.hora ?? "9999"));
   const assinaturaEV = evAtuais.map((o) => `${o.id}:${o.resultado}`).join("|");
   useEffect(() => {
-    if (evAtuais.length) gravarEV({ data: { itens: evAtuais.slice(0, 300) } }).catch(() => {});
+    // O histórico guarda a chance sem a correção: assim a calibração continua medindo o modelo, sem se corrigir duas vezes.
+    if (evAtuais.length) gravarEV({ data: { itens: evAtuais.slice(0, 300).map(({ probBruta, ...o }) => ({ ...o, prob: probBruta ?? o.prob })) } }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assinaturaEV]);
   const erro = consulta.isError
@@ -193,7 +197,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
               </span>
             </li>)}</ul></article>)}</div> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
           </section>); })()}
-        {userId && agora !== null && <CotacoesFutebol carregando={odds99.isPending} candidatos={jogos ? candidatos99(jogos.filter((j) => !j.placar && Date.parse(j.hora) > agora), lista99) : []} />}
+        {userId && agora !== null && <CotacoesFutebol carregando={odds99.isPending} candidatos={jogos ? candidatos99(jogos.filter((j) => !j.placar && Date.parse(j.hora) > agora), lista99, corrigirFut) : []} />}
         {erro &&<p role="alert" className="text-center text-destructive">{erro}</p>}
         {consulta.data?.aviso && <p role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-center text-sm text-amber-200">{consulta.data.aviso}</p>}
         {!jogos && !erro && <p className="animate-pulse text-center text-muted-foreground">Calculando probabilidades…</p>}

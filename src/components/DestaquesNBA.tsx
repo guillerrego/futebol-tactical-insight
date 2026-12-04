@@ -6,6 +6,7 @@ import { destaquesJogadoresNBA } from "@/lib/nba.functions";
 import { emLotes } from "@/lib/fonte-futebol";
 import { melhoresDestaquesNBA, MINUTOS_DESTAQUE_NBA, type DestaqueNBA } from "@/lib/nba-destaques";
 import { oddMinimaNBA } from "@/lib/nba-valor";
+import { useCalibracao } from "@/lib/use-calibracao";
 import type { JogoNBA } from "@/lib/nba";
 
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
@@ -16,6 +17,7 @@ export function DestaquesNBA({ jogos }: { jogos: JogoNBA[] }) {
   const [lista, setLista] = useState<Item[] | null>(null);
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const [erro, setErro] = useState("");
+  const cal = useCalibracao();
   const abertos = jogos.filter((j) => j.casa.id && j.fora.id && !j.encerrado && j.casa.placar === undefined && Date.parse(j.hora) > Date.now());
 
   async function calcular() {
@@ -49,7 +51,7 @@ export function DestaquesNBA({ jogos }: { jogos: JogoNBA[] }) {
             <p className="mt-1 flex flex-wrap gap-1">{d.motivos.map((m) => <span key={m} className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] text-foreground">{m}</span>)}</p>
           </div>
           <span className="flex items-center gap-2">
-            <span className="flex flex-col items-end"><Prob prob={d.prob} /><span className="text-[11px] text-muted-foreground">vale com odd ≥ {oddMinimaNBA(d.prob).toFixed(2).replace(".", ",")}</span></span>
+            <span className="flex flex-col items-end"><Prob prob={d.prob} /><span className="text-[11px] text-muted-foreground">vale com odd ≥ {oddMinimaNBA(cal.corrigir("nbaJogadores", d.prob)).toFixed(2).replace(".", ",")}</span>{cal.corrigir("nbaJogadores", d.prob) < d.prob - 0.9 && <span className="text-[11px] text-amber-200">real ~{Math.round(cal.corrigir("nbaJogadores", d.prob))}%</span>}</span>
             <BotaoCupom sel={{ fixture_id: Number(d.jogo.id), jogo: d.jogo.nome, mercado: `${d.jogador} · ${d.nome}`, probabilidade: d.prob }} />
           </span>
         </li>)}</ol>)}

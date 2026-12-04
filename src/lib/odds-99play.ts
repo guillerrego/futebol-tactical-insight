@@ -44,7 +44,9 @@ export function oddsDoJogo<T extends { casa: string; fora: string }>(lista: T[],
   return lista.find((o) => mesmoTime(o.casa, casa) && mesmoTime(o.fora, fora)) ?? null;
 }
 
-export type OportunidadeEV = { id: number; eventoId: number; jogo: string; resultado: string; prob: number; odd: number; ev: number };
+export type OportunidadeEV = { id: number; eventoId: number; jogo: string; resultado: string; prob: number; odd: number; ev: number;
+  /** Chance ajustada antes da correção pelo histórico (é a que vai para o histórico, para a calibração medir o modelo). */
+  probBruta?: number };
 type JogoEV = { id: number; casa: string; fora: string; placar?: string | null; percent: { casa: number; empate: number; fora: number }; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[] };
 /** Só entram na lista resultados com probabilidade estimada a partir de 70%. */
 export const PROB_MINIMA_EV = 70;
@@ -57,12 +59,13 @@ export const chanceDaCasa = (odd: number) => 100 / odd / 1.05;
 /** Mistura a chance do app com a da casa, reduzindo chances exageradas da fonte. */
 export const chanceAjustada = (prob: number, odd: number) => Math.round(PESO_APP_EV * prob + (1 - PESO_APP_EV) * chanceDaCasa(odd));
 /** EV+ = chance estimada × odd da 99play − 1 acima de zero, em todos os mercados com odd na 99play. */
-export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV[] {
-  return candidatos99(jogos, lista).filter((x) => x.prob >= PROB_MINIMA_EV && x.ev > 0).sort((a, b) => b.ev - a.ev);
+export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[], corrigir?: (prob: number) => number): OportunidadeEV[] {
+  return candidatos99(jogos, lista, corrigir).filter((x) => x.prob >= PROB_MINIMA_EV && x.ev > 0).sort((a, b) => b.ev - a.ev);
 }
 
 /** Todos os mercados do app com odd na 99play, já com a chance ajustada pela odd da casa (sem cortes de chance ou EV). */
-export function candidatos99(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV[] {
+/** `corrigir`: correção da chance pelo histórico de acertos (calibração), aplicada depois da mistura com a casa. */
+export function candidatos99(jogos: JogoEV[], lista: Odd99[], corrigir?: (prob: number) => number): OportunidadeEV[] {
   return jogos.flatMap((j) => {
     const o = j.placar ? null : oddsDoJogo(lista, j.casa, j.fora);
     if (!o) return [];
@@ -77,8 +80,9 @@ export function candidatos99(jogos: JogoEV[], lista: Odd99[]): OportunidadeEV[] 
       .filter(([nome, , od]) => od > 1 && !vistos.has(nome) && vistos.add(nome))
       .filter(([, prob, od]) => Math.abs(prob - chanceDaCasa(od)) <= DIFERENCA_MAXIMA_EV)
       .map(([resultado, p, od]) => {
-        const prob = chanceAjustada(p, od);
-        return { id: j.id, eventoId: o.eventoId, jogo: `${j.casa} × ${j.fora}`, resultado, prob, odd: od, ev: Math.round((prob / 100 * od - 1) * 100) };
+        const probBruta = chanceAjustada(p, od);
+        const prob = corrigir ? Math.round(corrigir(probBruta)) : probBruta;
+        return { id: j.id, eventoId: o.eventoId, jogo: `${j.casa} × ${j.fora}`, resultado, prob, odd: od, ev: Math.round((prob / 100 * od - 1) * 100), probBruta };
       });
   });
 }

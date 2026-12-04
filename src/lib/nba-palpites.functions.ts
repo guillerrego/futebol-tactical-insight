@@ -21,7 +21,10 @@ export const registrarPalpitesNBA = createServerFn({ method: "POST" })
   });
 
 /** Histórico público dos palpites, conferido com o placar final da ESPN. */
-export const historicoPalpitesNBA = createServerFn({ method: "GET" }).handler(async (): Promise<PalpiteNBAConferido[]> => {
+export const historicoPalpitesNBA = createServerFn({ method: "GET" }).handler(() => carregarHistoricoPalpitesNBA());
+
+/** Histórico dos totais da NBA conferido (também usado pela calibração no servidor). */
+export async function carregarHistoricoPalpitesNBA(): Promise<PalpiteNBAConferido[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { totaisFinaisNBA } = await import("./nba.server");
   const lista: PalpiteNBA[] = [];
@@ -40,4 +43,4 @@ export const historicoPalpitesNBA = createServerFn({ method: "GET" }).handler(as
     const total = totais[p.id];
     return total === undefined ? p : conferirPalpiteNBA(p, total);
   }).sort((a, b) => b.hora.localeCompare(a.hora));
-});
+}

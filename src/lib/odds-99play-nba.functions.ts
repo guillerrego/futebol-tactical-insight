@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
+import { mesmoTime } from "./odds-99play";
 import { lerPontosTimes99, lerTotalNBA99, lerVariacoesTotalNBA99, type EventoNBA99, type TotalNBA99 } from "./odds-99play-nba";
 
 const API = "https://sports.multiplas.dev/api/v2";
@@ -44,5 +45,24 @@ export async function carregarTotaisNBA99(): Promise<{ totais: TotalNBA99[]; lid
     }));
     const agora = new Date().toISOString();
     await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: totais as unknown as Json, atualizado_em: agora });
+    await guardarFechamentoNBA(totais, agora).catch((e) => console.error("Fechamento 99play NBA", e));
     return { totais, lidoEm: agora };
+}
+
+/**
+ * Odd de fechamento (CLV) da NBA: para cada jogo do placar da ESPN (hoje e amanhã, horário de Brasília) que
+ * ainda não começou, guarda as linhas lidas da 99play (`fecha99-nba:{espnId}`); a última antes do início vale.
+ */
+async function guardarFechamentoNBA(totais: TotalNBA99[], agora: string) {
+  const { placarNBA } = await import("./nba-jogadores.server");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const hoje = Date.now() - 3 * 3600_000;
+  const datas = [0, 1].map((d) => new Date(hoje + d * 86_400_000).toISOString().slice(0, 10));
+  const jogos = (await Promise.all(datas.map((d) => placarNBA(d).catch(() => [])))).flat();
+  const linhas = jogos.flatMap((j) => {
+    if (j.iniciado || !(Date.parse(j.hora) > Date.now())) return [];
+    const t = totais.find((o) => (mesmoTime(o.casa, j.casa) && mesmoTime(o.fora, j.fora)) || (mesmoTime(o.casa, j.fora) && mesmoTime(o.fora, j.casa)));
+    return t ? [{ chave: `fecha99-nba:${j.eventoId}`, resposta: { total: t, hora: j.hora, lidoEm: agora } as unknown as Json, atualizado_em: agora }] : [];
+  });
+  if (linhas.length) await supabaseAdmin.from("analises_futebol_cache").upsert(linhas);
 }

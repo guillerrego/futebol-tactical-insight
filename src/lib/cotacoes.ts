@@ -13,7 +13,7 @@ const naFaixa = (odd: number) => odd >= ODD_MIN_COTACAO - 1e-9 && odd <= ODD_MAX
 /** Jogo único: seleções com odd na faixa, chance alta, uma por jogo, da maior chance para a menor. */
 export function cotacoesSimples(cands: OportunidadeEV[], limite = 3): OportunidadeEV[] {
   const vistos = new Set<number>();
-  return cands.filter((c) => naFaixa(c.odd) && c.prob >= PROB_MIN_COTACAO)
+  return cands.filter((c) => naFaixa(c.odd) && c.prob >= PROB_MIN_COTACAO && c.ev > 0)
     .sort((a, b) => b.prob - a.prob || b.ev - a.ev)
     .filter((c) => !vistos.has(c.id) && (vistos.add(c.id), true))
     .slice(0, limite);
@@ -32,7 +32,9 @@ export function cotacoesDupla(cands: OportunidadeEV[], limite = 2): DuplaCotacao
     const odd = Math.round(a.odd * b.odd * 100) / 100;
     if (!naFaixa(odd)) continue;
     const prob = Math.round(a.prob * b.prob / 10) / 10;
-    duplas.push({ pernas: [a, b], odd, prob, ev: Math.round((prob / 100 * odd - 1) * 100) });
+    const ev = Math.round((prob / 100 * odd - 1) * 100);
+    if (ev <= 0) continue; // só EV+ (pedido do usuário)
+    duplas.push({ pernas: [a, b], odd, prob, ev });
   }
   // As melhores duplas sem repetir jogo entre elas.
   const usados = new Set<number>();

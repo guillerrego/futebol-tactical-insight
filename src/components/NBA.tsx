@@ -21,6 +21,7 @@ import { CombinadaNBA } from "@/components/CombinadaNBA";
 import { BotaoCupom } from "@/components/BotaoCupom";
 import { SeloValorNBA } from "@/components/SeloValorNBA";
 import { valorNBA } from "@/lib/nba-valor";
+import { useCalibracao } from "@/lib/use-calibracao";
 
 const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 
@@ -67,7 +68,8 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
   const lista = t.data && "totais" in t.data ? oportunidadesTotalNBA(jogos, t.data.totais) : [];
   const porTime = t.data && "totais" in t.data ? oportunidadesPontosTimeNBA(jogos, t.data.totais) : [];
   // Na tela só as linhas EV+ (pedido do usuário); o histórico continua guardando todas as de 70%+.
-  const ev = <T extends { prob: number; odd: number }>(xs: T[]) => xs.filter((o) => valorNBA(o.prob, o.odd).ev > 0);
+  const cal = useCalibracao();
+  const ev = <T extends { prob: number; odd: number }>(xs: T[]) => xs.filter((o) => valorNBA(cal.corrigir("nbaTotais", o.prob), o.odd).ev > 0);
   const listaEV = ev(lista), porTimeEV = ev(porTime);
   const gravar = useServerFn(registrarPalpitesNBA);
   const assinatura = lista.map((o) => `${o.id}:${o.resultado}`).join("|");

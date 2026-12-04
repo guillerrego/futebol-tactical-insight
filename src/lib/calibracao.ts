@@ -57,3 +57,29 @@ export function analiseApostas(apostas: { probabilidade: number; odd: number; va
     lucroEsperado: Math.round(esperado),
   };
 }
+
+/** Tabelas de calibração por tipo de palpite, calculadas no servidor com o histórico conferido. */
+export type CategoriaCalibracao = "nbaJogadores" | "nbaTotais" | "futebol";
+export type TabelasCalibracao = Record<CategoriaCalibracao, FaixaCalibracao[]>;
+/** Peso da amostra: com N palpites na faixa, vale N/(N+PESO) da diferença medida. */
+export const PESO_CALIBRACAO = 50;
+/** Correção para cima limitada: o app só ganha confiança devagar. */
+export const SUBIDA_MAXIMA_CALIBRACAO = 3;
+
+/**
+ * Chance corrigida pelo que o app acertou de verdade na faixa (70%+): soma a diferença real − prometido,
+ * encolhida pelo tamanho da amostra. Abaixo de 70% ou sem dados, devolve a chance original.
+ */
+export function chanceCorrigida(prob: number, faixas: FaixaCalibracao[] | undefined): number {
+  const f = faixas?.find((x) => prob >= x.de && prob < x.ate);
+  if (!f || f.diferenca === null || !f.palpites) return prob;
+  const ajuste = Math.min(SUBIDA_MAXIMA_CALIBRACAO, f.diferenca * f.palpites / (f.palpites + PESO_CALIBRACAO));
+  return Math.round(Math.min(99, Math.max(1, prob + ajuste)) * 10) / 10;
+}
+
+/** Qual tabela vale para uma seleção: pelo id do jogo (ESPN = NBA) e pelo nome do mercado (jogador × pontos). */
+export function categoriaDaSelecao(fixtureId: number, mercado: string): CategoriaCalibracao {
+  const nba = fixtureId === 2 || fixtureId >= 100_000_000;
+  if (!nba) return "futebol";
+  return /[·:]\s*\d+\+\s*\S/.test(mercado) ? "nbaJogadores" : "nbaTotais";
+}

@@ -98,3 +98,36 @@ async function liquidarPendentes(supabase: any, apostas: any[]) {
     if (!error) a.status = st;
   }
 }
+
+/**
+ * Odd de fechamento (CLV) das suas apostas simples: a última odd da 99play guardada antes do início do jogo
+ * (futebol `fecha99:{fixture}`, NBA `fecha99-nba:{espnId}`). `final` = o jogo já começou (é mesmo o fechamento).
+ */
+export const fechamentoApostas = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<Record<string, { odd: number; final: boolean }>> => {
+    const { data } = await context.supabase.from("apostas").select("id, fixture_id, mercado, pernas").eq("user_id", context.userId)
+      .is("pernas", null).order("criado_em", { ascending: false }).limit(500);
+    const simples = (data ?? []).filter((a) => a.fixture_id > 2);
+    if (!simples.length) return {};
+    const { esporteDoJogo } = await import("./esporte-aposta");
+    const chave = (f: number) => (esporteDoJogo(f) === "nba" ? `fecha99-nba:${f}` : `fecha99:${f}`);
+    const chaves = [...new Set(simples.map((a) => chave(a.fixture_id)))];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const snaps = new Map<string, unknown>();
+    for (let i = 0; i < chaves.length; i += 100) {
+      const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", chaves.slice(i, i + 100));
+      for (const r of rows ?? []) snaps.set(r.chave, r.resposta);
+    }
+    const { oddFechamentoFutebol, oddFechamentoNBA } = await import("./clv");
+    type Fut = import("./clv").FechamentoFutebol; type Nba = import("./clv").FechamentoNBA;
+    const out: Record<string, { odd: number; final: boolean }> = {};
+    for (const a of simples) {
+      const s = snaps.get(chave(a.fixture_id));
+      if (!s) continue;
+      const nba = esporteDoJogo(a.fixture_id) === "nba";
+      const odd = nba ? oddFechamentoNBA(a.mercado, (s as Nba).total) : oddFechamentoFutebol(a.mercado, s as Fut);
+      if (odd && odd > 1) out[a.id] = { odd, final: Date.parse((s as Fut | Nba).hora) <= Date.now() };
+    }
+    return out;
+  });

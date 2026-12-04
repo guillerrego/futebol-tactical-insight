@@ -17,7 +17,7 @@ async function json<T>(url: string): Promise<T | null> {
 
 export const buscarOdds99 = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ jogos: z.array(z.object({ casa: z.string().max(80), fora: z.string().max(80) })).max(150), forcar: z.boolean().optional() }))
+  .inputValidator(z.object({ jogos: z.array(z.object({ casa: z.string().max(80), fora: z.string().max(80), fixture: z.number().int().positive().optional() })).max(150), forcar: z.boolean().optional() }))
   .handler(async ({ data }): Promise<{ odds: Odd99[]; lidoEm: string } | { erro: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const ler = async <T,>(chave: string, criar: () => Promise<T | null>, prazo = PRAZO_MS): Promise<T | null> => {
@@ -60,5 +60,28 @@ export const buscarOdds99 = createServerFn({ method: "POST" })
         if (o) odds.push({ ...o, eventoId: id });
       }
     }));
+    await guardarFechamento99(supabaseAdmin, data.jogos, odds).catch((e) => console.error("Fechamento 99play", e));
     return { odds, lidoEm: new Date().toISOString() };
   });
+
+/**
+ * Odd de fechamento (CLV): guarda as odds lidas de cada jogo enquanto ele não começou (`fecha99:{fixture}`),
+ * sobrescrevendo a cada leitura; a última antes do início fica como fechamento. O horário vem de `previsoes`.
+ */
+async function guardarFechamento99(
+  admin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"],
+  jogos: { casa: string; fora: string; fixture?: number | undefined }[], odds: Odd99[],
+) {
+  const comId = jogos.filter((j): j is typeof j & { fixture: number } => typeof j.fixture === "number");
+  if (!comId.length || !odds.length) return;
+  const { data: prev } = await admin.from("previsoes").select("fixture_id, hora").in("fixture_id", comId.map((j) => j.fixture));
+  const hora = new Map((prev ?? []).map((p) => [p.fixture_id, p.hora]));
+  const agora = new Date().toISOString();
+  const linhas = comId.flatMap((j) => {
+    const h = hora.get(j.fixture);
+    const o = oddsDoJogo(odds, j.casa, j.fora);
+    if (!h || !o || Date.parse(h) <= Date.now()) return [];
+    return [{ chave: `fecha99:${j.fixture}`, resposta: { casa: j.casa, fora: j.fora, hora: h, odds: o, lidoEm: agora } as unknown as Json, atualizado_em: agora }];
+  });
+  if (linhas.length) await admin.from("analises_futebol_cache").upsert(linhas);
+}

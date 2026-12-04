@@ -7,6 +7,7 @@ import { jogadoresNBA } from "@/lib/nba.functions";
 import { LIMITE_JOGADOR_NBA, ULTIMOS_JOGADOR_NBA } from "@/lib/nba-jogadores";
 import type { JogoNBA } from "@/lib/nba";
 import { ajusteDeRisco, oddMinimaNBA } from "@/lib/nba-valor";
+import { useCalibracao } from "@/lib/use-calibracao";
 
 const INICIAL = 12;
 const decimal = (n: number) => n.toFixed(1).replace(".", ",");
@@ -15,6 +16,7 @@ const decimal = (n: number) => n.toFixed(1).replace(".", ",");
 export function JogadoresNBA({ j }: { j: JogoNBA }) {
   const [aberto, setAberto] = useState(false);
   const [todos, setTodos] = useState(false);
+  const cal = useCalibracao();
   const pode = Boolean(j.casa.id && j.fora.id) && !j.encerrado && j.casa.placar === undefined;
   const q = useQuery({
     queryKey: ["nba", "jogadores", j.id],
@@ -47,7 +49,7 @@ export function JogadoresNBA({ j }: { j: JogoNBA }) {
             {m.ajustes?.length ? <p className="mt-1 flex flex-wrap gap-1">{m.ajustes.map((a) => <span key={a} className={`rounded px-1.5 py-0.5 text-[11px] ${ajusteDeRisco(a) ? "bg-amber-500/20 font-semibold text-amber-200" : "bg-accent/15 text-foreground"}`}>{ajusteDeRisco(a) ? `⚠ ${a}` : a}</span>)}</p> : null}
             {m.setenta && <p className="text-xs text-muted-foreground">70% da média pela minutagem (~{Math.round(m.setenta.minutos)} min, média ajustada {decimal(m.setenta.mediaAjustada)}): <strong className="text-foreground">{m.setenta.linha}+</strong> · {m.setenta.amostraPequena ? <>poucos jogos com {m.setenta.faixa[0]}–{m.setenta.faixa[1]} min, usando a temporada: {m.setenta.temporada.acertos}/{m.setenta.temporada.jogos}</> : <>em jogos com {m.setenta.faixa[0]}–{m.setenta.faixa[1]} min: {m.setenta.temporada.acertos}/{m.setenta.temporada.jogos}</>} · <Prob prob={m.setenta.prob} /></p>}
           </div>
-          <span className="flex items-center gap-2"><span className="flex flex-col items-end"><Prob prob={m.prob} /><span className="text-[11px] text-muted-foreground" title="Abaixo dessa odd a casa paga menos do que a chance vale">vale com odd ≥ {oddMinimaNBA(m.prob).toFixed(2).replace(".", ",")}</span></span><BotaoCupom sel={{ fixture_id: Number(j.id), jogo: `${j.fora.nome} @ ${j.casa.nome}`, mercado: `${m.jogador} · ${m.nome}`, probabilidade: m.prob }} /></span>
+          <span className="flex items-center gap-2"><span className="flex flex-col items-end"><Prob prob={m.prob} /><span className="text-[11px] text-muted-foreground" title="Abaixo dessa odd a casa paga menos do que a chance vale">vale com odd ≥ {oddMinimaNBA(cal.corrigir("nbaJogadores", m.prob)).toFixed(2).replace(".", ",")}</span>{cal.corrigir("nbaJogadores", m.prob) < m.prob - 0.9 && <span className="text-[11px] text-amber-200" title="Corrigida pelo que os palpites de jogadores acertaram de verdade nesta faixa">real ~{Math.round(cal.corrigir("nbaJogadores", m.prob))}%</span>}</span><BotaoCupom sel={{ fixture_id: Number(j.id), jogo: `${j.fora.nome} @ ${j.casa.nome}`, mercado: `${m.jogador} · ${m.nome}`, probabilidade: m.prob }} /></span>
         </li>)}</ul>
         {lista.length > INICIAL && <Button size="sm" variant="ghost" className="mt-1" onClick={() => setTodos(!todos)}>{todos ? "Mostrar menos" : `Ver todos (${lista.length})`}</Button>}
         <p className="mt-2 text-xs text-muted-foreground">Sem odds da casa para jogadores: confira a linha na 99play e só aposte se a odd for igual ou maior que a do "vale com odd ≥". Sem garantia de acerto.</p>

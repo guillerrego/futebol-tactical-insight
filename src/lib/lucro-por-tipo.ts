@@ -20,17 +20,24 @@ export function tipoMercadoNBA(mercado: string, pernas?: unknown): TipoMercadoNB
   return "Outros";
 }
 
-export type LinhaLucroTipo = { tipo: TipoMercadoNBA; resolvidas: number; ganhou: number; acerto: number; apostado: number; lucro: number; roi: number };
+export type LinhaLucroTipo = { tipo: string; resolvidas: number; ganhou: number; acerto: number; apostado: number; lucro: number; roi: number };
 
 /**
  * Agrupa apostas resolvidas (ganhou/perdeu; anuladas e pendentes ficam de fora) por tipo.
  * Valores em centavos. Ordena do maior lucro para o menor, para o que dá prejuízo ficar no fim.
  */
-export function lucroPorTipoNBA(apostas: { mercado: string; pernas?: unknown; odd: number; valor: number; status: string }[]): LinhaLucroTipo[] {
-  const grupos = new Map<TipoMercadoNBA, LinhaLucroTipo>();
+export function lucroPorTipoNBA(apostas: ApostaTipo[]): LinhaLucroTipo[] {
+  return lucroPorTipo(apostas, tipoMercadoNBA);
+}
+
+type ApostaTipo = { mercado: string; pernas?: unknown; odd: number; valor: number; status: string };
+
+/** Mesmo agrupamento com outra regra de tipo (futebol). */
+export function lucroPorTipo(apostas: ApostaTipo[], classificar: (mercado: string, pernas?: unknown) => string): LinhaLucroTipo[] {
+  const grupos = new Map<string, LinhaLucroTipo>();
   for (const a of apostas) {
     if (a.status !== "ganhou" && a.status !== "perdeu") continue;
-    const tipo = tipoMercadoNBA(a.mercado, a.pernas);
+    const tipo = classificar(a.mercado, a.pernas);
     const g = grupos.get(tipo) ?? { tipo, resolvidas: 0, ganhou: 0, acerto: 0, apostado: 0, lucro: 0, roi: 0 };
     g.resolvidas++;
     g.apostado += a.valor;
@@ -40,4 +47,23 @@ export function lucroPorTipoNBA(apostas: { mercado: string; pernas?: unknown; od
   return [...grupos.values()].map((g) => ({
     ...g, acerto: Math.round(g.ganhou / g.resolvidas * 1000) / 10, roi: g.apostado ? Math.round(g.lucro / g.apostado * 1000) / 10 : 0,
   })).sort((a, b) => b.lucro - a.lucro);
+}
+
+/**
+ * Tipo do mercado de futebol pelo nome que o app gera (o mesmo da conferência automática). Sem os nomes dos
+ * times: "Flamengo ou empate" é chance dupla, "Flamengo: Mais de 0.5 gols" é gols de time.
+ */
+export function tipoMercadoFutebol(mercado: string, pernas?: unknown): string {
+  if (Array.isArray(pernas) && pernas.length > 1) return "Múltiplas";
+  const m = mercado.trim();
+  if (/^.+: (Mais|Menos) de [\d.]+ gols$/.test(m)) return "Gols de time";
+  if (/^Mais de [\d.]+ gols$/.test(m)) return "Gols do jogo · mais de";
+  if (/^Menos de [\d.]+ gols$/.test(m)) return "Gols do jogo · menos de";
+  if (/^Ambos marcam/i.test(m)) return "Ambos marcam";
+  if (/^Vitória /.test(m)) return "Vitória";
+  if (m === "Empate") return "Empate";
+  if (/ ou empate$/.test(m) || /\(sem empate\)$/.test(m)) return "Chance dupla";
+  if (/^Handicap /.test(m)) return "Handicap";
+  if (/ (não )?marca( 2\+)?$/.test(m)) return "Time marca / não marca";
+  return "Outros";
 }
