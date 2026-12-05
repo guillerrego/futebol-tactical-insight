@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Prob } from "@/components/Prob";
@@ -30,14 +30,14 @@ export function PalpitesDoDia() {
   const navegar = useNavigate();
   const levar = (p: PalpiteDiaConferido) => {
     cupom.adicionar(p.pernas.map((x) => ({ fixture_id: x.fixture, jogo: x.jogo, mercado: x.mercado, probabilidade: Math.round(x.chance) })));
-    const esportes = new Set(p.pernas.map((x) => x.esporte));
-    void navegar({ to: "/apostas", search: esportes.size === 1 ? { esporte: [...esportes][0]! } : {} });
+    void navegar({ to: "/apostas", search: { origem: "dia" } });
   };
   const lista = q.data?.palpites ?? [];
   const resolvidos = lista.filter((p) => p.resultado === "ganhou" || p.resultado === "perdeu");
   return <div>
     <p className="mb-2 text-center text-muted-foreground">Só 4 palpites por dia, futebol e NBA juntos: <strong className="text-foreground">2 simples</strong> e <strong className="text-foreground">2 múltiplas</strong> de 2 ou 3 jogos, todas com odd entre <strong className="text-foreground">1,45 e 1,65</strong>, escolhidas pela maior chance de bater.</p>
     <p className="mb-4 text-center text-xs text-muted-foreground">Chance = modelo do app + confrontos diretos + correção pelo histórico de acertos, misturada com a chance da odd da 99play. Só entra o que tem valor (EV+). Os palpites de cada dia ficam fixos depois de saírem.</p>
+    <p className="mb-3 text-center text-sm"><Link to="/apostas" search={{ origem: "dia" }} className="text-accent underline">Minhas apostas do 4 do dia →</Link></p>
     <div className="mb-4 flex items-center justify-center gap-2">
       <label className="text-xs text-muted-foreground">Data <Input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} className="inline-block w-auto" /></label>
       {data !== hojeBRT() && <Button size="sm" variant="outline" onClick={() => setData(hojeBRT())}>Hoje</Button>}

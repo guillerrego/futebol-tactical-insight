@@ -200,3 +200,13 @@ export function resumoPalpitesDia(palpites: { tipo: "simples" | "multipla"; odd:
   };
   return [linha("Geral", palpites), linha("Simples", palpites.filter((p) => p.tipo === "simples")), linha("Múltiplas", palpites.filter((p) => p.tipo === "multipla"))];
 }
+
+/** Chave das seleções de um palpite ou aposta (jogo + mercado de cada perna, em ordem), para reconhecer apostas do 4 do dia. */
+export function chaveSelecoes(pernas: { fixture: number; mercado: string }[]): string {
+  return pernas.map((p) => `${p.fixture}|${p.mercado.trim().toLowerCase()}`).sort().join("§");
+}
+/** Chave de uma aposta registrada (simples ou múltipla). */
+export function chaveAposta(a: { fixture_id: number; mercado: string; pernas?: unknown }): string {
+  const ps = Array.isArray(a.pernas) ? (a.pernas as { fixture_id?: unknown; mercado?: unknown }[]) : null;
+  return chaveSelecoes(ps?.length ? ps.map((p) => ({ fixture: Number(p.fixture_id), mercado: String(p.mercado ?? "") })) : [{ fixture: Number(a.fixture_id), mercado: a.mercado }]);
+}

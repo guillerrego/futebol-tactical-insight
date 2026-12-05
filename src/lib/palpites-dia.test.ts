@@ -87,3 +87,13 @@ describe("estatísticas do 4 do dia", () => {
     expect(r[2]).toMatchObject({ nome: "Múltiplas", ganhou: 1, resolvidos: 1, lucro: 0.5 });
   });
 });
+
+describe("apostas do 4 do dia", () => {
+  it("reconhece simples e múltipla pelas seleções, em qualquer ordem", async () => {
+    const { chaveAposta, chaveSelecoes } = await import("./palpites-dia");
+    const palpite = chaveSelecoes([{ fixture: 5, mercado: "Mais de 1.5 gols" }, { fixture: 401000001, mercado: "Mais de 210.5 pontos" }]);
+    expect(chaveAposta({ fixture_id: 0, mercado: "Múltipla", pernas: [{ fixture_id: 401000001, mercado: "Mais de 210.5 pontos" }, { fixture_id: 5, mercado: "Mais de 1.5 gols" }] })).toBe(palpite);
+    expect(chaveAposta({ fixture_id: 5, mercado: "Mais de 1.5 gols", pernas: null })).toBe(chaveSelecoes([{ fixture: 5, mercado: "Mais de 1.5 gols" }]));
+    expect(chaveAposta({ fixture_id: 0, mercado: "Múltipla", pernas: [{ fixture_id: 5, mercado: "Mais de 1.5 gols" }] })).not.toBe(palpite);
+  });
+});

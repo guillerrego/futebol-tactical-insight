@@ -14,13 +14,15 @@ import { analiseApostas } from "@/lib/calibracao";
 import { lucroPorTipo, lucroPorTipoNBA, tipoMercadoFutebol } from "@/lib/lucro-por-tipo";
 import { clvPct, resumoCLV } from "@/lib/clv";
 import { useCalibracao } from "@/lib/use-calibracao";
+import { historicoPalpitesDia, palpitesDoDia } from "@/lib/palpites-dia.functions";
+import { chaveAposta, chaveSelecoes } from "@/lib/palpites-dia";
 import { valorSugerido } from "@/lib/stake";
 
 const CHAVE_BANCA = "craque-banca";
 function lerBanca() { try { return localStorage.getItem(CHAVE_BANCA) ?? ""; } catch { return ""; } }
 function salvarBanca(v: string) { try { localStorage.setItem(CHAVE_BANCA, v); } catch { /* navegador sem armazenamento */ } }
 
-type Busca = { jogo?: string; mercado?: string; prob?: number; fixture?: number; esporte?: Esporte };
+type Busca = { jogo?: string; mercado?: string; prob?: number; fixture?: number; esporte?: Esporte; origem?: "dia" };
 
 export const Route = createFileRoute("/apostas")({
   validateSearch: (s: Record<string, unknown>): Busca => {
@@ -33,6 +35,7 @@ export const Route = createFileRoute("/apostas")({
     if (prob !== undefined && prob <= 100) out.prob = prob;
     if (fixture !== undefined && Number.isInteger(fixture)) out.fixture = fixture;
     if (s["esporte"] === "futebol" || s["esporte"] === "nba") out.esporte = s["esporte"];
+    if (s["origem"] === "dia") out.origem = "dia";
     return out;
   },
   head: () => ({ meta: [{ title: "Minhas apostas — Craque IA" }, { name: "description", content: "Registro das suas apostas com a odd real, lucro, ROI e comparação com a chance do app." }] }),
@@ -44,11 +47,11 @@ const decimal = (n: number, casas = 2) => n.toFixed(casas).replace(".", ",");
 
 function PaginaApostas() {
   const { userId, carregando } = useContaApostas();
-  const { esporte } = Route.useSearch();
+  const { esporte, origem } = Route.useSearch();
   return <main className="mx-auto max-w-3xl px-4 py-8">
     <header className="mb-6 text-center">
-      <Link to="/" search={esporte === "nba" ? { aba: "nba" } : {}} className="font-display text-sm tracking-[0.3em] text-accent">← CRAQUE IA</Link>
-      <h1 className="mt-2 font-display text-4xl text-foreground">Minhas apostas{esporte === "futebol" ? " · ⚽ Futebol" : esporte === "nba" ? " · 🏀 NBA" : ""}</h1>
+      <Link to="/" search={origem === "dia" ? { aba: "dia" } : esporte === "nba" ? { aba: "nba" } : {}} className="font-display text-sm tracking-[0.3em] text-accent">← CRAQUE IA</Link>
+      <h1 className="mt-2 font-display text-4xl text-foreground">Minhas apostas{origem === "dia" ? " · 🎯 4 do dia" : esporte === "futebol" ? " · ⚽ Futebol" : esporte === "nba" ? " · 🏀 NBA" : ""}</h1>
       <p className="mt-1 text-sm text-muted-foreground">Registre a odd que você realmente pegou e veja se o método dá lucro de verdade.</p>
     </header>
     {carregando ? <p className="text-center text-muted-foreground">Conferindo sua conta…</p>
@@ -118,11 +121,19 @@ function Conteudo() {
   const remover = useMutation({ mutationFn: (id: string) => excluir({ data: { id } }), onSettled: () => { setApagar(null); void atualizar(); } });
 
   const todasApostas = q.data ?? [];
-  const apostas = todasApostas.filter((x) => apostaNoEsporte(x, filtro));
+  // "4 do dia": só as apostas cujas seleções são exatamente as de um palpite do 4 do dia (qualquer data).
+  const doDia = busca.origem === "dia";
+  const lerHist = useServerFn(historicoPalpitesDia), lerHoje = useServerFn(palpitesDoDia);
+  const hojeBRT = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const qHist = useQuery({ queryKey: ["dia4", "historico"], queryFn: () => lerHist(), enabled: doDia, refetchInterval: 5 * 60_000 });
+  const qHoje = useQuery({ queryKey: ["dia4", "hoje-chaves", hojeBRT], queryFn: () => lerHoje({ data: { data: hojeBRT } }), enabled: doDia, refetchInterval: 2 * 60_000 });
+  const chavesDia = new Set([...(qHist.data?.dias.flatMap((d) => d.palpites) ?? []), ...(qHoje.data?.palpites ?? [])].map((p) => chaveSelecoes(p.pernas)));
+  const apostas = doDia ? todasApostas.filter((x) => chavesDia.has(chaveAposta(x))) : todasApostas.filter((x) => apostaNoEsporte(x, filtro));
   const a = analiseApostas(apostas.map((x) => ({ probabilidade: x.probabilidade, odd: x.odd, valor: resultadoAposta(x).valor, status: x.status })));
   const pendentes = apostas.filter((x) => x.status === "pendente");
   const paraTipo = apostas.map((x) => ({ mercado: x.mercado, pernas: x.pernas, odd: x.odd, valor: resultadoAposta(x).valor, status: x.status }));
-  const porTipo = filtro === "nba" ? lucroPorTipoNBA(paraTipo) : filtro === "futebol" ? lucroPorTipo(paraTipo, tipoMercadoFutebol) : [];
+  const porTipo = doDia ? lucroPorTipo(paraTipo, (_m, pernas) => (Array.isArray(pernas) && pernas.length > 1 ? "Múltiplas" : "Simples"))
+    : filtro === "nba" ? lucroPorTipoNBA(paraTipo) : filtro === "futebol" ? lucroPorTipo(paraTipo, tipoMercadoFutebol) : [];
   const fech = qFech.data ?? {};
   const clvs = apostas.flatMap((x) => { const f = fech[x.id]; return f?.final ? [clvPct(x.odd, f.odd)] : []; });
   const rClv = resumoCLV(clvs);
@@ -198,7 +209,7 @@ function Conteudo() {
         </section>}
 
         <section>
-          <h2 className="mb-2 font-semibold text-foreground">{filtro === "futebol" ? "Apostas de futebol" : filtro === "nba" ? "Apostas de NBA" : "Todas as apostas"} ({apostas.length}){pendentes.length ? ` · ${pendentes.length} pendentes` : ""}</h2>
+          <h2 className="mb-2 font-semibold text-foreground">{doDia ? "Apostas do 4 do dia" : filtro === "futebol" ? "Apostas de futebol" : filtro === "nba" ? "Apostas de NBA" : "Todas as apostas"} ({apostas.length}){pendentes.length ? ` · ${pendentes.length} pendentes` : ""}</h2>
           {apostas.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma aposta registrada ainda.</p>
             : <ul className="divide-y divide-border rounded-xl border border-border bg-card">{apostas.map((x) => {
               const r = resultadoAposta(x);

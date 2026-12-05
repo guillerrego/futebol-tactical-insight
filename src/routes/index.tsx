@@ -59,7 +59,7 @@ function Index() {
           </section>
         )}
       </div>
-      <CupomFlutuante esporte={aba === "nba" ? "nba" : "futebol"} />
+      {aba === "dia" ? <CupomFlutuante origem="dia" /> : <CupomFlutuante esporte={aba === "nba" ? "nba" : "futebol"} />}
     </main>
   );
 }
