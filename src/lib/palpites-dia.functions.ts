@@ -40,6 +40,7 @@ export const palpitesDoDia = createServerFn({ method: "GET" })
         aviso = "Não foi possível ler todas as fontes agora. Tente de novo em alguns minutos.";
       }
     }
+    if (data.data >= hojeBRT()) palpites = await completarEvento99(palpites).catch(() => palpites);
     return { palpites: await conferir(palpites, supabaseAdmin), geradoEm, ...(aviso ? { aviso } : {}) };
   });
 
@@ -64,6 +65,24 @@ export const historicoPalpitesDia = createServerFn({ method: "GET" })
     await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
     return out;
   });
+
+/** Palpites guardados antes do botão da 99play não têm o id do jogo na casa: procura pelos nomes dos times (listas em cache). */
+async function completarEvento99(palpites: PalpiteDia[]): Promise<PalpiteDia[]> {
+  const faltam = palpites.flatMap((p) => p.pernas).filter((x) => !x.evento99 && Date.parse(x.hora) > Date.now());
+  if (!faltam.length) return palpites;
+  const { oddsDoJogo, mesmoTime } = await import("./odds-99play");
+  const fut = faltam.filter((x) => x.esporte === "futebol").map((x) => { const [casa = "", fora = ""] = x.jogo.split(" × "); return { casa, fora, fixture: x.fixture }; });
+  const [o, t] = await Promise.all([
+    fut.length ? import("./odds-99play.functions").then((m) => m.carregarOdds99({ jogos: fut })) : null,
+    faltam.some((x) => x.esporte === "nba") ? import("./odds-99play-nba.functions").then((m) => m.carregarTotaisNBA99()) : null,
+  ]);
+  return palpites.map((p) => ({ ...p, pernas: p.pernas.map((x) => {
+    if (x.evento99) return x;
+    if (x.esporte === "futebol" && o && "odds" in o) { const [casa = "", fora = ""] = x.jogo.split(" × "); const e = oddsDoJogo(o.odds, casa, fora); return e ? { ...x, evento99: e.eventoId } : x; }
+    if (x.esporte === "nba" && t && "totais" in t) { const [fora = "", casa = ""] = x.jogo.split(" @ "); const e = t.totais.find((z) => (mesmoTime(z.casa, casa) && mesmoTime(z.fora, fora)) || (mesmoTime(z.casa, fora) && mesmoTime(z.fora, casa))); return e ? { ...x, evento99: e.eventoId } : x; }
+    return x;
+  }) }));
+}
 
 async function montar(data: string, existentes: PalpiteDia[]): Promise<PalpiteDia[]> {
   const agora = Date.now() + 10 * 60_000; // só jogos que começam daqui a 10 minutos ou mais

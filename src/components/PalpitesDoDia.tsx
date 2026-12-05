@@ -9,6 +9,7 @@ import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { useCupom } from "@/lib/cupom";
 import { historicoPalpitesDia, palpitesDoDia, type PalpiteDiaConferido, type ResultadoDia } from "@/lib/palpites-dia.functions";
 import { resumoPalpitesDia } from "@/lib/palpites-dia";
+import { linkEvento99 } from "@/lib/odds-99play";
 
 const hojeBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 const hora = (h: string) => new Date(h).toLocaleString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
@@ -56,7 +57,8 @@ export function PalpitesDoDia() {
             <ul className="mt-2 divide-y divide-border">{p.pernas.map((x) => <li key={`${x.esporte}-${x.fixture}-${x.mercado}`} className="py-2 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-foreground">{x.esporte === "nba" ? "🏀" : "⚽"} <strong>{x.mercado}</strong></span>
-                <span className="flex items-center gap-2 text-xs text-muted-foreground">odd {odd(x.odd)} · {Math.round(x.chance)}%{p.pernas.length > 1 && <Selo r={x.resultado} />}</span>
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">odd {odd(x.odd)} · {Math.round(x.chance)}%{p.pernas.length > 1 && <Selo r={x.resultado} />}
+                  {x.evento99 && x.resultado === null && <a href={linkEvento99(x.evento99)} target="_blank" rel="noreferrer" className="rounded-md bg-primary px-2 py-1 text-[11px] font-semibold text-primary-foreground hover:opacity-90">Abrir na 99play ↗</a>}</span>
               </div>
               <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)}{x.confronto ? ` · ${x.confronto}` : " · sem confrontos diretos recentes"}</p>
             </li>)}</ul>
