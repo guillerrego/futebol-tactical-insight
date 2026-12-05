@@ -60,3 +60,35 @@ export function placarPrimeiroTempo(admin: Admin, fixture: number): Promise<{ gc
     return { gc: h.home, gf: h.away };
   });
 }
+
+/** Liga e temporada de um jogo (guardado para sempre). */
+function ligaDoJogo(admin: Admin, fixture: number) {
+  return cache<{ liga: number; temporada: number; casaId: number; foraId: number; casa: string; fora: string; ligaNome: string }>(admin, `fut-liga:${fixture}`, Infinity, async () => {
+    const r = await api<{ league?: { id?: number; season?: number; name?: string }; teams?: { home?: { id?: number; name?: string }; away?: { id?: number; name?: string } } }[]>(`fixtures?id=${fixture}`);
+    const f = r?.[0];
+    if (!f?.league?.id || !f.league.season || !f.teams?.home?.id || !f.teams.away?.id) return null;
+    return { liga: f.league.id, temporada: f.league.season, casaId: f.teams.home.id, foraId: f.teams.away.id, casa: f.teams.home.name ?? "", fora: f.teams.away.name ?? "", ligaNome: f.league.name ?? "" };
+  });
+}
+
+/**
+ * Escanteios dos dois times em todos os jogos encerrados no campeonato do jogo (lista de jogos do time no
+ * campeonato com cache de 12 horas; estatísticas de cada jogo guardadas para sempre).
+ */
+export async function escanteiosNoCampeonato(admin: Admin, fixture: number) {
+  const { resumoEscanteiosTime, previsaoEscanteios } = await import("./futebol-especiais");
+  const l = await ligaDoJogo(admin, fixture);
+  if (!l) return { erro: "Não foi possível achar o campeonato deste jogo na fonte." };
+  const doTime = async (timeId: number) => {
+    const ids = await cache<number[]>(admin, `fut-camp:${timeId}:${l.liga}:${l.temporada}`, 12 * 3600_000, async () => {
+      const r = await api<{ fixture?: { id?: number } }[]>(`fixtures?team=${timeId}&league=${l.liga}&season=${l.temporada}&status=FT-AET-PEN`);
+      return r ? r.flatMap((f) => (f.fixture?.id ? [f.fixture.id] : [])) : null;
+    });
+    if (!ids?.length) return null;
+    const jogos = (await emLotes(ids.filter((id) => id !== fixture), 5, (id) => estatisticasJogoFut(admin, id))).filter((x): x is EstatJogoFut => !!x);
+    return resumoEscanteiosTime(timeId, jogos);
+  };
+  const [casa, fora] = await Promise.all([doTime(l.casaId), doTime(l.foraId)]);
+  if (!casa || !fora) return { erro: "A fonte não tem estatísticas de escanteios deste campeonato (ou os times ainda não jogaram)." };
+  return { campeonato: l.ligaNome, casa: { nome: l.casa, ...casa }, fora: { nome: l.fora, ...fora }, previsao: previsaoEscanteios(casa, fora) };
+}

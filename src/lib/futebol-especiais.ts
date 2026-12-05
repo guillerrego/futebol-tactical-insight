@@ -71,3 +71,27 @@ export function acertouEspecial(mercado: string, r: { gc1t?: number; gf1t?: numb
 }
 
 export const ehEspecial = (mercado: string) => /^(1º tempo: |Escanteios: |Cartões: )/.test(mercado);
+
+export type Faixa = { min: number; max: number; media: number };
+export type EscanteiosTime = { jogos: number; favor: Faixa; contra: Faixa; total: Faixa; acima: Record<string, number> };
+export const LINHAS_ESCANTEIOS = [7.5, 8.5, 9.5, 10.5, 11.5];
+
+/** Escanteios de um time em todos os jogos dele no campeonato: mínimo, máximo e média a favor, contra e no total. */
+export function resumoEscanteiosTime(timeId: number, jogos: EstatJogoFut[]): EscanteiosTime | null {
+  const pares = jogos.flatMap((j) => {
+    const eu = j[String(timeId)], rival = Object.entries(j).find(([k]) => k !== String(timeId))?.[1];
+    return eu && rival ? [{ favor: eu.esc, contra: rival.esc }] : [];
+  });
+  if (!pares.length) return null;
+  const faixa = (xs: number[]): Faixa => ({ min: Math.min(...xs), max: Math.max(...xs), media: r1(xs.reduce((s, x) => s + x, 0) / xs.length) });
+  const totais = pares.map((p) => p.favor + p.contra);
+  return { jogos: pares.length, favor: faixa(pares.map((p) => p.favor)), contra: faixa(pares.map((p) => p.contra)), total: faixa(totais),
+    acima: Object.fromEntries(LINHAS_ESCANTEIOS.map((l) => [String(l), totais.filter((t) => t > l).length])) };
+}
+
+/** Previsão de escanteios do jogo pelos dois resumos e chance de passar de cada linha (mesma conta do 4 do dia). */
+export function previsaoEscanteios(casa: EscanteiosTime, fora: EscanteiosTime): { media: number; linhas: { linha: number; mais: number }[] } {
+  const media = (casa.favor.media + fora.contra.media) / 2 + (fora.favor.media + casa.contra.media) / 2;
+  const sd = Math.sqrt(media * 1.35);
+  return { media: r1(media), linhas: LINHAS_ESCANTEIOS.map((l) => ({ linha: l, mais: r1((1 - normal((l - media) / sd)) * 100) })) };
+}

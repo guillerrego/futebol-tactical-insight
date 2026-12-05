@@ -41,3 +41,18 @@ describe("mercados especiais do futebol", () => {
     expect(o.mercados).toMatchObject({ "Escanteios: Mais de 8.5": 1.6, "Escanteios: Menos de 8.5": 2.2, "1º tempo: Mais de 0.5 gols": 1.35 });
   });
 });
+
+describe("escanteios no campeonato", () => {
+  it("mínimo, máximo e média a favor, contra e total", async () => {
+    const { resumoEscanteiosTime, previsaoEscanteios } = await import("./futebol-especiais");
+    const r = resumoEscanteiosTime(1, [{ "1": { esc: 2, cart: 0 }, "5": { esc: 7, cart: 0 } }, { "1": { esc: 8, cart: 0 }, "6": { esc: 3, cart: 0 } }, { "1": { esc: 5, cart: 0 }, "7": { esc: 4, cart: 0 } }])!;
+    expect(r.favor).toEqual({ min: 2, max: 8, media: 5 });
+    expect(r.contra).toEqual({ min: 3, max: 7, media: 4.7 });
+    expect(r.total).toEqual({ min: 9, max: 11, media: 9.7 });
+    expect(r.acima["9.5"]).toBe(1);
+    const p = previsaoEscanteios(r, r);
+    expect(p.media).toBe(9.7);
+    expect(p.linhas.find((l) => l.linha === 9.5)!.mais).toBeGreaterThan(50);
+    expect(resumoEscanteiosTime(1, [])).toBeNull();
+  });
+});
