@@ -223,3 +223,37 @@ export async function historicoMultiplasNBA(): Promise<MultiplaConferidaNBA[]> {
   const box = new Map((await boxscores(jogos)).map((b) => [b.id, b]));
   return lista.map((m) => conferirMultiplaNBA(m, box));
 }
+
+const CHAVE_ODD50 = (data: string) => `nba-odd50:${data}`;
+/**
+ * Múltipla odd ~50 (principais jogadores, linha = último jogo, odds altas). A primeira montada no dia fica guardada
+ * e é conferida com os boxscores finais. Odds estimadas (a 99play não expõe odds de jogadores).
+ */
+export async function multiplaOdd50(data: string, somenteGuardada = false) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { pernasUltimoJogoNBA, montarOdd50 } = await import("./nba-odd50");
+  const lerSalva = async () => (await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", CHAVE_ODD50(data)).maybeSingle()).data?.resposta as unknown as MultiplaNBA | undefined;
+  let m = await lerSalva();
+  if (!m) {
+    if (somenteGuardada) return { nenhuma: true as const };
+    const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
+    if (!jogos.length) return { erro: "Nenhum jogo desta data ainda por começar." };
+    const cands = (await emLotes(jogos, 2, async (j) => {
+      const { r, d } = await dadosJogoNBA(j);
+      if ("erro" in r || !d) return [];
+      const elegiveis = new Map<string, boolean>();
+      for (const x of r.mercados) elegiveis.set(x.jogadorId, (elegiveis.get(x.jogadorId) ?? false) || x.duvida);
+      return pernasUltimoJogoNBA({ id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, d.jogadores, d.contexto, elegiveis);
+    })).flat();
+    const nova = montarOdd50(cands, data);
+    if (!nova) return { erro: "Não deu para chegar perto de odd 50 com os principais jogadores de hoje (poucos jogos ou poucas linhas de odd alta)." };
+    await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE_ODD50(data), resposta: nova as unknown as Json, atualizado_em: new Date().toISOString() }, { onConflict: "chave", ignoreDuplicates: true });
+    m = (await lerSalva()) ?? nova;
+  }
+  const encerrados = new Set<string>();
+  const datas = [...new Set(m.pernas.filter((p) => Date.parse(p.hora) < Date.now()).flatMap((p) => [5, 3].map((h) => new Date(Date.parse(p.hora) - h * 3600_000).toISOString().slice(0, 10))))];
+  for (const dd of datas) for (const id of Object.keys(await totaisFinaisNBA(dd).catch(() => ({})))) encerrados.add(id);
+  const jogosFim = [...new Map(m.pernas.filter((p) => encerrados.has(p.eventoId)).map((p) => [p.eventoId, { id: p.eventoId, hora: p.hora }])).values()];
+  const box = new Map((jogosFim.length ? await boxscores(jogosFim) : []).map((b) => [b.id, b]));
+  return { multipla: conferirMultiplaNBA(m, box) };
+}

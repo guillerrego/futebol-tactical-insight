@@ -66,3 +66,11 @@ export const aoVivoNBA = createServerFn({ method: "GET" })
     const r = await jogoAoVivoNBA(data.eventoId);
     return r ?? { erro: "Não foi possível ler o jogo ao vivo na ESPN agora." };
   });
+
+/** Múltipla odd ~50: principais jogadores, linha = o que fizeram no último jogo, odds altas. A primeira do dia fica guardada. */
+export const multiplaOdd50NBA = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), somenteGuardada: z.boolean().optional() }).parse(d))
+  .handler(async ({ data }) => {
+    const { multiplaOdd50 } = await import("./nba-jogadores.server");
+    return multiplaOdd50(data.data, data.somenteGuardada === true);
+  });
