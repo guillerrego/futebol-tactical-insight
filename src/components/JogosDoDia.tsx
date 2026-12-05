@@ -285,7 +285,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   </p>
                   {j.confrontos && j.confrontos.length > 0 && (() => { const cs = j.confrontos; const v = cs.filter((x) => x.gc > x.gf).length, e = cs.filter((x) => x.gc === x.gf).length;
                     return <p className="mt-1 text-xs text-muted-foreground">Confrontos diretos ({cs.length}): {j.casa} {v} V · {e} E · {cs.length - v - e} D · {(cs.reduce((s, x) => s + x.gc + x.gf, 0) / cs.length).toFixed(1).replace(".", ",")} gols por jogo · ambos marcaram em {cs.filter((x) => x.gc > 0 && x.gf > 0).length} · último {cs[0]!.gc} × {cs[0]!.gf}</p>; })()}
-                  {!j.placar && <EscanteiosJogo fixture={j.id} />}
+                  {!j.placar && <EscanteiosJogo fixture={j.id} evento99={oddsDoJogo(lista99, j.casa, j.fora)?.eventoId} />}
                 </div>
                 <div className="mt-3">
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">Melhores mercados (75%+)</p>

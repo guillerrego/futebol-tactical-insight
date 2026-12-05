@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { ExternalLink } from "lucide-react";
+import { linkEvento99 } from "@/lib/odds-99play";
 import { Prob } from "@/components/Prob";
 import { useContaApostas } from "@/components/ContaApostas";
 import { escanteiosDoJogo } from "@/lib/escanteios.functions";
@@ -20,15 +22,19 @@ function Time({ t }: { t: EscanteiosTime & { nome: string } }) {
 }
 
 /** Botão "Escanteios no campeonato": mínimo, máximo e média de cada time em todos os jogos do campeonato. */
-export function EscanteiosJogo({ fixture }: { fixture: number }) {
+function Botao99({ evento99 }: { evento99: number }) {
+  return <Button asChild size="sm" variant="outline"><a href={linkEvento99(evento99)} target="_blank" rel="noreferrer" aria-label="Abrir os escanteios deste jogo na 99play"><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button>;
+}
+
+export function EscanteiosJogo({ fixture, evento99 }: { fixture: number; evento99?: number | undefined }) {
   const [aberto, setAberto] = useState(false);
   const { userId } = useContaApostas();
   const ler = useServerFn(escanteiosDoJogo);
   const q = useQuery({ queryKey: ["escanteios", fixture], queryFn: () => ler({ data: { fixture } }), enabled: aberto && !!userId, staleTime: 60 * 60_000, refetchOnWindowFocus: false });
-  if (!aberto) return <Button size="sm" variant="outline" className="mt-2" onClick={() => setAberto(true)}>Escanteios no campeonato</Button>;
+  if (!aberto) return <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setAberto(true)}>Escanteios no campeonato</Button>{evento99 && <Botao99 evento99={evento99} />}</div>;
   const r = q.data;
   return <section className="mt-2 rounded-lg border border-accent/40 bg-accent/5 p-3" aria-label="Escanteios no campeonato">
-    <h4 className="text-sm font-semibold text-foreground">Escanteios no campeonato{r && "campeonato" in r ? ` · ${r.campeonato}` : ""}</h4>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold text-foreground">Escanteios no campeonato{r && "campeonato" in r ? ` · ${r.campeonato}` : ""}</h4>{evento99 && <Botao99 evento99={evento99} />}</div>
     {!userId ? <p className="mt-1 text-xs text-muted-foreground">Entre na sua conta para consultar (usa a cota da API de futebol).</p>
       : q.isLoading ? <p className="mt-1 animate-pulse text-xs text-muted-foreground">Lendo todos os jogos dos dois times no campeonato… na primeira vez pode levar até um minuto.</p>
       : !r || "erro" in r ? <p className="mt-1 text-xs text-destructive">{r && "erro" in r ? r.erro : "Não foi possível consultar agora."}</p>
