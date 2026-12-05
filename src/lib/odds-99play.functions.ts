@@ -18,7 +18,10 @@ async function json<T>(url: string): Promise<T | null> {
 export const buscarOdds99 = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ jogos: z.array(z.object({ casa: z.string().max(80), fora: z.string().max(80), fixture: z.number().int().positive().optional() })).max(150), forcar: z.boolean().optional() }))
-  .handler(async ({ data }): Promise<{ odds: Odd99[]; lidoEm: string } | { erro: string }> => {
+  .handler(({ data }) => carregarOdds99(data));
+
+/** Odds da 99play dos jogos de futebol pedidos (também usado pelos "4 do dia" no servidor). */
+export async function carregarOdds99(data: { jogos: { casa: string; fora: string; fixture?: number | undefined }[]; forcar?: boolean | undefined }): Promise<{ odds: Odd99[]; lidoEm: string } | { erro: string }> {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const ler = async <T,>(chave: string, criar: () => Promise<T | null>, prazo = PRAZO_MS): Promise<T | null> => {
       const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", chave).maybeSingle();
@@ -62,7 +65,7 @@ export const buscarOdds99 = createServerFn({ method: "POST" })
     }));
     await guardarFechamento99(supabaseAdmin, data.jogos, odds).catch((e) => console.error("Fechamento 99play", e));
     return { odds, lidoEm: new Date().toISOString() };
-  });
+}
 
 /**
  * Odd de fechamento (CLV): guarda as odds lidas de cada jogo enquanto ele não começou (`fecha99:{fixture}`),

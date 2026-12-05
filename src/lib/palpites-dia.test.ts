@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { acertouFutebol, acertouNBA, candidatosFutebolDia, comConfronto, montarPalpitesDia, type CandidatoDia } from "./palpites-dia";
+
+const c = (fixture: number, chance: number, odd: number, esporte: "futebol" | "nba" = "futebol"): CandidatoDia =>
+  ({ esporte, fixture, jogo: `J${fixture}`, hora: "2026-12-05T20:00:00Z", mercado: `M${fixture}-${odd}`, chance, odd, ev: Math.round((chance / 100 * odd - 1) * 100) });
+
+describe("4 do dia", () => {
+  it("2 simples e 2 múltiplas, odd 1,45–1,65, sem repetir jogo", () => {
+    const cands = [c(1, 74, 1.5), c(2, 72, 1.55), c(3, 71, 1.6), c(4, 90, 1.2, "nba"), c(5, 88, 1.25), c(6, 86, 1.22, "nba"), c(7, 85, 1.24), c(8, 60, 1.5)];
+    const r = montarPalpitesDia(cands);
+    expect(r.map((p) => p.tipo)).toEqual(["simples", "simples", "multipla", "multipla"]);
+    expect(r[0]!.pernas[0]!.fixture).toBe(1);
+    expect(r[1]!.pernas[0]!.fixture).toBe(2);
+    for (const p of r) { expect(p.odd).toBeGreaterThanOrEqual(1.45); expect(p.odd).toBeLessThanOrEqual(1.65); }
+    const jogos = r.flatMap((p) => p.pernas.map((x) => x.fixture));
+    expect(new Set(jogos).size).toBe(jogos.length);
+    // 4 (90%) × 5 (88%) = 1,50 é a dupla de maior chance
+    expect(r[2]!.pernas.map((x) => x.fixture).sort()).toEqual([4, 5]);
+    expect(r[3]!.pernas.map((x) => x.fixture).sort()).toEqual([6, 7]);
+  });
+  it("completa só as vagas que faltam, sem trocar o que já saiu", () => {
+    const ja = montarPalpitesDia([c(1, 74, 1.5)]);
+    expect(ja).toHaveLength(1);
+    const r = montarPalpitesDia([c(1, 80, 1.5), c(9, 73, 1.5)], ja);
+    expect(r.filter((p) => p.tipo === "simples").map((p) => p.pernas[0]!.fixture)).toEqual([1, 9]);
+  });
+  it("sem EV+ ou fora da faixa não entra", () => {
+    expect(montarPalpitesDia([c(1, 64, 1.5), c(2, 90, 1.7)])).toEqual([]);
+  });
+});
+
+describe("confrontos diretos", () => {
+  it("mistura com peso 25% × n/(n+5)", () => {
+    expect(comConfronto(80, 5, 5)).toBe(82.5); // w = 0,125: 80 × 0,875 + 100 × 0,125
+    expect(comConfronto(80, 0, 0)).toBe(80);
+  });
+  it("acerto de mercados nos placares", () => {
+    expect(acertouFutebol("Flamengo: Mais de 0.5 gols", "Flamengo", "Palmeiras", 1, 0)).toBe(true);
+    expect(acertouFutebol("Mais de 1.5 gols", "Flamengo", "Palmeiras", 1, 0)).toBe(false);
+    expect(acertouNBA("Mais de 220.5 pontos", "Celtics", "Hawks", 115, 110)).toBe(true);
+    expect(acertouNBA("Boston Celtics: menos de 112.5 pontos", "Boston Celtics", "Atlanta Hawks", 115, 110)).toBe(false);
+  });
+  it("candidato de futebol usa o confronto direto e a odd da 99play", () => {
+    const jogos = [{ id: 10, hora: "2026-12-05T20:00:00Z", casa: "Flamengo", fora: "Palmeiras", percent: { casa: 50, empate: 25, fora: 25 },
+      mercados: [{ nome: "Mais de 1.5 gols", prob: 78 }], confrontos: [{ data: "2025-01-01", gc: 2, gf: 1 }, { data: "2024-01-01", gc: 0, gf: 0 }] }];
+    const odds = [{ eventoId: 1, casa: "Flamengo", fora: "Palmeiras", um: 2, empate: 3.3, dois: 3.6, mercados: { "Mais de 1.5 gols": 1.3 } }];
+    const r = candidatosFutebolDia(jogos, odds, (p) => p, Date.parse("2026-12-05T10:00:00Z"));
+    const m = r.find((x) => x.mercado === "Mais de 1.5 gols")!;
+    expect(m.confronto).toBe("bateu 1/2 nos confrontos diretos");
+    expect(m.odd).toBe(1.3);
+  });
+});

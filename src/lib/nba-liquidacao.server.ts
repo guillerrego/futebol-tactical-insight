@@ -11,7 +11,7 @@ const emAndamento = new Map<string, number>();
 type Summary = { header?: { competitions?: { date?: string; status?: { type?: { completed?: boolean } } }[] } };
 
 /** Boxscore final de um jogo da NBA, com os nomes dos times; null se o jogo ainda não terminou. */
-async function boxscoreFinal(id: string, supabaseAdmin: any): Promise<BoxscoreCompactoNBA | null> {
+export async function boxscoreFinal(id: string, supabaseAdmin: any): Promise<BoxscoreCompactoNBA | null> {
   const { data } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", CHAVE(id)).maybeSingle();
   const salvo = data?.resposta as BoxscoreCompactoNBA | undefined;
   if (salvo?.nomes) return salvo;

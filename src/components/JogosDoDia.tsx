@@ -87,6 +87,7 @@ type Jogo = {
   contextoEstatistico?: unknown; dadosColetadosEm?: string; dadosIncompletos?: boolean;
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
   placar: string | null; oddsMercados?: Record<string, { odd: number; casa: string }>; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa; linhas?: Linha[]; linhasCasa?: Linha[]; linhasFora?: Linha[] } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
+  confrontos?: { data: string; gc: number; gf: number }[];
 };
 
 const traduz = (d: string) =>
@@ -281,6 +282,8 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                       <> — {[...(j.desfalques?.casa ?? []), ...(j.desfalques?.fora ?? [])].map((d) => d.nome).join(", ")}</>
                     )}
                   </p>
+                  {j.confrontos && j.confrontos.length > 0 && (() => { const cs = j.confrontos; const v = cs.filter((x) => x.gc > x.gf).length, e = cs.filter((x) => x.gc === x.gf).length;
+                    return <p className="mt-1 text-xs text-muted-foreground">Confrontos diretos ({cs.length}): {j.casa} {v} V · {e} E · {cs.length - v - e} D · {(cs.reduce((s, x) => s + x.gc + x.gf, 0) / cs.length).toFixed(1).replace(".", ",")} gols por jogo · ambos marcaram em {cs.filter((x) => x.gc > 0 && x.gf > 0).length} · último {cs[0]!.gc} × {cs[0]!.gf}</p>; })()}
                 </div>
                 <div className="mt-3">
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">Melhores mercados (75%+)</p>

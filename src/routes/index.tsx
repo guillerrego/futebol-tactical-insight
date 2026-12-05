@@ -2,11 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { JogosDoDia } from "@/components/JogosDoDia";
 import { ConteudoNBA } from "@/components/NBA";
 import { CupomFlutuante } from "@/components/CupomFlutuante";
+import { PalpitesDoDia } from "@/components/PalpitesDoDia";
 
-type Aba = "futebol" | "nba";
+type Aba = "futebol" | "nba" | "dia";
 
 export const Route = createFileRoute("/")({
-  validateSearch: (s: Record<string, unknown>): { aba?: Aba } => (s["aba"] === "nba" ? { aba: "nba" } : {}),
+  validateSearch: (s: Record<string, unknown>): { aba?: Aba } => (s["aba"] === "nba" ? { aba: "nba" } : s["aba"] === "dia" ? { aba: "dia" } : {}),
   head: () => ({
     meta: [
       { title: "Craque IA — Melhores mercados dos jogos de hoje" },
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   const { aba = "futebol" } = Route.useSearch();
   const navegar = Route.useNavigate();
-  const abas: [Aba, string][] = [["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"]];
+  const abas: [Aba, string][] = [["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["dia", "🎯 4 do dia"]];
   return (
     <main className="pitch min-h-screen px-4 py-12">
       <div className="mx-auto max-w-3xl">
@@ -31,11 +32,11 @@ function Index() {
           <p className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</p>
           <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-7xl">Jogos de hoje</h1>
         </header>
-        <div role="tablist" aria-label="Esporte" className="mx-auto mb-8 grid max-w-md grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1">
+        <div role="tablist" aria-label="Esporte" className="mx-auto mb-8 grid max-w-lg grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1">
           {abas.map(([valor, nome]) => (
             <button key={valor} type="button" role="tab" aria-selected={aba === valor}
               onClick={() => void navegar({ search: valor === "futebol" ? {} : { aba: valor }, replace: true })}
-              className={`rounded-lg px-4 py-3 font-display text-lg uppercase transition-colors ${aba === valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+              className={`rounded-lg px-2 py-3 font-display text-base uppercase sm:text-lg transition-colors ${aba === valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
               {nome}
             </button>
           ))}
@@ -47,6 +48,10 @@ function Index() {
               <Link to="/acertos" className="text-accent underline">Histórico dos palpites →</Link>{" "}·{" "}<Link to="/apostas" search={{ esporte: "futebol" }} className="text-accent underline">Minhas apostas →</Link>
             </p>
             <JogosDoDia />
+          </section>
+        ) : aba === "dia" ? (
+          <section role="tabpanel" aria-label="4 do dia">
+            <PalpitesDoDia />
           </section>
         ) : (
           <section role="tabpanel" aria-label="NBA">

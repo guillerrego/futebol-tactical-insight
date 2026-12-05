@@ -1,0 +1,103 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
+import type { PalpiteDia } from "./palpites-dia";
+
+export type ResultadoDia = "ganhou" | "perdeu" | "anulada" | null;
+export type PalpiteDiaConferido = PalpiteDia & { resultado: ResultadoDia; pernas: (PalpiteDia["pernas"][number] & { resultado: ResultadoDia })[] };
+
+const hojeBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+
+/**
+ * "4 do dia" (2 simples + 2 múltiplas de 2–3 pernas, odd 1,45–1,65, futebol + NBA, com confrontos diretos).
+ * Calculado no servidor (lê as odds da 99play, por isso exige login); o primeiro conjunto de cada data fica
+ * guardado (`dia4:{data}`) e só as vagas que faltarem são completadas depois, sem trocar o que já saiu.
+ */
+export const palpitesDoDia = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
+  .handler(async ({ data }): Promise<{ palpites: PalpiteDiaConferido[]; geradoEm: string | null; aviso?: string }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const chave = `dia4:${data.data}`;
+    const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
+    const salvo = c?.resposta as unknown as { palpites: PalpiteDia[]; geradoEm: string } | undefined;
+    let palpites = salvo?.palpites ?? [];
+    let geradoEm = salvo?.geradoEm ?? null;
+    let aviso: string | undefined;
+    const completo = palpites.filter((p) => p.tipo === "simples").length >= 2 && palpites.filter((p) => p.tipo === "multipla").length >= 2;
+    if (!completo && data.data >= hojeBRT()) {
+      try {
+        const novos = await montar(data.data, palpites);
+        if (novos.length !== palpites.length) {
+          palpites = novos;
+          geradoEm = geradoEm ?? new Date().toISOString();
+          await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: { palpites, geradoEm } as unknown as Json, atualizado_em: new Date().toISOString() });
+        }
+        if (palpites.length < 4) aviso = "Ainda não há opções suficientes com chance alta e odd na faixa. As vagas são completadas quando aparecerem (odds e jogos mudam ao longo do dia).";
+      } catch (e) {
+        console.error("4 do dia", e);
+        aviso = "Não foi possível ler todas as fontes agora. Tente de novo em alguns minutos.";
+      }
+    }
+    return { palpites: await conferir(palpites, supabaseAdmin), geradoEm, ...(aviso ? { aviso } : {}) };
+  });
+
+async function montar(data: string, existentes: PalpiteDia[]): Promise<PalpiteDia[]> {
+  const agora = Date.now() + 10 * 60_000; // só jogos que começam daqui a 10 minutos ou mais
+  const [{ handleJogos }, { carregarOdds99 }, { carregarNBA }, { carregarTotaisNBA99 }, { carregarTabelasCalibracao }, { chanceCorrigida }, lib] = await Promise.all([
+    import("./jogos.server"), import("./odds-99play.functions"), import("./nba.server"), import("./odds-99play-nba.functions"),
+    import("./calibracao.functions"), import("./calibracao"), import("./palpites-dia"),
+  ]);
+  const tabelas = await carregarTabelasCalibracao().catch(() => null);
+  const [fut, nba] = await Promise.all([
+    (async () => {
+      const r = await handleJogos(new Request(`https://craque.local/api/jogos?data=${data}`));
+      const j = (await r.json().catch(() => null)) as { jogos?: Parameters<typeof lib.candidatosFutebolDia>[0] } | null;
+      const jogos = (j?.jogos ?? []).filter((x) => !x.placar && Date.parse(x.hora) > agora);
+      if (!jogos.length) return [];
+      const o = await carregarOdds99({ jogos: jogos.map((x) => ({ casa: x.casa, fora: x.fora, fixture: x.id })) });
+      return "odds" in o ? lib.candidatosFutebolDia(jogos, o.odds, (p) => chanceCorrigida(p, tabelas?.futebol), agora) : [];
+    })().catch((e) => { console.error("4 do dia futebol", e); return []; }),
+    (async () => {
+      const jogos = (await carregarNBA(data)).filter((x) => !x.encerrado && Date.parse(x.hora) > agora);
+      if (!jogos.length) return [];
+      const t = await carregarTotaisNBA99();
+      return "totais" in t ? lib.candidatosNBADia(jogos, t.totais, (p) => chanceCorrigida(p, tabelas?.nbaTotais), agora) : [];
+    })().catch((e) => { console.error("4 do dia NBA", e); return []; }),
+  ]);
+  return lib.montarPalpitesDia([...fut, ...nba], existentes);
+}
+
+/** Resultado de cada perna: futebol pelo placar final guardado; NBA pelo boxscore final da ESPN. */
+async function conferir(palpites: PalpiteDia[], admin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]): Promise<PalpiteDiaConferido[]> {
+  if (!palpites.length) return [];
+  const { acertouFutebol } = await import("./palpites-dia");
+  const { liquidarMercadoNBA } = await import("./nba-liquidacao");
+  const { boxscoreFinal } = await import("./nba-liquidacao.server");
+  const futIds = [...new Set(palpites.flatMap((p) => p.pernas.filter((x) => x.esporte === "futebol").map((x) => x.fixture)))];
+  const { data: rows } = futIds.length ? await admin.from("previsoes").select("fixture_id, payload").in("fixture_id", futIds) : { data: [] };
+  const fut = new Map((rows ?? []).map((r) => [r.fixture_id, r.payload as { casa?: string; fora?: string; placar?: string | null; status?: string }]));
+  const nbaIds = [...new Set(palpites.flatMap((p) => p.pernas.filter((x) => x.esporte === "nba" && Date.parse(x.hora) < Date.now()).map((x) => String(x.fixture))))];
+  const boxes = new Map(await Promise.all(nbaIds.map(async (id) => [id, await boxscoreFinal(id, admin).catch(() => null)] as const)));
+  return palpites.map((p) => {
+    const pernas = p.pernas.map((x) => {
+      let resultado: ResultadoDia = null;
+      if (x.esporte === "futebol") {
+        const j = fut.get(x.fixture);
+        const m = j?.placar?.match(/^(\d+) × (\d+)$/);
+        if (j && m && ["FT", "AET", "PEN"].includes(j.status ?? "")) {
+          const ok = acertouFutebol(x.mercado, j.casa ?? "", j.fora ?? "", Number(m[1]), Number(m[2]));
+          resultado = ok === null ? null : ok ? "ganhou" : "perdeu";
+        }
+      } else {
+        const b = boxes.get(String(x.fixture));
+        if (b) resultado = liquidarMercadoNBA(x.mercado, b);
+      }
+      return { ...x, resultado };
+    });
+    const resultado: ResultadoDia = pernas.some((x) => x.resultado === "perdeu") ? "perdeu"
+      : pernas.every((x) => x.resultado === "ganhou" || x.resultado === "anulada") ? (pernas.every((x) => x.resultado === "anulada") ? "anulada" : "ganhou") : null;
+    return { ...p, pernas, resultado };
+  });
+}

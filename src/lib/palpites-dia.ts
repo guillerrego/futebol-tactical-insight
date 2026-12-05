@@ -1,0 +1,165 @@
+// "4 do dia": 2 simples e 2 múltiplas (2 ou 3 pernas), odd total entre 1,45 e 1,65, futebol e NBA juntos,
+// com as maiores chances de bater. Chance = modelo do app + confrontos diretos + correção pelo histórico +
+// mistura com a chance da casa. Só mercados com odd real da 99play. Regras puras.
+import { acertou } from "./acertos";
+import { chanceMais, chanceMaisTime, type JogoNBA } from "./nba";
+import { valorNBA } from "./nba-valor";
+import { chanceAjustada, mesmoTime, oddsDoJogo, type Odd99 } from "./odds-99play";
+import type { TotalNBA99 } from "./odds-99play-nba";
+
+export const ODD_MIN_DIA = 1.45, ODD_MAX_DIA = 1.65;
+/** Simples: chance mínima. Pernas de múltipla: odd 1,10–1,44 e chance mínima maior (são várias). */
+export const CHANCE_SIMPLES_DIA = 70, CHANCE_PERNA_DIA = 75, ODD_PERNA_MIN = 1.1, ODD_PERNA_MAX = 1.44;
+/** Peso máximo dos confrontos diretos (25%), encolhido pelo número de jogos. */
+export const PESO_CONFRONTO = 0.25;
+
+export type Esporte = "futebol" | "nba";
+export type CandidatoDia = { esporte: Esporte; fixture: number; jogo: string; hora: string; mercado: string; chance: number; odd: number; ev: number; confronto?: string };
+export type PalpiteDia = { tipo: "simples" | "multipla"; pernas: CandidatoDia[]; odd: number; chance: number };
+
+/** Mistura a chance com a frequência nos confrontos diretos: peso 25% × n/(n+5). */
+export function comConfronto(chance: number, acertos: number, n: number): number {
+  if (!n) return chance;
+  const w = PESO_CONFRONTO * n / (n + 5);
+  return Math.round((chance * (1 - w) + acertos / n * 100 * w) * 10) / 10;
+}
+
+/** Acerto de um mercado de futebol num placar (inclui gols de time "Time: Mais de L gols"). */
+export function acertouFutebol(mercado: string, casa: string, fora: string, gc: number, gf: number): boolean | null {
+  const m = mercado.match(/^(.+): (Mais|Menos) de ([\d.]+) gols$/);
+  if (m) {
+    const g = m[1] === casa ? gc : m[1] === fora ? gf : null;
+    return g === null ? null : m[2] === "Mais" ? g > Number(m[3]) : g < Number(m[3]);
+  }
+  return acertou(mercado, casa, fora, gc, gf);
+}
+
+/** Acerto de total/pontos de time da NBA num placar (casa/fora de hoje). */
+export function acertouNBA(mercado: string, casa: string, fora: string, pc: number, pf: number): boolean | null {
+  const m = mercado.trim().match(/^(?:(.+?)\s*:\s*)?(mais|menos) de (\d+(?:\.\d+)?) pontos$/i);
+  if (!m) return null;
+  const pref = m[1]?.trim();
+  const pts = !pref || /^total do jogo$/i.test(pref) ? pc + pf : mesmoTime(pref, casa) ? pc : mesmoTime(pref, fora) ? pf : null;
+  if (pts === null) return null;
+  const l = Number(m[3]);
+  if (pts === l) return null;
+  return m[2]!.toLowerCase() === "mais" ? pts > l : pts < l;
+}
+
+type JogoFutDia = { id: number; hora: string; casa: string; fora: string; placar?: string | null; status?: string;
+  percent: { casa: number; empate: number; fora: number }; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[];
+  confrontos?: { data: string; gc: number; gf: number }[] };
+
+/** Candidatos de futebol: todo mercado do app com odd real da 99play, em jogo que ainda não começou. */
+export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigir: (p: number) => number, agora: number): CandidatoDia[] {
+  const out: CandidatoDia[] = [];
+  for (const j of jogos) {
+    if (j.placar || !(Date.parse(j.hora) > agora)) continue;
+    const o = oddsDoJogo(odds, j.casa, j.fora);
+    if (!o) continue;
+    const oddDe = (nome: string) => {
+      if (nome === "Empate") return o.empate;
+      if (nome === `Vitória ${j.casa}`) return o.um;
+      if (nome === `Vitória ${j.fora}`) return o.dois;
+      for (const [k, v] of Object.entries(o.mercados ?? {})) if (k.replaceAll("{C}", j.casa).replaceAll("{F}", j.fora) === nome) return v;
+      return 0;
+    };
+    const vistos = new Set<string>();
+    const lista: { nome: string; prob: number }[] = [{ nome: `Vitória ${j.casa}`, prob: j.percent.casa }, { nome: "Empate", prob: j.percent.empate }, { nome: `Vitória ${j.fora}`, prob: j.percent.fora }, ...(j.principais ?? []), ...(j.mercados ?? [])];
+    for (const m of lista) {
+      if (vistos.has(m.nome)) continue;
+      vistos.add(m.nome);
+      const odd = oddDe(m.nome);
+      if (!(odd > 1) || m.prob < 60) continue;
+      const cs = (j.confrontos ?? []).map((c) => acertouFutebol(m.nome, j.casa, j.fora, c.gc, c.gf)).filter((x): x is boolean => x !== null);
+      const comH2H = comConfronto(m.prob, cs.filter(Boolean).length, cs.length);
+      const chance = Math.round(chanceAjustada(corrigir(comH2H), odd) * 10) / 10;
+      out.push({ esporte: "futebol", fixture: j.id, jogo: `${j.casa} × ${j.fora}`, hora: j.hora, mercado: m.nome, chance, odd,
+        ev: Math.round((chance / 100 * odd - 1) * 100), ...(cs.length ? { confronto: `bateu ${cs.filter(Boolean).length}/${cs.length} nos confrontos diretos` } : {}) });
+    }
+  }
+  return out;
+}
+
+/** Candidatos da NBA: total e pontos de cada time (linha principal e alternativas até ±8 da 99play). */
+export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigir: (p: number) => number, agora: number): CandidatoDia[] {
+  const out: CandidatoDia[] = [];
+  for (const j of jogos) {
+    if (j.encerrado || j.casa.placar !== undefined || !(Date.parse(j.hora) > agora)) continue;
+    if (!j.casa.historico || !j.fora.historico || j.casa.historico.geral.jogos < 3 || j.fora.historico.geral.jogos < 3) continue;
+    const t = totais.find((o) => (mesmoTime(o.casa, j.casa.nome) && mesmoTime(o.fora, j.fora.nome)) || (mesmoTime(o.casa, j.fora.nome) && mesmoTime(o.fora, j.casa.nome)));
+    if (!t) continue;
+    const jogo = `${j.fora.nome} @ ${j.casa.nome}`;
+    const cf = j.confrontos ?? [];
+    const avaliar = (linhas: { linha: number; mais: number; menos: number }[], principal: number, pm: (l: number) => number, prefixo: string, pontos: (c: { casaPts: number; foraPts: number }) => number) => {
+      const vistas = new Set<number>();
+      for (const l of linhas) {
+        if (vistas.has(l.linha) || Number.isInteger(l.linha) || Math.abs(l.linha - principal) > 8) continue;
+        vistas.add(l.linha);
+        const pMais = pm(l.linha) * 100;
+        for (const [sentido, p, odd] of [["mais", pMais, l.mais], ["menos", 100 - pMais, l.menos]] as const) {
+          if (!(odd > 1) || p < 60) continue;
+          const ok = cf.filter((c) => (sentido === "mais" ? pontos(c) > l.linha : pontos(c) < l.linha)).length;
+          const comH2H = comConfronto(p, ok, cf.length);
+          const v = valorNBA(corrigir(comH2H), odd);
+          const palavra = prefixo ? sentido : sentido === "mais" ? "Mais" : "Menos";
+          out.push({ esporte: "nba", fixture: Number(j.id), jogo, hora: j.hora, mercado: `${prefixo}${palavra} de ${l.linha} pontos`, chance: v.chance, odd, ev: v.ev,
+            ...(cf.length ? { confronto: `bateu ${ok}/${cf.length} nos confrontos diretos` } : {}) });
+        }
+      }
+    };
+    avaliar([t, ...(t.variacoes ?? [])], t.linha, (l) => chanceMais(j, l), "", (c) => c.casaPts + c.foraPts);
+    for (const lt of t.times ?? []) {
+      const lado = mesmoTime(lt.nome, j.casa.nome) ? "casa" : mesmoTime(lt.nome, j.fora.nome) ? "fora" : null;
+      if (!lado) continue;
+      avaliar([lt, ...(lt.variacoes ?? [])], lt.linha, (l) => chanceMaisTime(j, lado, l), `${j[lado].nome}: `, (c) => (lado === "casa" ? c.casaPts : c.foraPts));
+    }
+  }
+  return out;
+}
+
+const naFaixa = (odd: number) => odd >= ODD_MIN_DIA && odd <= ODD_MAX_DIA;
+const arred2 = (x: number) => Math.round(x * 100) / 100;
+
+/**
+ * Monta (ou completa) os 4 do dia: 2 simples (odd 1,45–1,65, chance 70%+, EV+, maior chance) e 2 múltiplas de
+ * 2 ou 3 pernas (cada perna odd 1,10–1,44, chance 75%+, EV+; odd total 1,45–1,65; maior chance conjunta).
+ * Nenhum jogo se repete entre os 4. `existentes` (já guardados) ficam e só as vagas faltantes são preenchidas.
+ */
+export function montarPalpitesDia(cands: CandidatoDia[], existentes: PalpiteDia[] = []): PalpiteDia[] {
+  const out = [...existentes];
+  const usados = new Set(out.flatMap((p) => p.pernas.map((x) => `${x.esporte}:${x.fixture}`)));
+  const chave = (c: CandidatoDia) => `${c.esporte}:${c.fixture}`;
+  const simples = cands.filter((c) => naFaixa(c.odd) && c.chance >= CHANCE_SIMPLES_DIA && c.ev > 0).sort((a, b) => b.chance - a.chance);
+  while (out.filter((p) => p.tipo === "simples").length < 2) {
+    const c = simples.find((x) => !usados.has(chave(x)));
+    if (!c) break;
+    usados.add(chave(c));
+    out.push({ tipo: "simples", pernas: [c], odd: c.odd, chance: c.chance });
+  }
+  while (out.filter((p) => p.tipo === "multipla").length < 2) {
+    // A melhor perna de cada jogo livre (as 25 de maior chance), para não explodir as combinações.
+    const porJogo = new Map<string, CandidatoDia>();
+    for (const c of cands) {
+      if (usados.has(chave(c)) || c.odd < ODD_PERNA_MIN || c.odd > ODD_PERNA_MAX || c.chance < CHANCE_PERNA_DIA || c.ev <= 0) continue;
+      const a = porJogo.get(chave(c));
+      if (!a || c.chance > a.chance) porJogo.set(chave(c), c);
+    }
+    const pernas = [...porJogo.values()].sort((a, b) => b.chance - a.chance).slice(0, 25);
+    let melhor: PalpiteDia | null = null;
+    const testar = (ps: CandidatoDia[]) => {
+      const odd = arred2(ps.reduce((s, p) => s * p.odd, 1));
+      if (!naFaixa(odd)) return;
+      const chance = Math.round(ps.reduce((s, p) => s * p.chance / 100, 1) * 1000) / 10;
+      if (!melhor || chance > melhor.chance) melhor = { tipo: "multipla", pernas: ps, odd, chance };
+    };
+    for (let a = 0; a < pernas.length; a++) for (let b = a + 1; b < pernas.length; b++) {
+      testar([pernas[a]!, pernas[b]!]);
+      for (let c = b + 1; c < pernas.length; c++) testar([pernas[a]!, pernas[b]!, pernas[c]!]);
+    }
+    if (!melhor) break;
+    for (const p of (melhor as PalpiteDia).pernas) usados.add(chave(p));
+    out.push(melhor);
+  }
+  return out.sort((a, b) => (a.tipo === b.tipo ? b.chance - a.chance : a.tipo === "simples" ? -1 : 1));
+}

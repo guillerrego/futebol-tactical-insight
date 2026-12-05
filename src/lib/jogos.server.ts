@@ -7,7 +7,7 @@ import { ErroFonte, mensagemErroFonte, emLotes, naoComecou, dadosIncompletos } f
 
 const IDS = LIGAS;
 // Muda quando a cobertura de campeonatos muda, para renovar também as listas já guardadas.
-const COBERTURA_V = 6;
+const COBERTURA_V = 7;
 
 type Fx = { fixture: { id: number; date: string; status: { short: string } };
   league: { id: number; name: string; logo: string };
@@ -137,6 +137,7 @@ export async function handleJogos(request: Request, forcar = false) {
         contextoEstatistico: { casa: raw?.teams?.home?.league ?? null, fora: raw?.teams?.away?.league ?? null },
         percent, oddsV: 2, coberturaV: COBERTURA_V, oddsMercados: !oddsRaw && anterior?.oddsMercados ? anterior.oddsMercados : oddsMercados(oddsRaw, f.teams.home.name, f.teams.away.name), dica: p?.advice ?? null, gols: p?.under_over ?? null,
         mercados: calcularMercados(raw, f.teams.home.name, f.teams.away.name),
+        confrontos: confrontosFutebol(raw?.h2h, f.teams.home.id, f.fixture.date),
         melhor: Math.max(percent.casa, percent.empate, percent.fora),
       };
   });
@@ -155,4 +156,22 @@ export async function handleJogos(request: Request, forcar = false) {
   // Palpites só são (re)gravados antes do jogo começar.
   await salvarPalpites(finais.filter((j) => naoComecou(j.status, j.hora, agora)));
   return Response.json({ ...res, jogos: finais });
+}
+
+/**
+ * Confrontos diretos (até 10, mais recentes primeiro) da resposta de "predictions" da API-Football, só jogos
+ * encerrados antes deste, com os gols na orientação do jogo de hoje (gc = mandante de hoje).
+ */
+function confrontosFutebol(h2h: unknown, casaId: number, hora: string): { data: string; gc: number; gf: number }[] {
+  if (!Array.isArray(h2h)) return [];
+  const out: { data: string; gc: number; gf: number }[] = [];
+  for (const x of h2h as { fixture?: { date?: string; status?: { short?: string } }; teams?: { home?: { id?: number } }; goals?: { home?: number | null; away?: number | null } }[]) {
+    const d = x.fixture?.date ?? "";
+    if (!["FT", "AET", "PEN"].includes(x.fixture?.status?.short ?? "") || !(Date.parse(d) < Date.parse(hora))) continue;
+    const gh = x.goals?.home, ga = x.goals?.away;
+    if (typeof gh !== "number" || typeof ga !== "number") continue;
+    const casaMandante = x.teams?.home?.id === casaId;
+    out.push({ data: d, gc: casaMandante ? gh : ga, gf: casaMandante ? ga : gh });
+  }
+  return out.sort((a, b) => b.data.localeCompare(a.data)).slice(0, 10);
 }

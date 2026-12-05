@@ -1,7 +1,9 @@
 import { estatisticaAjustadaNBA, type HistoricoNBA } from "./nba-historico";
 // Recent form and empirical absence samples, without bookmaker odds.
 export type TimeNBA = { id?: string; nome: string; logo?: string; campanha: string; campanhaLocal: string; mediaPontos: number; placar?: number; historico?: HistoricoNBA };
-export type JogoNBA = { id: string; hora: string; status: string; encerrado: boolean; casa: TimeNBA; fora: TimeNBA };
+/** Confronto direto anterior, já na orientação do jogo atual (pontos do mandante e do visitante de hoje). */
+export type ConfrontoNBA = { hora: string; casaPts: number; foraPts: number; mandoDoCasa: boolean };
+export type JogoNBA = { id: string; hora: string; status: string; encerrado: boolean; casa: TimeNBA; fora: TimeNBA; confrontos?: ConfrontoNBA[] };
 
 export function aproveitamento(c: string): number | null {
   const [v = NaN, d = NaN] = c.split("-").map(Number);

@@ -1,5 +1,5 @@
-import { historicoNBA, ultimos15NBA, type DesfalqueNBA, type EventoESPN, type PartidaRecenteNBA } from "./nba-historico";
-import type { JogoNBA, TimeNBA } from "./nba";
+import { historicoNBA, partidasConcluidasNBA, ultimos15NBA, type DesfalqueNBA, type EventoESPN, type PartidaRecenteNBA } from "./nba-historico";
+import type { ConfrontoNBA, JogoNBA, TimeNBA } from "./nba";
 
 const BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 // Bounded per-isolate cache, shared in-flight reads and six concurrent ESPN requests.
@@ -52,6 +52,18 @@ async function partidas(id: string, inicio: string): Promise<PartidaRecenteNBA[]
   return ultimos15NBA(eventos, id, inicio);
 }
 
+/** Confrontos diretos das duas últimas temporadas (até 6), do calendário do mandante já em cache. */
+async function confrontosNBA(casaId: string, foraNome: string, inicio: string): Promise<ConfrontoNBA[]> {
+  const d = new Date(inicio), ano = d.getUTCFullYear() + (d.getUTCMonth() >= 8 ? 1 : 0);
+  const eventos: EventoESPN[] = [];
+  for (const temporada of [ano, ano - 1]) {
+    const listas = await Promise.all([2, 3].map((tipo) => ler<{ events?: EventoESPN[] }>(`teams/${casaId}/schedule?season=${temporada}&seasontype=${tipo}`, 30 * 60_000)));
+    for (const l of listas) eventos.push(...(l.events ?? []));
+  }
+  return partidasConcluidasNBA(eventos, casaId, inicio).filter((p) => p.adversario === foraNome).slice(0, 6)
+    .map((p) => ({ hora: p.hora, casaPts: p.feitos, foraPts: p.sofridos, mandoDoCasa: p.casa }));
+}
+
 type BoxscoreESPN = { boxscore?: { players?: { team?: { id?: string }; statistics?: { names?: string[]; athletes?: { athlete?: { id?: string }; didNotPlay?: boolean; stats?: string[] }[] }[] }[] } };
 async function participantes(p: PartidaRecenteNBA, id: string): Promise<PartidaRecenteNBA> {
   try {
@@ -88,7 +100,8 @@ export async function carregarNBA(data: string): Promise<JogoNBA[]> {
       return { ...(id ? { id } : {}), nome: t?.team?.displayName ?? "—", ...(t?.team?.logo ? { logo: t.team.logo } : {}), campanha, campanhaLocal, mediaPontos: h.geral.feitos, historico: h, ...(e.status?.type?.state !== "pre" && score !== undefined ? { placar: typeof score === "object" ? score.value ?? 0 : Number(score) } : {}) };
     };
     const [casa, fora] = await Promise.all([time("home"), time("away")]);
-    return { id: e.id, hora: e.date, status: e.status?.type?.shortDetail ?? "", encerrado: Boolean(e.status?.type?.completed), casa, fora };
+    const confrontos = casa.id ? await confrontosNBA(casa.id, fora.nome, e.date).catch(() => []) : [];
+    return { id: e.id, hora: e.date, status: e.status?.type?.shortDetail ?? "", encerrado: Boolean(e.status?.type?.completed), casa, fora, ...(confrontos.length ? { confrontos } : {}) };
   })).then((lista) => lista.sort((a, b) => a.hora.localeCompare(b.hora)));
 }
 /** Placar final (soma dos pontos) dos jogos encerrados de uma data do scoreboard. */

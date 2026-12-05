@@ -158,6 +158,8 @@ function Cartao({ j }: { j: JogoNBA }) {
         </ul>
       )}
       <AoVivoNBA j={j} />
+      {j.confrontos && j.confrontos.length > 0 && (() => { const cs = j.confrontos; const v = cs.filter((x) => x.casaPts > x.foraPts).length;
+        return <p className="mt-3 text-xs text-muted-foreground">Confrontos diretos ({cs.length}, últimas 2 temporadas): {j.casa.nome} {v} × {cs.length - v} · média de {Math.round(cs.reduce((s, x) => s + x.casaPts + x.foraPts, 0) / cs.length)} pontos no total ({Math.round(cs.reduce((s, x) => s + x.casaPts, 0) / cs.length)} × {Math.round(cs.reduce((s, x) => s + x.foraPts, 0) / cs.length)}) · último {cs[0]!.casaPts} × {cs[0]!.foraPts}</p>; })()}
       <HistoricoTime t={j.fora} />
       <HistoricoTime t={j.casa} />
     </article>
