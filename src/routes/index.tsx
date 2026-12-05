@@ -33,14 +33,20 @@ function Index() {
           <p className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</p>
           <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-7xl">Jogos de hoje</h1>
         </header>
-        <div role="tablist" aria-label="Esporte" className="mx-auto mb-8 grid max-w-lg grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1">
-          {abas.map(([valor, nome]) => (
-            <button key={valor} type="button" role="tab" aria-selected={aba === valor}
-              onClick={() => void navegar({ search: valor === "futebol" ? {} : { aba: valor }, replace: true })}
-              className={`rounded-lg px-2 py-3 font-display text-base uppercase sm:text-lg transition-colors ${aba === valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-              {nome}
-            </button>
-          ))}
+        <div className="mx-auto mb-8 grid max-w-2xl grid-cols-4 gap-1 rounded-xl border border-border bg-card p-1">
+          <div role="tablist" aria-label="Esporte" className="col-span-3 grid grid-cols-3 gap-1">
+            {abas.map(([valor, nome]) => (
+              <button key={valor} type="button" role="tab" aria-selected={aba === valor}
+                onClick={() => void navegar({ search: valor === "futebol" ? {} : { aba: valor }, replace: true })}
+                className={`rounded-lg px-2 py-3 font-display text-base uppercase sm:text-lg transition-colors ${aba === valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                {nome}
+              </button>
+            ))}
+          </div>
+          <a href="https://99play.io/sports" target="_blank" rel="noreferrer" aria-label="Abrir a 99play"
+            className="flex items-center justify-center rounded-lg px-2 py-3 text-center font-display text-base uppercase text-muted-foreground transition-colors hover:text-foreground sm:text-lg">
+            🎰 99play ↗
+          </a>
         </div>
         {aba === "futebol" ? (
           <section role="tabpanel" aria-label="Futebol">
