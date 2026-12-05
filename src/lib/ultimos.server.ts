@@ -1,4 +1,5 @@
 import { resumoUltimos, type Resultado } from "./ultimos";
+import { golsNoventa } from "./gols-90";
 
 // 71/72 Brasileirão A/B · 2 Champions · 3 Europa League · 140 LaLiga · 78 Bundesliga · 79 Bundesliga 2 · 39 Premier · 40 Championship
 // 13/11 Libertadores/Sula · 135 Serie A · 475 Paulista A1 · 73 Copa do Brasil · 128 Argentina · 239 Colômbia · 61 Ligue 1
@@ -17,7 +18,7 @@ export async function salvarResultados(admin: Admin, fixtures: any[], todasLigas
     .map((f) => ({
       fixture_id: f.fixture.id, data: String(f.fixture.date).slice(0, 10), liga: f.league.name,
       casa_id: f.teams.home.id, casa: f.teams.home.name, fora_id: f.teams.away.id, fora: f.teams.away.name,
-      gols_casa: f.goals.home, gols_fora: f.goals.away,
+      gols_casa: golsNoventa(f).home, gols_fora: golsNoventa(f).away,
     }));
   if (rows.length) {
     const { error } = await admin.from("resultados").upsert(rows);

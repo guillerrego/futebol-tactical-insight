@@ -1,4 +1,5 @@
 import { calcularMercados } from "./mercados";
+import { golsNoventa, FOI_PRORROGACAO, type FixtureGols } from "./gols-90";
 import { oddsMercados } from "./odds";
 import { mercadosPrincipais, previsaoGols } from "./principais";
 import { IDS as LIGAS, salvarResultados, buscarUltimos, ultimosDosTimes } from "./ultimos.server";
@@ -7,7 +8,7 @@ import { ErroFonte, mensagemErroFonte, emLotes, naoComecou, dadosIncompletos } f
 
 const IDS = LIGAS;
 // Muda quando a cobertura de campeonatos muda, para renovar também as listas já guardadas.
-const COBERTURA_V = 7;
+const COBERTURA_V = 8;
 
 type Fx = { fixture: { id: number; date: string; status: { short: string } };
   league: { id: number; name: string; logo: string };
@@ -68,7 +69,8 @@ export async function handleJogos(request: Request, forcar = false) {
     const temIds = salvos.every((r) => (r.payload as any)?.casaId);
     // Datas futuras precisam renovar a programação para incluir partidas adicionadas pela fonte.
     if (temIds && !forcar && programacaoValida(data, hoje, antigo, Date.now()) && salvos.every((r) => (r.payload as any)?.desfalques && (r.payload as any)?.oddsV === 2 && (r.payload as any)?.coberturaV === COBERTURA_V)) {
-      const jogos = salvos.map((r) => r.payload as any).sort((a, b) => String(a.hora ?? "").localeCompare(String(b.hora ?? "")));
+      const jogos = await corrigirPlacar90(supabaseAdmin, api, salvos.map((r) => r.payload as any))
+        .then((js) => js.sort((a, b) => String(a.hora ?? "").localeCompare(String(b.hora ?? ""))));
       const finais = await comUltimos(jogos);
       if (data >= hoje && finais.some((j) => !j.palpites)) await salvarPalpites(finais);
       return Response.json({ data, jogos: finais, salvo: true });
@@ -77,7 +79,7 @@ export async function handleJogos(request: Request, forcar = false) {
 
   // Only server-approved dates may spend the external statistics quota.
   if (!dataPermitidaNaFonte(data, hoje)) {
-    if (salvos?.length) return Response.json({ data, jogos: await comUltimos(salvos.map((r) => r.payload as any)), salvo: true });
+    if (salvos?.length) return Response.json({ data, jogos: await comUltimos(await corrigirPlacar90(supabaseAdmin, api, salvos.map((r) => r.payload as any))), salvo: true });
     return Response.json({ erro: "Data fora do período disponível." }, { status: 400 });
   }
   let fx: { response: any[] };
@@ -100,8 +102,9 @@ export async function handleJogos(request: Request, forcar = false) {
     return null;
   });
   const out = await emLotes(jogos, 5, async (f) => {
+      const g90 = golsNoventa(f);
       const atual = { id: f.fixture.id, hora: f.fixture.date, status: f.fixture.status.short,
-        placar: f.goals.home === null ? null : `${f.goals.home} × ${f.goals.away}` };
+        placar: g90.home === null ? null : `${g90.home} × ${g90.away}`, placar90: true };
       const anterior = anteriores.get(f.fixture.id);
       const reaproveitavel = anterior?.desfalques && anterior?.oddsV === 2 && anterior?.coberturaV === COBERTURA_V;
       // Jogo já iniciado: mantém a análise feita antes do apito e atualiza só status e placar.
@@ -131,7 +134,7 @@ export async function handleJogos(request: Request, forcar = false) {
         liga: f.league.name, ligaLogo: f.league.logo,
         casaId: f.teams.home.id, foraId: f.teams.away.id,
         casa: f.teams.home.name, casaLogo: f.teams.home.logo, fora: f.teams.away.name, foraLogo: f.teams.away.logo,
-        placar: atual.placar,
+        placar: atual.placar, placar90: true,
         lc, lf, desfalques: inj === null && anterior?.desfalques ? anterior.desfalques : { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) },
         dadosColetadosEm: new Date().toISOString(),
         contextoEstatistico: { casa: raw?.teams?.home?.league ?? null, fora: raw?.teams?.away?.league ?? null },
@@ -165,13 +168,36 @@ export async function handleJogos(request: Request, forcar = false) {
 function confrontosFutebol(h2h: unknown, casaId: number, hora: string): { data: string; gc: number; gf: number }[] {
   if (!Array.isArray(h2h)) return [];
   const out: { data: string; gc: number; gf: number }[] = [];
-  for (const x of h2h as { fixture?: { date?: string; status?: { short?: string } }; teams?: { home?: { id?: number } }; goals?: { home?: number | null; away?: number | null } }[]) {
+  for (const x of h2h as (FixtureGols & { fixture?: { date?: string }; teams?: { home?: { id?: number } } })[]) {
     const d = x.fixture?.date ?? "";
     if (!["FT", "AET", "PEN"].includes(x.fixture?.status?.short ?? "") || !(Date.parse(d) < Date.parse(hora))) continue;
-    const gh = x.goals?.home, ga = x.goals?.away;
+    const { home: gh, away: ga } = golsNoventa(x);
     if (typeof gh !== "number" || typeof ga !== "number") continue;
     const casaMandante = x.teams?.home?.id === casaId;
     out.push({ data: d, gc: casaMandante ? gh : ga, gf: casaMandante ? ga : gh });
   }
   return out.sort((a, b) => b.data.localeCompare(a.data)).slice(0, 10);
+}
+
+/**
+ * Jogos guardados antes da regra dos 90 minutos que foram para a prorrogação: relê só esses na fonte (até 20 por
+ * consulta) e corrige o placar guardado para o dos 90 minutos, uma vez (`placar90`).
+ */
+async function corrigirPlacar90(admin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"], api: (p: string) => Promise<{ response: any[] }>, jogos: any[]): Promise<any[]> {
+  const velhos = jogos.filter((j) => FOI_PRORROGACAO.has(j?.status) && !j?.placar90);
+  if (!velhos.length) return jogos;
+  const corrigidos = new Map<number, string>();
+  for (let i = 0; i < velhos.length; i += 20) {
+    const r = await api(`fixtures?ids=${velhos.slice(i, i + 20).map((j) => j.id).join("-")}`).catch(() => null);
+    for (const f of (r?.response ?? []) as (FixtureGols & { fixture: { id: number } })[]) {
+      const g = golsNoventa(f);
+      if (g.home !== null) corrigidos.set(f.fixture.id, `${g.home} × ${g.away}`);
+    }
+  }
+  if (!corrigidos.size) return jogos;
+  const novos = jogos.map((j) => (corrigidos.has(j?.id) ? { ...j, placar: corrigidos.get(j.id), placar90: true } : j));
+  for (const j of novos.filter((x) => corrigidos.has(x?.id))) {
+    await admin.from("previsoes").update({ payload: j }).eq("fixture_id", j.id);
+  }
+  return novos;
 }
