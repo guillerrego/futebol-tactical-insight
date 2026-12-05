@@ -7,7 +7,8 @@ import { PalpitesDoDia } from "@/components/PalpitesDoDia";
 type Aba = "futebol" | "nba" | "dia";
 
 export const Route = createFileRoute("/")({
-  validateSearch: (s: Record<string, unknown>): { aba?: Aba } => (s["aba"] === "nba" ? { aba: "nba" } : s["aba"] === "dia" ? { aba: "dia" } : {}),
+  validateSearch: (s: Record<string, unknown>): { aba?: Aba; data?: string } => (s["aba"] === "nba" ? { aba: "nba" }
+    : s["aba"] === "dia" ? { aba: "dia", ...(typeof s["data"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s["data"]) ? { data: s["data"] } : {}) } : {}),
   head: () => ({
     meta: [
       { title: "Craque IA — Melhores mercados dos jogos de hoje" },
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { aba = "futebol" } = Route.useSearch();
+  const { aba = "futebol", data } = Route.useSearch();
   const navegar = Route.useNavigate();
   const abas: [Aba, string][] = [["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["dia", "🎯 4 do dia"]];
   return (
@@ -51,7 +52,7 @@ function Index() {
           </section>
         ) : aba === "dia" ? (
           <section role="tabpanel" aria-label="4 do dia">
-            <PalpitesDoDia />
+            <PalpitesDoDia key={data ?? "hoje"} dataInicial={data} />
           </section>
         ) : (
           <section role="tabpanel" aria-label="NBA">

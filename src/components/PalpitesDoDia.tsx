@@ -22,9 +22,9 @@ function Selo({ r }: { r: ResultadoDia }) {
 }
 
 /** Aba "4 do dia": 2 simples e 2 múltiplas (odd 1,45–1,65) de futebol e NBA, com confrontos diretos. */
-export function PalpitesDoDia() {
+export function PalpitesDoDia({ dataInicial }: { dataInicial?: string | undefined } = {}) {
   const { userId } = useContaApostas();
-  const [data, setData] = useState(hojeBRT());
+  const [data, setData] = useState(dataInicial ?? hojeBRT());
   const ler = useServerFn(palpitesDoDia);
   const q = useQuery({ queryKey: ["dia4", data, userId], queryFn: () => ler({ data: { data } }), enabled: !!userId, refetchInterval: 2 * 60_000 });
   const cupom = useCupom();
@@ -38,7 +38,7 @@ export function PalpitesDoDia() {
   return <div>
     <p className="mb-2 text-center text-muted-foreground">Só 4 palpites por dia, futebol e NBA juntos: <strong className="text-foreground">2 simples</strong> e <strong className="text-foreground">2 múltiplas</strong> de 2 ou 3 jogos, todas com odd entre <strong className="text-foreground">1,45 e 1,65</strong>, escolhidas pela maior chance de bater.</p>
     <p className="mb-4 text-center text-xs text-muted-foreground">Chance = modelo do app + confrontos diretos + correção pelo histórico de acertos, misturada com a chance da odd da 99play. Só entra o que tem valor (EV+). Os palpites de cada dia ficam fixos depois de saírem.</p>
-    <p className="mb-3 text-center text-sm"><Link to="/apostas" search={{ origem: "dia" }} className="text-accent underline">Minhas apostas do 4 do dia →</Link></p>
+    <p className="mb-3 text-center text-sm"><Link to="/dia-estatisticas" className="text-accent underline">Estatísticas do 4 do dia →</Link>{" "}·{" "}<Link to="/apostas" search={{ origem: "dia" }} className="text-accent underline">Minhas apostas do 4 do dia →</Link></p>
     <div className="mb-4 flex items-center justify-center gap-2">
       <label className="text-xs text-muted-foreground">Data <Input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} className="inline-block w-auto" /></label>
       {data !== hojeBRT() && <Button size="sm" variant="outline" onClick={() => setData(hojeBRT())}>Hoje</Button>}
@@ -65,7 +65,6 @@ export function PalpitesDoDia() {
             {p.resultado === null && p.pernas.every((x) => Date.parse(x.hora) > Date.now()) && <Button size="sm" variant="outline" className="mt-2" onClick={() => levar(p)}>Levar para o cupom e registrar</Button>}
           </article>)}</div>}
         {resolvidos.length > 0 && <p className="mt-4 text-center text-sm text-muted-foreground">Nesta data: <strong className="text-foreground">{resolvidos.filter((p) => p.resultado === "ganhou").length} de {resolvidos.length}</strong> bateram.</p>}
-        <EstatisticasDia onDia={setData} />
         <p className="mt-4 text-center text-xs text-muted-foreground">Odds lidas da 99play na hora em que o palpite saiu: confira na casa antes de apostar. Sem garantia de acerto.</p>
       </>}
   </div>;
@@ -75,14 +74,13 @@ const dataBR = (d: string) => d.split("-").reverse().join("/");
 const un = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(2).replace(".", ",")} un.`;
 
 /** Estatísticas de todos os dias do "4 do dia": acerto, chance prometida × real, lucro e ROI apostando 1 unidade. */
-function EstatisticasDia({ onDia }: { onDia: (d: string) => void }) {
+export function EstatisticasDia() {
   const ler = useServerFn(historicoPalpitesDia);
   const q = useQuery({ queryKey: ["dia4", "historico"], queryFn: () => ler(), refetchInterval: 5 * 60_000 });
   const dias = q.data?.dias ?? [];
   const todos = dias.flatMap((d) => d.palpites);
   const resumo = resumoPalpitesDia(todos);
-  return <section className="mt-6 rounded-xl border border-border bg-card p-4" aria-label="Estatísticas do 4 do dia">
-    <h2 className="font-semibold text-foreground">Estatísticas do 4 do dia</h2>
+  return <section className="rounded-xl border border-border bg-card p-4" aria-label="Estatísticas do 4 do dia">
     <p className="text-xs text-muted-foreground">Todos os dias desde o início, só palpites já conferidos. Lucro em unidades apostando 1 em cada palpite (ex.: 1 unidade = R$ 10).</p>
     {q.isLoading ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Conferindo os dias anteriores…</p>
       : resumo[0]!.resolvidos === 0 ? <p className="mt-2 text-sm text-muted-foreground">Ainda sem palpites conferidos. As estatísticas aparecem depois dos primeiros jogos.</p>
@@ -103,7 +101,7 @@ function EstatisticasDia({ onDia }: { onDia: (d: string) => void }) {
         <h3 className="mt-4 text-sm font-semibold text-foreground">Dia a dia</h3>
         <ul className="mt-1 divide-y divide-border">{dias.map((d) => { const r = resumoPalpitesDia(d.palpites)[0]!; const pend = d.palpites.filter((p) => p.resultado === null).length;
           return <li key={d.data} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
-            <button type="button" className="text-accent underline" onClick={() => { onDia(d.data); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{dataBR(d.data)}</button>
+            <Link to="/" search={{ aba: "dia", data: d.data }} className="text-accent underline">{dataBR(d.data)}</Link>
             <span className="text-foreground">{r.resolvidos ? `${r.ganhou} de ${r.resolvidos} bateram` : "aguardando"}{pend && r.resolvidos ? ` · ${pend} aguardando` : ""}{r.resolvidos ? <span className={`ml-2 font-semibold ${r.lucro > 0 ? "text-primary" : r.lucro < 0 ? "text-destructive" : ""}`}>{un(r.lucro)}</span> : null}</span>
           </li>; })}</ul>
       </>}
