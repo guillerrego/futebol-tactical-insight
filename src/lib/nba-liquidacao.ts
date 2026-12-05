@@ -55,6 +55,15 @@ export function liquidarMercadoNBA(mercado: string, box: BoxscoreCompactoNBA): R
     if (valor === linha) return "anulada";
     return (t[2]!.toLowerCase() === "mais" ? valor > linha : valor < linha) ? "ganhou" : "perdeu";
   }
+  // Handicap (spread): "Handicap Time -5.5" — a diferença do time mais a linha decide.
+  const h = m.match(/^handicap (.+) ([+-]\d+(?:[.,]\d+)?)$/i);
+  if (h) {
+    const id = timePorNome(box, h[1]!);
+    const outro = id ? Object.keys(box.times).find((k) => k !== id) : undefined;
+    if (!id || !outro) return null;
+    const saldo = pontosDo(box, id) - pontosDo(box, outro) + numero(h[2]!);
+    return saldo === 0 ? "anulada" : saldo > 0 ? "ganhou" : "perdeu";
+  }
   // Vencedor: "Vitória Time"
   const v = m.match(/^vit[oó]ria (.+)$/i);
   if (v) {

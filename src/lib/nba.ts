@@ -48,6 +48,14 @@ export function pontosPrevistos(j: JogoNBA, lado: "casa" | "fora") {
 }
 export function chanceMaisTime(j: JogoNBA, lado: "casa" | "fora", linha: number) { return 1 - normal((linha - pontosPrevistos(j, lado)) / DESVIO_TIME); }
 export function chanceMais(j: JogoNBA, linha: number) { return 1 - normal((linha - totalPrevisto(j)) / DESVIO_TOTAL); }
+/** Desvio da diferença final de pontos de um jogo da NBA. */
+export const DESVIO_MARGEM = 13;
+/** Chance de o time cobrir o handicap (ex.: −5,5 = vencer por 6+; +5,5 = não perder por 6+), pela diferença prevista. */
+export function chanceHandicap(j: JogoNBA, lado: "casa" | "fora", linha: number) {
+  const outro = lado === "casa" ? "fora" : "casa";
+  const margem = pontosPrevistos(j, lado) - pontosPrevistos(j, outro);
+  return 1 - normal((-linha - margem) / DESVIO_MARGEM);
+}
 
 export type MercadoNBA = { nome: string; prob: number };
 export function mercadosNBA(j: JogoNBA): MercadoNBA[] {

@@ -50,3 +50,25 @@ describe("confrontos diretos", () => {
     expect(m.odd).toBe(1.3);
   });
 });
+
+describe("NBA vencedor e handicap", () => {
+  it("lê os mercados da 99play com tolerância", async () => {
+    const { lerVencedorHandicap99 } = await import("./odds-99play-nba");
+    const ev = { id: 1, competitors: [{ name: "Boston Celtics" }, { name: "Atlanta Hawks" }], markets: [
+      { name: "Vencedor (incluindo prorrogação)", odds: [{ label: "Boston Celtics", price: 1.4 }, { label: "Atlanta Hawks", price: 3.0 }] },
+      { name: "Handicap (incluindo prorrogação)", odds: [{ label: "Boston Celtics (-5,5)", price: 1.9 }, { label: "Atlanta Hawks (+5,5)", price: 1.9 }, { label: "Boston Celtics -2,5", price: 1.6 }] },
+      { name: "1º Quarto - Vencedor", odds: [{ label: "Boston Celtics", price: 1.7 }, { label: "Atlanta Hawks", price: 2.1 }] },
+    ] };
+    const r = lerVencedorHandicap99(ev);
+    expect(r.vencedor).toEqual({ "Boston Celtics": 1.4, "Atlanta Hawks": 3.0 });
+    expect(r.handicaps).toEqual([{ nome: "Boston Celtics", linha: -5.5, odd: 1.9 }, { nome: "Atlanta Hawks", linha: 5.5, odd: 1.9 }, { nome: "Boston Celtics", linha: -2.5, odd: 1.6 }]);
+  });
+  it("confere handicap pelo boxscore", async () => {
+    const { liquidarMercadoNBA } = await import("./nba-liquidacao");
+    const l = (pts: number) => ({ jogo: "1", hora: "", min: 30, pts, reb: 0, ast: 0, tres: 0 });
+    const box = { id: "1", hora: "", nomes: { "1": "Boston Celtics", "2": "Atlanta Hawks" }, times: { "1": [{ id: "a", nome: "A", linha: l(110) }], "2": [{ id: "b", nome: "B", linha: l(104) }] } };
+    expect(liquidarMercadoNBA("Handicap Boston Celtics -5.5", box)).toBe("ganhou");
+    expect(liquidarMercadoNBA("Handicap Atlanta Hawks +5.5", box)).toBe("perdeu");
+    expect(liquidarMercadoNBA("Handicap Boston Celtics -6.5", box)).toBe("perdeu");
+  });
+});

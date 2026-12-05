@@ -3,7 +3,7 @@
 import { RE_ESTAT_NBA } from "./nba-liquidacao";
 
 export type TipoMercadoNBA = "Jogador · pontos" | "Jogador · rebotes" | "Jogador · assistências" | "Jogador · cestas de 3" | "Jogador · combinados"
-  | "Pontos do time" | "Total do jogo" | "Vencedor" | "Múltiplas" | "Outros";
+  | "Pontos do time" | "Total do jogo" | "Vencedor" | "Handicap" | "Múltiplas" | "Outros";
 
 /** Tipo do mercado pelo nome que o app gera (o mesmo que a conferência automática entende). */
 export function tipoMercadoNBA(mercado: string, pernas?: unknown): TipoMercadoNBA {
@@ -17,6 +17,7 @@ export function tipoMercadoNBA(mercado: string, pernas?: unknown): TipoMercadoNB
   const t = m.match(/^(?:(.+?)\s*:\s*)?(mais|menos) de \d+(?:[.,]\d+)? pontos$/i);
   if (t) return !t[1] || /^total do jogo$/i.test(t[1].trim()) ? "Total do jogo" : "Pontos do time";
   if (/^vit[oó]ria /i.test(m)) return "Vencedor";
+  if (/^handicap /i.test(m)) return "Handicap";
   return "Outros";
 }
 

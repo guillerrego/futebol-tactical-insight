@@ -2,7 +2,7 @@
 // com as maiores chances de bater. Chance = modelo do app + confrontos diretos + correção pelo histórico +
 // mistura com a chance da casa. Só mercados com odd real da 99play. Regras puras.
 import { acertou } from "./acertos";
-import { chanceMais, chanceMaisTime, type JogoNBA } from "./nba";
+import { chanceCasa, chanceHandicap, chanceMais, chanceMaisTime, type JogoNBA } from "./nba";
 import { valorNBA } from "./nba-valor";
 import { chanceAjustada, mesmoTime, oddsDoJogo, type Odd99 } from "./odds-99play";
 import type { TotalNBA99 } from "./odds-99play-nba";
@@ -81,7 +81,7 @@ export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigi
   return out;
 }
 
-/** Candidatos da NBA: total e pontos de cada time (linha principal e alternativas até ±8 da 99play). */
+/** Candidatos da NBA: total e pontos de cada time (linha principal e alternativas até ±8), vencedor e handicap da 99play. */
 export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigir: (p: number) => number, agora: number): CandidatoDia[] {
   const out: CandidatoDia[] = [];
   for (const j of jogos) {
@@ -113,6 +113,25 @@ export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigi
       const lado = mesmoTime(lt.nome, j.casa.nome) ? "casa" : mesmoTime(lt.nome, j.fora.nome) ? "fora" : null;
       if (!lado) continue;
       avaliar([lt, ...(lt.variacoes ?? [])], lt.linha, (l) => chanceMaisTime(j, lado, l), `${j[lado].nome}: `, (c) => (lado === "casa" ? c.casaPts : c.foraPts));
+    }
+    // Vencedor e handicap (spread): chance de vitória do app (log5) e diferença prevista; confronto direto pela diferença.
+    const empurrar = (mercado: string, p: number, odd: number, ok: number) => {
+      if (!(odd > 1) || p < 60) return;
+      const v = valorNBA(corrigir(comConfronto(p, ok, cf.length)), odd);
+      out.push({ esporte: "nba", fixture: Number(j.id), jogo, hora: j.hora, mercado, chance: v.chance, odd, ev: v.ev, ...(cf.length ? { confronto: `bateu ${ok}/${cf.length} nos confrontos diretos` } : {}) });
+    };
+    const ladoDe = (nome: string) => (mesmoTime(nome, j.casa.nome) ? "casa" : mesmoTime(nome, j.fora.nome) ? "fora" : null);
+    const dif = (c: { casaPts: number; foraPts: number }, lado: "casa" | "fora") => (lado === "casa" ? c.casaPts - c.foraPts : c.foraPts - c.casaPts);
+    for (const [nome, odd] of Object.entries(t.vencedor ?? {})) {
+      const lado = ladoDe(nome);
+      if (!lado) continue;
+      const p = (lado === "casa" ? chanceCasa(j) : 1 - chanceCasa(j)) * 100;
+      empurrar(`Vitória ${j[lado].nome}`, p, odd, cf.filter((c) => dif(c, lado) > 0).length);
+    }
+    for (const h of t.handicaps ?? []) {
+      const lado = ladoDe(h.nome);
+      if (!lado || Number.isInteger(h.linha)) continue;
+      empurrar(`Handicap ${j[lado].nome} ${h.linha > 0 ? "+" : ""}${h.linha}`, chanceHandicap(j, lado, h.linha) * 100, h.odd, cf.filter((c) => dif(c, lado) + h.linha > 0).length);
     }
   }
   return out;

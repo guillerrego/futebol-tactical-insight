@@ -4,7 +4,10 @@ import { mesmoTime } from "./odds-99play";
 /** Linha principal de total de pontos da 99play para um jogo da NBA. */
 export type LinhaTimeNBA99 = { nome: string; linha: number; mais: number; menos: number; variacoes?: LinhaTotalNBA99[] };
 export type LinhaTotalNBA99 = { linha: number; mais: number; menos: number };
-export type TotalNBA99 = { eventoId: number; casa: string; fora: string; linha: number; mais: number; menos: number; times?: LinhaTimeNBA99[]; variacoes?: LinhaTotalNBA99[] };
+export type HandicapNBA99 = { nome: string; linha: number; odd: number };
+export type TotalNBA99 = { eventoId: number; casa: string; fora: string; linha: number; mais: number; menos: number; times?: LinhaTimeNBA99[]; variacoes?: LinhaTotalNBA99[];
+  /** Vencedor (incluindo prorrogação): odd de cada time pelo nome da 99play. */
+  vencedor?: Record<string, number>; handicaps?: HandicapNBA99[] };
 export type EventoNBA99 = { id: number; competitors?: { name: string }[]; markets?: { name: string; odds?: { label: string; price?: number; status?: number }[] }[] };
 
 export const PROB_MINIMA_TOTAL_NBA = 70;
@@ -24,6 +27,39 @@ export function lerVariacoesTotalNBA99(e: EventoNBA99): LinhaTotalNBA99[] {
     }
   }
   return [...linhas].flatMap(([linha, v]) => v.mais && v.menos ? [{ linha, mais: v.mais, menos: v.menos }] : []).sort((a, b) => a.linha - b.linha);
+}
+
+const parcial = /tempo|quarto|metade|per[ií]odo|\b[1-4][ºo°]/i;
+const nomeDe = (e: EventoNBA99, rotulo: string) => (e.competitors ?? []).map((c) => c.name).find((n) => n === rotulo || mesmoTime(n, rotulo));
+
+/**
+ * Vencedor e handicap (spread) do jogo inteiro, com tolerância a nomes de mercado: vencedor = mercado cujos dois
+ * rótulos são os dois times (sem tempos/quartos); handicap = mercado "Handicap…" com rótulos "Time -5,5" ou
+ * "Time (-5,5)". Rótulos que não batem com um time ficam de fora.
+ */
+export function lerVencedorHandicap99(e: EventoNBA99): { vencedor?: Record<string, number>; handicaps: HandicapNBA99[] } {
+  let vencedor: Record<string, number> | undefined;
+  const handicaps: HandicapNBA99[] = [];
+  const vistos = new Set<string>();
+  for (const m of e.markets ?? []) {
+    const nome = m.name.replace(/\s+/g, " ").trim();
+    if (parcial.test(nome)) continue;
+    const ok = (m.odds ?? []).filter((o) => (o.status ?? 0) === 0 && o.price && o.price > 1);
+    if (/^handicap/i.test(nome)) {
+      for (const o of ok) {
+        const r = o.label.trim().match(/^(.+?)\s*\(?([+-]\d+(?:[,.]\d+)?)\)?$/);
+        const time = r ? nomeDe(e, r[1]!.trim()) : undefined;
+        if (!r || !time) continue;
+        const linha = Number(r[2]!.replace(",", "."));
+        const k = `${time}|${linha}`;
+        if (!vistos.has(k)) { vistos.add(k); handicaps.push({ nome: time, linha, odd: o.price! }); }
+      }
+    } else if (!vencedor && ok.length === 2 && !/total|pontos|handicap/i.test(nome)) {
+      const a = nomeDe(e, ok[0]!.label.trim()), b = nomeDe(e, ok[1]!.label.trim());
+      if (a && b && a !== b) vencedor = { [a]: ok[0]!.price!, [b]: ok[1]!.price! };
+    }
+  }
+  return { ...(vencedor ? { vencedor } : {}), handicaps };
 }
 
 export function lerTotalNBA99(e: EventoNBA99): TotalNBA99 | null {

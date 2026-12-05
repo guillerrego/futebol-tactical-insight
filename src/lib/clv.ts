@@ -20,6 +20,10 @@ const naLinha = (linhas: { linha: number; mais: number; menos: number }[], linha
 
 /** Odd da 99play de um total ("[Total do jogo: ]Mais de L pontos") ou de pontos de time ("Time: mais de L pontos"). */
 export function oddFechamentoNBA(mercado: string, t: TotalNBA99): number | null {
+  const v = mercado.trim().match(/^vit[oó]ria (.+)$/i);
+  if (v) { for (const [nome, odd] of Object.entries(t.vencedor ?? {})) if (mesmoTime(nome, v[1]!)) return odd; return null; }
+  const h = mercado.trim().match(/^handicap (.+) ([+-]\d+(?:[.,]\d+)?)$/i);
+  if (h) return t.handicaps?.find((x) => mesmoTime(x.nome, h[1]!) && Math.abs(x.linha - Number(h[2]!.replace(",", "."))) < 1e-9)?.odd ?? null;
   const m = mercado.trim().match(/^(?:(.+?)\s*:\s*)?(mais|menos) de (\d+(?:[.,]\d+)?) pontos$/i);
   if (!m) return null;
   const linha = Number(m[3]!.replace(",", "."));
