@@ -57,7 +57,9 @@ async function montar(data: string, existentes: PalpiteDia[]): Promise<PalpiteDi
       const jogos = (j?.jogos ?? []).filter((x) => !x.placar && Date.parse(x.hora) > agora);
       if (!jogos.length) return [];
       const o = await carregarOdds99({ jogos: jogos.map((x) => ({ casa: x.casa, fora: x.fora, fixture: x.id })) });
-      return "odds" in o ? lib.candidatosFutebolDia(jogos, o.odds, (p) => chanceCorrigida(p, tabelas?.futebol), agora) : [];
+      if (!("odds" in o)) return [];
+      const comEspeciais = await adicionarEspeciais(jogos, o.odds);
+      return lib.candidatosFutebolDia(comEspeciais, o.odds, (p) => chanceCorrigida(p, tabelas?.futebol), agora);
     })().catch((e) => { console.error("4 do dia futebol", e); return []; }),
     (async () => {
       const jogos = (await carregarNBA(data)).filter((x) => !x.encerrado && Date.parse(x.hora) > agora);
@@ -69,10 +71,34 @@ async function montar(data: string, existentes: PalpiteDia[]): Promise<PalpiteDi
   return lib.montarPalpitesDia([...fut, ...nba], existentes);
 }
 
+/**
+ * Gols no 1º tempo, escanteios e cartões: só para jogos em que a 99play oferece esses mercados (poupa a cota da
+ * API-Football). 1º tempo vem das médias de gols do jogo; escanteios e cartões, dos últimos 8 jogos de cada time.
+ */
+async function adicionarEspeciais<T extends { casa: string; fora: string; mercados?: { nome: string; prob: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number }>(jogos: T[], odds: import("./odds-99play").Odd99[]): Promise<T[]> {
+  const { oddsDoJogo } = await import("./odds-99play");
+  const { mercadosPrimeiroTempo, mercadosEscanteiosCartoes } = await import("./futebol-especiais");
+  const { especiaisDoTime } = await import("./futebol-especiais.server");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { emLotes } = await import("./fonte-futebol");
+  return emLotes(jogos, 3, async (j) => {
+    const chaves = Object.keys(oddsDoJogo(odds, j.casa, j.fora)?.mercados ?? {});
+    const extra: { nome: string; prob: number }[] = [];
+    if (chaves.some((k) => k.startsWith("1º tempo: "))) extra.push(...mercadosPrimeiroTempo(j.lc ?? 0, j.lf ?? 0));
+    if (j.casaId && j.foraId && chaves.some((k) => k.startsWith("Escanteios: ") || k.startsWith("Cartões: "))) {
+      const [c, f] = await Promise.all([especiaisDoTime(supabaseAdmin, j.casaId), especiaisDoTime(supabaseAdmin, j.foraId)]).catch(() => [null, null]);
+      if (c && f) extra.push(...mercadosEscanteiosCartoes(c, f));
+    }
+    return extra.length ? { ...j, mercados: [...(j.mercados ?? []), ...extra] } : j;
+  });
+}
+
 /** Resultado de cada perna: futebol pelo placar final guardado; NBA pelo boxscore final da ESPN. */
 async function conferir(palpites: PalpiteDia[], admin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]): Promise<PalpiteDiaConferido[]> {
   if (!palpites.length) return [];
   const { acertouFutebol } = await import("./palpites-dia");
+  const { acertouEspecial, ehEspecial } = await import("./futebol-especiais");
+  const { estatisticasJogoFut, placarPrimeiroTempo } = await import("./futebol-especiais.server");
   const { liquidarMercadoNBA } = await import("./nba-liquidacao");
   const { boxscoreFinal } = await import("./nba-liquidacao.server");
   const futIds = [...new Set(palpites.flatMap((p) => p.pernas.filter((x) => x.esporte === "futebol").map((x) => x.fixture)))];
@@ -80,13 +106,25 @@ async function conferir(palpites: PalpiteDia[], admin: Awaited<typeof import("@/
   const fut = new Map((rows ?? []).map((r) => [r.fixture_id, r.payload as { casa?: string; fora?: string; placar?: string | null; status?: string }]));
   const nbaIds = [...new Set(palpites.flatMap((p) => p.pernas.filter((x) => x.esporte === "nba" && Date.parse(x.hora) < Date.now()).map((x) => String(x.fixture))))];
   const boxes = new Map(await Promise.all(nbaIds.map(async (id) => [id, await boxscoreFinal(id, admin).catch(() => null)] as const)));
+  // Mercados especiais: dados do jogo encerrado (escanteios/cartões e placar do 1º tempo), lidos uma vez e guardados.
+  const encerrado = (id: number) => ["FT", "AET", "PEN"].includes(fut.get(id)?.status ?? "");
+  const especiais = new Map<number, { gc1t?: number; gf1t?: number; escanteios?: number; cartoes?: number }>();
+  for (const x of palpites.flatMap((p) => p.pernas)) {
+    if (x.esporte !== "futebol" || !ehEspecial(x.mercado) || !encerrado(x.fixture) || especiais.has(x.fixture)) continue;
+    const [st, ht] = await Promise.all([estatisticasJogoFut(admin, x.fixture).catch(() => null), placarPrimeiroTempo(admin, x.fixture).catch(() => null)]);
+    const tot = st ? Object.values(st) : [];
+    especiais.set(x.fixture, { ...(ht ? { gc1t: ht.gc, gf1t: ht.gf } : {}), ...(tot.length === 2 ? { escanteios: tot[0]!.esc + tot[1]!.esc, cartoes: tot[0]!.cart + tot[1]!.cart } : {}) });
+  }
   return palpites.map((p) => {
     const pernas = p.pernas.map((x) => {
       let resultado: ResultadoDia = null;
       if (x.esporte === "futebol") {
         const j = fut.get(x.fixture);
         const m = j?.placar?.match(/^(\d+) × (\d+)$/);
-        if (j && m && ["FT", "AET", "PEN"].includes(j.status ?? "")) {
+        if (ehEspecial(x.mercado)) {
+          const ok = acertouEspecial(x.mercado, especiais.get(x.fixture) ?? {});
+          resultado = ok === null ? null : ok ? "ganhou" : "perdeu";
+        } else if (j && m && ["FT", "AET", "PEN"].includes(j.status ?? "")) {
           const ok = acertouFutebol(x.mercado, j.casa ?? "", j.fora ?? "", Number(m[1]), Number(m[2]));
           resultado = ok === null ? null : ok ? "ganhou" : "perdeu";
         }

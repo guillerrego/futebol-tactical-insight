@@ -8,6 +8,21 @@ type OddApi = { label: string; typeId?: number; price: number; status?: number }
 export type Evento99 = { id: number; competitors: { name: string }[]; markets: { name: string; odds: OddApi[] }[] };
 
 const linha = (t: string) => t.match(/(Mais|Menos) de (\d+),5$/);
+/**
+ * Totais especiais do jogo inteiro, reconhecidos com tolerância pelo nome do mercado: gols do 1º tempo,
+ * escanteios e cartões. Mercados de um time só, handicaps e outros tempos ficam de fora.
+ */
+export function tipoTotalEspecial(nome: string, casa: string, fora: string): "1t" | "esc" | "car" | null {
+  const n = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
+  if (n.includes(casa.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()) || n.includes(fora.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())) return null;
+  if (/handicap|1x2|ambas|dupla|exato|impar|par\b|intervalo\/|2[ºo°] tempo|segundo tempo|minuto|corrida|primeir[oa] a/.test(n)) return null;
+  const primeiroTempo = /1[ºo°ª]? ?(tempo|parte)|primeiro tempo|1st half/.test(n);
+  if (n.includes("escanteio")) return primeiroTempo ? null : "esc";
+  if (n.includes("cart")) return primeiroTempo ? null : "car";
+  if (primeiroTempo && /total|gols/.test(n)) return "1t";
+  return null;
+}
+
 /** Converte um jogo da 99play para os nomes de mercado usados no app. */
 export function lerEvento99(e: Evento99): Odd99 | null {
   const casa = e.competitors?.[0]?.name, fora = e.competitors?.[1]?.name;
@@ -26,6 +41,10 @@ export function lerEvento99(e: Evento99): Odd99 | null {
       if (r && r[1] === nome) p(`Handicap ${tag} ${r[2]}.5`, o.price);
     }
     else if (mk.name === "Ambas equipes marcam") { p("Ambos marcam: sim", por("Sim")); p("Ambos marcam: não", por("Não")); }
+    else if (tipoTotalEspecial(mk.name, casa, fora)) {
+      const tipo = tipoTotalEspecial(mk.name, casa, fora)!;
+      for (const o of ok) { const r = linha(o.label); if (r) p(tipo === "1t" ? `1º tempo: ${r[1]} de ${r[2]}.5 gols` : `${tipo === "esc" ? "Escanteios" : "Cartões"}: ${r[1]} de ${r[2]}.5`, o.price); }
+    }
     else for (const [nome, tag] of [[casa, "{C}"], [fora, "{F}"]] as const) {
       if (mk.name === `${nome} para marcar`) { p(`${tag} marca`, por("Sim")); p(`${tag} não marca`, por("Não")); }
       if (mk.name === `${nome} total`) p(`${tag} marca 2+`, por("Mais de 1,5"));

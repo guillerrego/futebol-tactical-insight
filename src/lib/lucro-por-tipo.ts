@@ -57,6 +57,9 @@ export function lucroPorTipo(apostas: ApostaTipo[], classificar: (mercado: strin
 export function tipoMercadoFutebol(mercado: string, pernas?: unknown): string {
   if (Array.isArray(pernas) && pernas.length > 1) return "Múltiplas";
   const m = mercado.trim();
+  if (/^1º tempo: /.test(m)) return "Gols no 1º tempo";
+  if (/^Escanteios: /.test(m)) return "Escanteios";
+  if (/^Cartões: /.test(m)) return "Cartões";
   if (/^.+: (Mais|Menos) de [\d.]+ gols$/.test(m)) return "Gols de time";
   if (/^Mais de [\d.]+ gols$/.test(m)) return "Gols do jogo · mais de";
   if (/^Menos de [\d.]+ gols$/.test(m)) return "Gols do jogo · menos de";

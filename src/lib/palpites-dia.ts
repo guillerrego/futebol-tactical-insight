@@ -48,7 +48,7 @@ export function acertouNBA(mercado: string, casa: string, fora: string, pc: numb
 
 type JogoFutDia = { id: number; hora: string; casa: string; fora: string; placar?: string | null; status?: string;
   percent: { casa: number; empate: number; fora: number }; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[];
-  confrontos?: { data: string; gc: number; gf: number }[] };
+  confrontos?: { data: string; gc: number; gf: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number };
 
 /** Candidatos de futebol: todo mercado do app com odd real da 99play, em jogo que ainda não começou. */
 export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigir: (p: number) => number, agora: number): CandidatoDia[] {
