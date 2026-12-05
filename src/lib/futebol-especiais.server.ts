@@ -1,21 +1,35 @@
 // Dados da API-Football para escanteios, cartões e placar do 1º tempo, com cache interno para poupar a cota:
 // estatísticas de jogo encerrado ficam guardadas para sempre; a lista dos últimos jogos de cada time, 12 horas.
 import type { Json } from "@/integrations/supabase/types";
-import { emLotes } from "./fonte-futebol";
+import { emLotes, ErroFonte, mensagemErroFonte } from "./fonte-futebol";
 import { resumirEspeciais, type EspeciaisTime, type EstatJogoFut } from "./futebol-especiais";
 
 const API = "https://v3.football.api-sports.io";
 type Admin = Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
 
-async function api<T>(path: string): Promise<T | null> {
+/**
+ * Consulta a API-Football. Falhas viram ErroFonte com o motivo (limite diário/por minuto, chave, plano sem acesso,
+ * fora do ar); o limite por minuto ganha uma segunda tentativa depois de 2 segundos.
+ */
+async function api<T>(path: string, tentativa = 0): Promise<T | null> {
   const key = process.env["API_FOOTBALL_KEY"];
-  if (!key) return null;
+  if (!key) throw new ErroFonte("A chave da API-Football (API_FOOTBALL_KEY) não está configurada.");
   const r = await fetch(`${API}/${path}`, { headers: { "x-apisports-key": key }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
-  if (!r?.ok) return null;
+  if (!r) throw new ErroFonte("Não foi possível falar com a API-Football (sem resposta).");
   const j = (await r.json().catch(() => null)) as { response?: T; errors?: unknown } | null;
-  const erros = j?.errors && (Array.isArray(j.errors) ? j.errors.length : Object.keys(j.errors as object).length);
-  return erros ? null : (j?.response ?? null);
+  let msg = mensagemErroFonte(r.status, j?.errors);
+  if (msg?.includes("por minuto") && tentativa === 0) {
+    await new Promise((ok) => setTimeout(ok, 2000));
+    return api<T>(path, 1);
+  }
+  if (msg) {
+    const detalhe = j?.errors && typeof j.errors === "object" ? Object.values(j.errors as Record<string, unknown>).map(String).join("; ") : "";
+    if (msg.startsWith("A API-Football devolveu um erro") && detalhe) msg = `A API-Football recusou a consulta: ${detalhe}`;
+    throw new ErroFonte(msg, msg.includes("por minuto"));
+  }
+  return j?.response ?? null;
 }
+const motivo = (e: unknown) => (e instanceof ErroFonte ? e.message : "Falha ao consultar a API-Football.");
 
 async function cache<T>(admin: Admin, chave: string, prazoMs: number, criar: () => Promise<T | null>): Promise<T | null> {
   const { data: c } = await admin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", chave).maybeSingle();
@@ -51,7 +65,7 @@ export async function especiaisDoTime(admin: Admin, timeId: number): Promise<Esp
     return r ? r.filter((f) => ["FT", "AET", "PEN"].includes(f.fixture?.status?.short ?? "")).flatMap((f) => (f.fixture?.id ? [f.fixture.id] : [])) : null;
   });
   if (!ids?.length) return null;
-  const jogos = (await emLotes(ids, 4, (id) => estatisticasJogoFut(admin, id))).filter((x): x is EstatJogoFut => !!x);
+  const jogos = (await emLotes(ids, 3, (id) => estatisticasJogoFut(admin, id).catch(() => null))).filter((x): x is EstatJogoFut => !!x);
   return resumirEspeciais(timeId, jogos);
 }
 
@@ -81,18 +95,25 @@ function ligaDoJogo(admin: Admin, fixture: number) {
  */
 export async function escanteiosNoCampeonato(admin: Admin, fixture: number) {
   const { resumoEscanteiosTime, previsaoEscanteios } = await import("./futebol-especiais");
-  const l = await ligaDoJogo(admin, fixture);
-  if (!l) return { erro: "Não foi possível achar o campeonato deste jogo na fonte." };
+  const erros: string[] = [];
+  const l = await ligaDoJogo(admin, fixture).catch((e) => { erros.push(motivo(e)); return null; });
+  if (!l) return { erro: erros[0] ?? "Não foi possível achar o campeonato deste jogo na fonte." };
+  const diag = { jogos: 0, comEstatisticas: 0 };
   const doTime = async (timeId: number) => {
     const ids = await cache<number[]>(admin, `fut-camp:${timeId}:${l.liga}:${l.temporada}`, 12 * 3600_000, async () => {
       const r = await api<{ fixture?: { id?: number } }[]>(`fixtures?team=${timeId}&league=${l.liga}&season=${l.temporada}&status=FT-AET-PEN`);
       return r ? r.flatMap((f) => (f.fixture?.id ? [f.fixture.id] : [])) : null;
-    });
+    }).catch((e) => { erros.push(motivo(e)); return null; });
     if (!ids?.length) return null;
-    const jogos = (await emLotes(ids.filter((id) => id !== fixture), 5, (id) => estatisticasJogoFut(admin, id))).filter((x): x is EstatJogoFut => !!x);
+    const alvo = ids.filter((id) => id !== fixture);
+    const jogos = (await emLotes(alvo, 3, (id) => estatisticasJogoFut(admin, id).catch((e) => { erros.push(motivo(e)); return null; }))).filter((x): x is EstatJogoFut => !!x);
+    diag.jogos += alvo.length;
+    diag.comEstatisticas += jogos.length;
     return resumoEscanteiosTime(timeId, jogos);
   };
   const [casa, fora] = await Promise.all([doTime(l.casaId), doTime(l.foraId)]);
-  if (!casa || !fora) return { erro: "A fonte não tem estatísticas de escanteios deste campeonato (ou os times ainda não jogaram)." };
-  return { campeonato: l.ligaNome, casa: { nome: l.casa, ...casa }, fora: { nome: l.fora, ...fora }, previsao: previsaoEscanteios(casa, fora) };
+  if (!casa || !fora) return { erro: erros[0] ?? (diag.jogos ? `A fonte não tem estatísticas de escanteios deste campeonato (${diag.jogos} jogos encontrados, nenhum com estatísticas).` : "Os times ainda não têm jogos encerrados neste campeonato.") };
+  const faltaram = diag.jogos - diag.comEstatisticas;
+  const aviso = faltaram > 0 ? `${faltaram} de ${diag.jogos} jogos ficaram de fora${erros[0] ? ` (${erros[0]})` : " (sem estatísticas na fonte)"}. Toque em Atualizar mais tarde para completar.` : undefined;
+  return { campeonato: l.ligaNome, temporada: l.temporada, diag, ...(aviso ? { aviso } : {}), casa: { nome: l.casa, ...casa }, fora: { nome: l.fora, ...fora }, previsao: previsaoEscanteios(casa, fora) };
 }
