@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Prob } from "@/components/Prob";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { useCupom } from "@/lib/cupom";
-import { palpitesDoDia, type PalpiteDiaConferido, type ResultadoDia } from "@/lib/palpites-dia.functions";
+import { historicoPalpitesDia, palpitesDoDia, type PalpiteDiaConferido, type ResultadoDia } from "@/lib/palpites-dia.functions";
+import { resumoPalpitesDia } from "@/lib/palpites-dia";
 
 const hojeBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 const hora = (h: string) => new Date(h).toLocaleString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
@@ -62,7 +63,47 @@ export function PalpitesDoDia() {
             {p.resultado === null && p.pernas.every((x) => Date.parse(x.hora) > Date.now()) && <Button size="sm" variant="outline" className="mt-2" onClick={() => levar(p)}>Levar para o cupom e registrar</Button>}
           </article>)}</div>}
         {resolvidos.length > 0 && <p className="mt-4 text-center text-sm text-muted-foreground">Nesta data: <strong className="text-foreground">{resolvidos.filter((p) => p.resultado === "ganhou").length} de {resolvidos.length}</strong> bateram.</p>}
+        <EstatisticasDia onDia={setData} />
         <p className="mt-4 text-center text-xs text-muted-foreground">Odds lidas da 99play na hora em que o palpite saiu: confira na casa antes de apostar. Sem garantia de acerto.</p>
       </>}
   </div>;
+}
+
+const dataBR = (d: string) => d.split("-").reverse().join("/");
+const un = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(2).replace(".", ",")} un.`;
+
+/** Estatísticas de todos os dias do "4 do dia": acerto, chance prometida × real, lucro e ROI apostando 1 unidade. */
+function EstatisticasDia({ onDia }: { onDia: (d: string) => void }) {
+  const ler = useServerFn(historicoPalpitesDia);
+  const q = useQuery({ queryKey: ["dia4", "historico"], queryFn: () => ler(), refetchInterval: 5 * 60_000 });
+  const dias = q.data?.dias ?? [];
+  const todos = dias.flatMap((d) => d.palpites);
+  const resumo = resumoPalpitesDia(todos);
+  return <section className="mt-6 rounded-xl border border-border bg-card p-4" aria-label="Estatísticas do 4 do dia">
+    <h2 className="font-semibold text-foreground">Estatísticas do 4 do dia</h2>
+    <p className="text-xs text-muted-foreground">Todos os dias desde o início, só palpites já conferidos. Lucro em unidades apostando 1 em cada palpite (ex.: 1 unidade = R$ 10).</p>
+    {q.isLoading ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Conferindo os dias anteriores…</p>
+      : resumo[0]!.resolvidos === 0 ? <p className="mt-2 text-sm text-muted-foreground">Ainda sem palpites conferidos. As estatísticas aparecem depois dos primeiros jogos.</p>
+      : <>
+        <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm">
+          <thead className="text-xs text-muted-foreground"><tr><th className="py-2 pr-3"></th><th className="pr-3 text-right">Palpites</th><th className="pr-3 text-right">Acerto</th><th className="pr-3 text-right">Chance prometida</th><th className="pr-3 text-right">Odd média</th><th className="pr-3 text-right">Lucro</th><th className="text-right">ROI</th></tr></thead>
+          <tbody>{resumo.map((r) => <tr key={r.nome} className="border-t border-border text-foreground">
+            <td className="py-2 pr-3 font-medium">{r.nome}</td>
+            <td className="pr-3 text-right">{r.ganhou}/{r.resolvidos}</td>
+            <td className={`pr-3 text-right font-semibold ${r.resolvidos && r.acerto >= r.chanceMedia - 3 ? "text-primary" : r.resolvidos ? "text-destructive" : ""}`}>{r.resolvidos ? `${r.acerto.toFixed(1).replace(".", ",")}%` : "—"}</td>
+            <td className="pr-3 text-right">{r.resolvidos ? `${r.chanceMedia.toFixed(1).replace(".", ",")}%` : "—"}</td>
+            <td className="pr-3 text-right">{r.resolvidos ? odd(r.oddMedia) : "—"}</td>
+            <td className={`pr-3 text-right font-semibold ${r.lucro > 0 ? "text-primary" : r.lucro < 0 ? "text-destructive" : ""}`}>{r.resolvidos ? un(r.lucro) : "—"}</td>
+            <td className={`text-right ${r.roi > 0 ? "text-primary" : r.roi < 0 ? "text-destructive" : ""}`}>{r.resolvidos ? `${r.roi > 0 ? "+" : ""}${r.roi.toFixed(1).replace(".", ",")}%` : "—"}</td>
+          </tr>)}</tbody>
+        </table></div>
+        <p className="mt-2 text-xs text-muted-foreground">Acerto em verde = o app está acertando perto do que promete (ou mais). Com odd ~1,55, é preciso acertar uns 65% para empatar. {resumo[0]!.resolvidos < 60 ? "Com menos de 60 palpites conferidos, ainda pode ser sorte." : ""}</p>
+        <h3 className="mt-4 text-sm font-semibold text-foreground">Dia a dia</h3>
+        <ul className="mt-1 divide-y divide-border">{dias.map((d) => { const r = resumoPalpitesDia(d.palpites)[0]!; const pend = d.palpites.filter((p) => p.resultado === null).length;
+          return <li key={d.data} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
+            <button type="button" className="text-accent underline" onClick={() => { onDia(d.data); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{dataBR(d.data)}</button>
+            <span className="text-foreground">{r.resolvidos ? `${r.ganhou} de ${r.resolvidos} bateram` : "aguardando"}{pend && r.resolvidos ? ` · ${pend} aguardando` : ""}{r.resolvidos ? <span className={`ml-2 font-semibold ${r.lucro > 0 ? "text-primary" : r.lucro < 0 ? "text-destructive" : ""}`}>{un(r.lucro)}</span> : null}</span>
+          </li>; })}</ul>
+      </>}
+  </section>;
 }

@@ -72,3 +72,18 @@ describe("NBA vencedor e handicap", () => {
     expect(liquidarMercadoNBA("Handicap Boston Celtics -6.5", box)).toBe("perdeu");
   });
 });
+
+describe("estatísticas do 4 do dia", () => {
+  it("acerto, chance, odd média e lucro em unidades", async () => {
+    const { resumoPalpitesDia } = await import("./palpites-dia");
+    const r = resumoPalpitesDia([
+      { tipo: "simples", odd: 1.5, chance: 72, resultado: "ganhou" },
+      { tipo: "simples", odd: 1.6, chance: 70, resultado: "perdeu" },
+      { tipo: "multipla", odd: 1.5, chance: 65, resultado: "ganhou" },
+      { tipo: "multipla", odd: 1.5, chance: 65, resultado: null },
+    ]);
+    expect(r[0]).toEqual({ nome: "Geral", resolvidos: 3, ganhou: 2, acerto: 66.7, chanceMedia: 69, oddMedia: 1.53, lucro: 0, roi: 0 });
+    expect(r[1]).toMatchObject({ nome: "Simples", ganhou: 1, resolvidos: 2, lucro: -0.5, roi: -25 });
+    expect(r[2]).toMatchObject({ nome: "Múltiplas", ganhou: 1, resolvidos: 1, lucro: 0.5 });
+  });
+});

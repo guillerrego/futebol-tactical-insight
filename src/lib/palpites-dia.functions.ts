@@ -43,6 +43,28 @@ export const palpitesDoDia = createServerFn({ method: "GET" })
     return { palpites: await conferir(palpites, supabaseAdmin), geradoEm, ...(aviso ? { aviso } : {}) };
   });
 
+/**
+ * Histórico dos "4 do dia": todos os dias guardados, conferidos, do mais recente para o mais antigo (até 120 dias).
+ * Cache interno de 5 minutos para não reconferir tudo a cada visita.
+ */
+export const historicoPalpitesDia = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async (): Promise<{ dias: { data: string; palpites: PalpiteDiaConferido[] }[] }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const CHAVE = "dia4-historico-v1";
+    const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
+    if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; palpites: PalpiteDiaConferido[] }[] };
+    const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "dia4:%").order("chave", { ascending: false }).limit(120);
+    const dias: { data: string; palpites: PalpiteDiaConferido[] }[] = [];
+    for (const r of rows ?? []) {
+      const ps = (r.resposta as unknown as { palpites?: PalpiteDia[] } | null)?.palpites ?? [];
+      if (ps.length) dias.push({ data: r.chave.slice(5), palpites: await conferir(ps, supabaseAdmin) });
+    }
+    const out = { dias };
+    await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
+    return out;
+  });
+
 async function montar(data: string, existentes: PalpiteDia[]): Promise<PalpiteDia[]> {
   const agora = Date.now() + 10 * 60_000; // só jogos que começam daqui a 10 minutos ou mais
   const [{ handleJogos }, { carregarOdds99 }, { carregarNBA }, { carregarTotaisNBA99 }, { carregarTabelasCalibracao }, { chanceCorrigida }, lib] = await Promise.all([

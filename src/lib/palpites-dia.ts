@@ -182,3 +182,21 @@ export function montarPalpitesDia(cands: CandidatoDia[], existentes: PalpiteDia[
   }
   return out.sort((a, b) => (a.tipo === b.tipo ? b.chance - a.chance : a.tipo === "simples" ? -1 : 1));
 }
+
+export type LinhaResumoDia = { nome: string; resolvidos: number; ganhou: number; acerto: number; chanceMedia: number; oddMedia: number; lucro: number; roi: number };
+
+/**
+ * Estatísticas dos palpites conferidos (ganhou/perdeu; anulados e pendentes ficam de fora): acerto, chance média
+ * prometida, odd média e lucro em unidades apostando 1 em cada palpite (ganhou = odd − 1, perdeu = −1).
+ */
+export function resumoPalpitesDia(palpites: { tipo: "simples" | "multipla"; odd: number; chance: number; resultado: "ganhou" | "perdeu" | "anulada" | null }[]): LinhaResumoDia[] {
+  const linha = (nome: string, ps: typeof palpites): LinhaResumoDia => {
+    const r = ps.filter((p) => p.resultado === "ganhou" || p.resultado === "perdeu");
+    const n = r.length, g = r.filter((p) => p.resultado === "ganhou");
+    const lucro = Math.round((g.reduce((s, p) => s + p.odd - 1, 0) - (n - g.length)) * 100) / 100;
+    const media = (f: (p: (typeof r)[number]) => number) => (n ? Math.round(r.reduce((s, p) => s + f(p), 0) / n * 100) / 100 : 0);
+    return { nome, resolvidos: n, ganhou: g.length, acerto: n ? Math.round(g.length / n * 1000) / 10 : 0, chanceMedia: Math.round(media((p) => p.chance) * 10) / 10,
+      oddMedia: media((p) => p.odd), lucro, roi: n ? Math.round(lucro / n * 1000) / 10 : 0 };
+  };
+  return [linha("Geral", palpites), linha("Simples", palpites.filter((p) => p.tipo === "simples")), linha("Múltiplas", palpites.filter((p) => p.tipo === "multipla"))];
+}
