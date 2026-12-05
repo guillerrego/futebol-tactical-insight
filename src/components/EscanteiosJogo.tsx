@@ -15,6 +15,7 @@ function Time({ t }: { t: EscanteiosTime & { nome: string } }) {
     <p className="text-foreground">Cobrou: mínimo <strong>{t.favor.min}</strong> · máximo <strong>{t.favor.max}</strong> · média {n1(t.favor.media)}</p>
     <p className="text-muted-foreground">Sofreu: mínimo {t.contra.min} · máximo {t.contra.max} · média {n1(t.contra.media)}</p>
     <p className="text-muted-foreground">Total nos jogos dele: mínimo {t.total.min} · máximo {t.total.max} · média {n1(t.total.media)} · passou de 9,5 em {t.acima["9.5"] ?? 0}/{t.jogos}</p>
+    {t.estilo && <p className="mt-1 text-foreground">Jeito de jogar: <strong>{n1(t.estilo.chutes)}</strong> finalizações por jogo{t.estilo.bloqueados !== null ? ` (${n1(t.estilo.bloqueados)} bloqueadas)` : ""} · cede {n1(t.estilo.chutesCedidos)}{t.estilo.posse !== null ? ` · ${t.estilo.posse}% de posse` : ""}</p>}
   </div>;
 }
 
@@ -33,9 +34,10 @@ export function EscanteiosJogo({ fixture }: { fixture: number }) {
       : !r || "erro" in r ? <p className="mt-1 text-xs text-destructive">{r && "erro" in r ? r.erro : "Não foi possível consultar agora."}</p>
       : <>
         <div className="mt-2 grid gap-2 sm:grid-cols-2"><Time t={r.casa} /><Time t={r.fora} /></div>
-        <p className="mt-2 text-sm text-foreground">Previsão para este jogo: <strong>~{n1(r.previsao.media)} escanteios</strong></p>
+        <p className="mt-2 text-sm text-foreground">Previsão para este jogo: <strong>~{n1(r.previsao.media)} escanteios</strong>{Math.abs(r.previsao.media - r.previsao.semEstilo) >= 0.1 && <span className="text-xs text-muted-foreground"> (só pelas médias: {n1(r.previsao.semEstilo)})</span>}</p>
+        {(r.previsao.fatorCasa !== 1 || r.previsao.fatorFora !== 1) && <p className="text-xs text-muted-foreground">Ajuste pelo jeito de jogar: {r.casa.nome} {r.previsao.fatorCasa >= 1 ? "+" : ""}{Math.round((r.previsao.fatorCasa - 1) * 100)}% · {r.fora.nome} {r.previsao.fatorFora >= 1 ? "+" : ""}{Math.round((r.previsao.fatorFora - 1) * 100)}% (quem finaliza muito contra quem cede muitas finalizações tende a ganhar mais escanteios)</p>}
         <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">{r.previsao.linhas.map((l) => <li key={l.linha}>Mais de {String(l.linha).replace(".", ",")}: <Prob prob={Math.round(l.mais)} /> · Menos: <Prob prob={Math.round(100 - l.mais)} /></li>)}</ul>
-        <p className="mt-1 text-[11px] text-muted-foreground">Só jogos encerrados do campeonato. Previsão = o que cada time cobra + o que o adversário sofre, somando os dois lados.</p>
+        <p className="mt-1 text-[11px] text-muted-foreground">Só jogos encerrados do campeonato. Previsão = o que cada time cobra + o que o adversário sofre, ajustado pelo jeito de jogar (finalizações feitas × cedidas), somando os dois lados.</p>
       </>}
   </section>;
 }

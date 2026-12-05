@@ -56,3 +56,20 @@ describe("escanteios no campeonato", () => {
     expect(resumoEscanteiosTime(1, [])).toBeNull();
   });
 });
+
+describe("estilo de jogo nos escanteios", () => {
+  it("quem finaliza muito contra quem cede muito ganha mais escanteios, com limite", async () => {
+    const { fatorEstilo, escanteiosEsperados, resumirEspeciais } = await import("./futebol-especiais");
+    expect(fatorEstilo(16, 14, 12)).toBeCloseTo(1.125, 2);
+    expect(fatorEstilo(30, 30, 12)).toBe(1.15);
+    expect(fatorEstilo(undefined, 14, 12)).toBe(1);
+    const casa = { escFeitos: 6, escSofridos: 4, chutesFeitos: 16, chutesCedidos: 9 };
+    const fora = { escFeitos: 4, escSofridos: 6, chutesFeitos: 9, chutesCedidos: 16 };
+    const e = escanteiosEsperados(casa, fora); // média de chutes 12,5
+    expect(e.fatorCasa).toBeGreaterThan(1);
+    expect(e.fatorFora).toBeLessThan(1);
+    expect(escanteiosEsperados({ escFeitos: 6, escSofridos: 4 }, { escFeitos: 4, escSofridos: 6 }).media).toBe(10);
+    const r = resumirEspeciais(1, [1, 2, 3].map(() => ({ "1": { esc: 5, cart: 1, chutes: 15 }, "2": { esc: 3, cart: 2, chutes: 9 } })));
+    expect(r).toMatchObject({ chutesFeitos: 15, chutesCedidos: 9 });
+  });
+});

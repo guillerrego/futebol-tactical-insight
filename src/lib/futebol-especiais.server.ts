@@ -27,15 +27,19 @@ async function cache<T>(admin: Admin, chave: string, prazoMs: number, criar: () 
 }
 
 type StatsApi = { team?: { id?: number }; statistics?: { type?: string; value?: number | string | null }[] }[];
-const valor = (s: StatsApi[number], tipo: string) => Number(s.statistics?.find((x) => x.type === tipo)?.value ?? 0) || 0;
+const valor = (s: StatsApi[number], tipo: string) => Number.parseFloat(String(s.statistics?.find((x) => x.type === tipo)?.value ?? 0)) || 0;
 
 /** Escanteios e cartões (amarelos + vermelhos) de um jogo encerrado, por time. Guardado para sempre. */
 export function estatisticasJogoFut(admin: Admin, fixture: number): Promise<EstatJogoFut | null> {
-  return cache<EstatJogoFut>(admin, `fut-stats:${fixture}`, Infinity, async () => {
+  return cache<EstatJogoFut>(admin, `fut-stats2:${fixture}`, Infinity, async () => {
     const r = await api<StatsApi>(`fixtures/statistics?fixture=${fixture}`);
     if (!r || r.length < 2) return null;
     const out: EstatJogoFut = {};
-    for (const s of r) if (s.team?.id) out[String(s.team.id)] = { esc: valor(s, "Corner Kicks"), cart: valor(s, "Yellow Cards") + valor(s, "Red Cards") };
+    for (const s of r) if (s.team?.id) {
+      const chutes = valor(s, "Total Shots"), posse = valor(s, "Ball Possession");
+      out[String(s.team.id)] = { esc: valor(s, "Corner Kicks"), cart: valor(s, "Yellow Cards") + valor(s, "Red Cards"),
+        ...(chutes ? { chutes, bloq: valor(s, "Blocked Shots") } : {}), ...(posse ? { posse } : {}) };
+    }
     return Object.keys(out).length === 2 ? out : null;
   });
 }

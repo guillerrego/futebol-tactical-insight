@@ -25,8 +25,29 @@ export function mercadosPrimeiroTempo(lc: number, lf: number): { nome: string; p
 }
 
 /** Médias dos últimos jogos de um time: escanteios a favor/contra e cartões dele/do adversário. */
-export type EspeciaisTime = { jogos: number; escFeitos: number; escSofridos: number; cartFeitos: number; cartRival: number };
-export type EstatJogoFut = Record<string, { esc: number; cart: number }>;
+export type EspeciaisTime = { jogos: number; escFeitos: number; escSofridos: number; cartFeitos: number; cartRival: number; chutesFeitos?: number; chutesCedidos?: number };
+/** Por time no jogo: escanteios, cartões e o jeito de jogar (finalizações, bloqueadas e posse %), quando a fonte tem. */
+export type EstatJogoFut = Record<string, { esc: number; cart: number; chutes?: number; bloq?: number; posse?: number }>;
+
+/**
+ * Ajuste pelo jeito de jogar: quem finaliza muito contra quem cede muitas finalizações tende a ganhar mais
+ * escanteios (chutes bloqueados e cruzamentos viram escanteio). Fator = 1 + ½ × (√(chutes do time / média ×
+ * chutes cedidos pelo rival / média) − 1), limitado a ±15%. Sem dados de finalização, 1.
+ */
+export function fatorEstilo(chutesTime: number | undefined, cedidosRival: number | undefined, media: number): number {
+  if (!chutesTime || !cedidosRival || !(media > 0)) return 1;
+  const f = 1 + 0.5 * (Math.sqrt((chutesTime / media) * (cedidosRival / media)) - 1);
+  return Math.round(Math.min(1.15, Math.max(0.85, f)) * 1000) / 1000;
+}
+
+type BaseEsc = { escFeitos: number; escSofridos: number; chutesFeitos?: number | undefined; chutesCedidos?: number | undefined };
+/** Escanteios esperados no jogo: (o que cada time cobra + o que o rival sofre)/2, cada lado ajustado pelo estilo. */
+export function escanteiosEsperados(casa: BaseEsc, fora: BaseEsc): { media: number; fatorCasa: number; fatorFora: number } {
+  const chutes = [casa.chutesFeitos, casa.chutesCedidos, fora.chutesFeitos, fora.chutesCedidos].filter((x): x is number => !!x);
+  const media = chutes.length === 4 ? chutes.reduce((s, x) => s + x, 0) / 4 : 0;
+  const fatorCasa = fatorEstilo(casa.chutesFeitos, fora.chutesCedidos, media), fatorFora = fatorEstilo(fora.chutesFeitos, casa.chutesCedidos, media);
+  return { media: (casa.escFeitos + fora.escSofridos) / 2 * fatorCasa + (fora.escFeitos + casa.escSofridos) / 2 * fatorFora, fatorCasa, fatorFora };
+}
 
 /** Resume os jogos de um time (estatísticas por jogo, chave = id do time). */
 export function resumirEspeciais(timeId: number, jogos: EstatJogoFut[]): EspeciaisTime {
@@ -35,7 +56,11 @@ export function resumirEspeciais(timeId: number, jogos: EstatJogoFut[]): Especia
     return eu && rival ? [{ eu, rival }] : [];
   });
   const n = validos.length, m = (f: (x: (typeof validos)[number]) => number) => (n ? validos.reduce((s, x) => s + f(x), 0) / n : 0);
-  return { jogos: n, escFeitos: m((x) => x.eu.esc), escSofridos: m((x) => x.rival.esc), cartFeitos: m((x) => x.eu.cart), cartRival: m((x) => x.rival.cart) };
+  const comChutes = validos.filter((x) => x.eu.chutes && x.rival.chutes);
+  const mc = (f: (x: (typeof validos)[number]) => number) => (comChutes.length >= 3 ? comChutes.reduce((s, x) => s + f(x), 0) / comChutes.length : undefined);
+  const chutesFeitos = mc((x) => x.eu.chutes ?? 0), chutesCedidos = mc((x) => x.rival.chutes ?? 0);
+  return { jogos: n, escFeitos: m((x) => x.eu.esc), escSofridos: m((x) => x.rival.esc), cartFeitos: m((x) => x.eu.cart), cartRival: m((x) => x.rival.cart),
+    ...(chutesFeitos !== undefined ? { chutesFeitos } : {}), ...(chutesCedidos !== undefined ? { chutesCedidos } : {}) };
 }
 
 /**
@@ -44,7 +69,7 @@ export function resumirEspeciais(timeId: number, jogos: EstatJogoFut[]): Especia
  */
 export function mercadosEscanteiosCartoes(casa: EspeciaisTime, fora: EspeciaisTime): { nome: string; prob: number }[] {
   if (casa.jogos < MIN_JOGOS_ESPECIAIS || fora.jogos < MIN_JOGOS_ESPECIAIS) return [];
-  const esc = (casa.escFeitos + fora.escSofridos) / 2 + (fora.escFeitos + casa.escSofridos) / 2;
+  const esc = escanteiosEsperados(casa, fora).media;
   const cart = (casa.cartFeitos + fora.cartRival) / 2 + (fora.cartFeitos + casa.cartRival) / 2;
   const out: { nome: string; prob: number }[] = [];
   const linhas = (rotulo: string, media: number, fator: number, de: number, ate: number) => {
@@ -73,25 +98,33 @@ export function acertouEspecial(mercado: string, r: { gc1t?: number; gf1t?: numb
 export const ehEspecial = (mercado: string) => /^(1º tempo: |Escanteios: |Cartões: )/.test(mercado);
 
 export type Faixa = { min: number; max: number; media: number };
-export type EscanteiosTime = { jogos: number; favor: Faixa; contra: Faixa; total: Faixa; acima: Record<string, number> };
+export type EstiloTime = { chutes: number; chutesCedidos: number; bloqueados: number | null; posse: number | null; jogos: number };
+export type EscanteiosTime = { jogos: number; favor: Faixa; contra: Faixa; total: Faixa; acima: Record<string, number>; estilo: EstiloTime | null };
 export const LINHAS_ESCANTEIOS = [7.5, 8.5, 9.5, 10.5, 11.5];
 
 /** Escanteios de um time em todos os jogos dele no campeonato: mínimo, máximo e média a favor, contra e no total. */
 export function resumoEscanteiosTime(timeId: number, jogos: EstatJogoFut[]): EscanteiosTime | null {
   const pares = jogos.flatMap((j) => {
     const eu = j[String(timeId)], rival = Object.entries(j).find(([k]) => k !== String(timeId))?.[1];
-    return eu && rival ? [{ favor: eu.esc, contra: rival.esc }] : [];
+    return eu && rival ? [{ favor: eu.esc, contra: rival.esc, eu, rival }] : [];
   });
   if (!pares.length) return null;
+  const comChutes = pares.filter((p) => p.eu.chutes && p.rival.chutes);
+  const med = (xs: number[]) => r1(xs.reduce((s, x) => s + x, 0) / xs.length);
+  const bloq = comChutes.filter((p) => p.eu.bloq !== undefined), posse = comChutes.filter((p) => p.eu.posse);
+  const estilo: EstiloTime | null = comChutes.length >= 3 ? { jogos: comChutes.length, chutes: med(comChutes.map((p) => p.eu.chutes!)), chutesCedidos: med(comChutes.map((p) => p.rival.chutes!)),
+    bloqueados: bloq.length ? med(bloq.map((p) => p.eu.bloq!)) : null, posse: posse.length ? Math.round(med(posse.map((p) => p.eu.posse!))) : null } : null;
   const faixa = (xs: number[]): Faixa => ({ min: Math.min(...xs), max: Math.max(...xs), media: r1(xs.reduce((s, x) => s + x, 0) / xs.length) });
   const totais = pares.map((p) => p.favor + p.contra);
   return { jogos: pares.length, favor: faixa(pares.map((p) => p.favor)), contra: faixa(pares.map((p) => p.contra)), total: faixa(totais),
-    acima: Object.fromEntries(LINHAS_ESCANTEIOS.map((l) => [String(l), totais.filter((t) => t > l).length])) };
+    acima: Object.fromEntries(LINHAS_ESCANTEIOS.map((l) => [String(l), totais.filter((t) => t > l).length])), estilo };
 }
 
 /** Previsão de escanteios do jogo pelos dois resumos e chance de passar de cada linha (mesma conta do 4 do dia). */
-export function previsaoEscanteios(casa: EscanteiosTime, fora: EscanteiosTime): { media: number; linhas: { linha: number; mais: number }[] } {
-  const media = (casa.favor.media + fora.contra.media) / 2 + (fora.favor.media + casa.contra.media) / 2;
+export function previsaoEscanteios(casa: EscanteiosTime, fora: EscanteiosTime): { media: number; semEstilo: number; fatorCasa: number; fatorFora: number; linhas: { linha: number; mais: number }[] } {
+  const base = (t: EscanteiosTime): BaseEsc => ({ escFeitos: t.favor.media, escSofridos: t.contra.media, chutesFeitos: t.estilo?.chutes, chutesCedidos: t.estilo?.chutesCedidos });
+  const { media, fatorCasa, fatorFora } = escanteiosEsperados(base(casa), base(fora));
+  const semEstilo = (casa.favor.media + fora.contra.media) / 2 + (fora.favor.media + casa.contra.media) / 2;
   const sd = Math.sqrt(media * 1.35);
-  return { media: r1(media), linhas: LINHAS_ESCANTEIOS.map((l) => ({ linha: l, mais: r1((1 - normal((l - media) / sd)) * 100) })) };
+  return { media: r1(media), semEstilo: r1(semEstilo), fatorCasa, fatorFora, linhas: LINHAS_ESCANTEIOS.map((l) => ({ linha: l, mais: r1((1 - normal((l - media) / sd)) * 100) })) };
 }
