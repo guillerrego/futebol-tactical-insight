@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Prob } from "@/components/Prob";
@@ -62,7 +62,7 @@ export function PalpitesDoDia() {
             {p.resultado === null && p.pernas.every((x) => Date.parse(x.hora) > Date.now()) && <Button size="sm" variant="outline" className="mt-2" onClick={() => levar(p)}>Levar para o cupom e registrar</Button>}
           </article>)}</div>}
         {resolvidos.length > 0 && <p className="mt-4 text-center text-sm text-muted-foreground">Nesta data: <strong className="text-foreground">{resolvidos.filter((p) => p.resultado === "ganhou").length} de {resolvidos.length}</strong> bateram.</p>}
-        <p className="mt-4 text-center text-xs text-muted-foreground">Odds lidas da 99play na hora em que o palpite saiu: confira na casa antes de apostar. Sem garantia de acerto. <Link to="/apostas" className="text-accent underline">Minhas apostas →</Link></p>
+        <p className="mt-4 text-center text-xs text-muted-foreground">Odds lidas da 99play na hora em que o palpite saiu: confira na casa antes de apostar. Sem garantia de acerto.</p>
       </>}
   </div>;
 }
