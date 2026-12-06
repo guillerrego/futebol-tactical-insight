@@ -309,3 +309,42 @@ export function lerRespostaIA(texto: string, n: number): { itens: { id: number; 
   const melhores = [...new Set((Array.isArray(j.melhores) ? j.melhores : []).map(Number))].filter((id) => Number.isInteger(id) && id >= 1 && id <= n).slice(0, 2);
   return { itens, ...(mv ? { multipla: { veredito: mv, motivo: String(j.multipla?.motivo ?? "").slice(0, 300) } } : {}), melhores, resumo: String(j.resumo ?? "").slice(0, 400) };
 }
+
+/**
+ * `x` cobre a perna `perna` da múltipla: é do mesmo jogo e ganha em todo resultado em que a perna perde.
+ * Escanteios: "Mais de L" é coberto por "Menos de L'" com L' ≥ L (e o contrário). 1x2/dupla chance: conferido em
+ * todos os placares de 0×0 a 7×7 (ex.: "A ou empate" é coberto por "Vitória B").
+ */
+export function cobrePerna(perna: Pick<CandidatoDia, "fixture" | "jogo" | "mercado">, x: Pick<CandidatoDia, "fixture" | "mercado">): boolean {
+  if (perna.fixture !== x.fixture || perna.mercado === x.mercado) return false;
+  const esc = (m: string) => { const r = m.match(/^Escanteios: (Mais|Menos) de ([\d.]+)$/); return r ? { mais: r[1] === "Mais", l: Number(r[2]) } : null; };
+  const a = esc(perna.mercado), b = esc(x.mercado);
+  if (a || b) return !!a && !!b && a.mais !== b.mais && (a.mais ? b.l >= a.l : b.l <= a.l);
+  const [casa, fora] = perna.jogo.split(" × ");
+  if (!casa || !fora) return false;
+  let algum = false;
+  for (let gc = 0; gc <= 7; gc++) for (let gf = 0; gf <= 7; gf++) {
+    const p = acertouFutebol(perna.mercado, casa, fora, gc, gf), q = acertouFutebol(x.mercado, casa, fora, gc, gf);
+    if (p === null || q === null) return false;
+    if (!p) { algum = true; if (!q) return false; }
+  }
+  return algum;
+}
+
+/** Lê as 2 múltiplas de cobertura da IA: 2 ou 3 pernas válidas, um jogo por perna, pelo menos uma perna que cobre. */
+export function lerCoberturasIA(texto: string, n: number, cobre: (id: number) => boolean): { pernas: number[]; motivo: string }[] | null {
+  const ini = texto.indexOf("{"), fim = texto.lastIndexOf("}");
+  if (ini < 0 || fim <= ini) return null;
+  let j: { coberturas?: unknown };
+  try { j = JSON.parse(texto.slice(ini, fim + 1)); } catch { return null; }
+  const out: { pernas: number[]; motivo: string }[] = [];
+  for (const c of Array.isArray(j.coberturas) ? j.coberturas as { pernas?: unknown; motivo?: unknown }[] : []) {
+    const ids = [...new Set((Array.isArray(c?.pernas) ? c.pernas : []).map(Number))].filter((id) => Number.isInteger(id) && id >= 1 && id <= n);
+    if (ids.length < 2 || ids.length > 3 || !ids.some(cobre)) continue;
+    const chave = [...ids].sort().join(",");
+    if (out.some((o) => [...o.pernas].sort().join(",") === chave)) continue;
+    out.push({ pernas: ids, motivo: String(c.motivo ?? "").slice(0, 300) });
+    if (out.length === 2) break;
+  }
+  return out.length ? out : null;
+}

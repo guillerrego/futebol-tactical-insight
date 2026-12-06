@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { acertouFutebol, acertouNBA, candidatosFutebolDia, comConfronto, montarPalpitesDia, type CandidatoDia } from "./palpites-dia";
-import { lerRespostaIA } from "./palpites-dia";
+import { lerRespostaIA, cobrePerna, lerCoberturasIA } from "./palpites-dia";
 
 const c = (fixture: number, chance: number, odd: number, esporte: "futebol" | "nba" = "futebol"): CandidatoDia =>
   ({ esporte, fixture, jogo: `J${fixture}`, hora: "2026-12-05T20:00:00Z", mercado: `M${fixture}-${odd}`, chance, odd, ev: Math.round((chance / 100 * odd - 1) * 100) });
@@ -164,5 +164,23 @@ describe("palpite da IA (odds de 1,80 a 2,20)", () => {
     const r = lerRespostaIA('Claro: {"itens":[{"id":1,"veredito":"aposto","chance":58,"motivo":"ok"},{"id":9,"veredito":"aposto","chance":50},{"id":2,"veredito":"talvez","chance":40}],"multipla":{"veredito":"passo","motivo":"arriscada"},"melhores":[1,7],"resumo":"r"}', 3);
     expect(r).toEqual({ itens: [{ id: 1, veredito: "aposto", chance: 58, motivo: "ok" }], multipla: { veredito: "passo", motivo: "arriscada" }, melhores: [1], resumo: "r" });
     expect(lerRespostaIA("sem json", 3)).toBeNull();
+  });
+});
+
+describe("cobertura da múltipla (odds de 1,80 a 2,20)", () => {
+  const perna = (mercado: string, fixture = 1) => ({ fixture, jogo: "Flamengo × Palmeiras", mercado });
+  it("acha o mercado que ganha quando a perna perde", () => {
+    expect(cobrePerna(perna("Flamengo ou empate"), perna("Vitória Palmeiras"))).toBe(true);
+    expect(cobrePerna(perna("Vitória Flamengo"), perna("Palmeiras ou empate"))).toBe(true);
+    expect(cobrePerna(perna("Vitória Flamengo"), perna("Vitória Palmeiras"))).toBe(false);
+    expect(cobrePerna(perna("Empate"), perna("Flamengo ou Palmeiras (sem empate)"))).toBe(true);
+    expect(cobrePerna(perna("Escanteios: Mais de 9.5"), perna("Escanteios: Menos de 9.5"))).toBe(true);
+    expect(cobrePerna(perna("Escanteios: Mais de 9.5"), perna("Escanteios: Menos de 10.5"))).toBe(true);
+    expect(cobrePerna(perna("Escanteios: Mais de 9.5"), perna("Escanteios: Menos de 8.5"))).toBe(false);
+    expect(cobrePerna(perna("Escanteios: Mais de 9.5"), perna("Escanteios: Menos de 9.5", 2))).toBe(false);
+  });
+  it("lê as coberturas da IA só com pernas válidas e alguma que cobre", () => {
+    const r = lerCoberturasIA('{"coberturas":[{"pernas":[1,4],"motivo":"a"},{"pernas":[4,5],"motivo":"sem cobrir"},{"pernas":[2,99,3],"motivo":"b"},{"pernas":[4,1]}]}', 5, (id) => id <= 2);
+    expect(r).toEqual([{ pernas: [1, 4], motivo: "a" }, { pernas: [2, 3], motivo: "b" }]);
   });
 });
