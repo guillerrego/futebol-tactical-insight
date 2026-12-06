@@ -15,7 +15,7 @@ const linha = (t: string) => t.match(/(Mais|Menos) de (\d+),5$/);
 export function tipoTotalEspecial(nome: string, casa: string, fora: string): "1t" | "esc" | "car" | null {
   const n = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
   if (n.includes(casa.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()) || n.includes(fora.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())) return null;
-  if (/handicap|1x2|ambas|dupla|exato|impar|par\b|intervalo\/|2[ºo°] tempo|segundo tempo|minuto|corrida|primeir[oa] a/.test(n)) return null;
+  if (/handicap|1x2|ambas|dupla|exato|impar|par\b|intervalo|2[ºo°] tempo|segundo tempo|minuto|corrida|primeir[oa]|ultim[oa]|ponto|asiatic|mais cart|mais escanteio|equipe|time |casa|fora|visitante|mandante|jogador|vermelho|amarelo|range|faixa|entre/.test(n)) return null;
   const primeiroTempo = /1[ºo°ª]? ?(tempo|parte)|primeiro tempo|1st half/.test(n);
   if (n.includes("escanteio")) return primeiroTempo ? null : "esc";
   if (n.includes("cart")) return primeiroTempo ? null : "car";
@@ -30,6 +30,7 @@ export function lerEvento99(e: Evento99): Odd99 | null {
   const m: Record<string, number> = {};
   const p = (k: string, v: number | undefined) => { if (v && v > 1) m[k] = v; };
   let um = 0, empate = 0, dois = 0;
+  const especiais = new Set<string>();
   for (const mk of e.markets ?? []) {
     const ok = (mk.odds ?? []).filter((o) => (o.status ?? 0) === 0);
     const por = (l: string) => ok.find((o) => o.label === l)?.price;
@@ -43,7 +44,18 @@ export function lerEvento99(e: Evento99): Odd99 | null {
     else if (mk.name === "Ambas equipes marcam") { p("Ambos marcam: sim", por("Sim")); p("Ambos marcam: não", por("Não")); }
     else if (tipoTotalEspecial(mk.name, casa, fora)) {
       const tipo = tipoTotalEspecial(mk.name, casa, fora)!;
-      for (const o of ok) { const r = linha(o.label); if (r) p(tipo === "1t" ? `1º tempo: ${r[1]} de ${r[2]}.5 gols` : `${tipo === "esc" ? "Escanteios" : "Cartões"}: ${r[1]} de ${r[2]}.5`, o.price); }
+      // Só o primeiro mercado de cada tipo vale (nunca sobrescreve com outro parecido) e só linhas plausíveis:
+      // cartões até 9,5 e escanteios até 15,5 (linhas maiores são "pontos de cartão" ou outro formato).
+      if (especiais.has(tipo)) continue;
+      const maxLinha = tipo === "car" ? 9 : tipo === "esc" ? 15 : 5;
+      let algum = false;
+      for (const o of ok) {
+        const r = linha(o.label);
+        if (!r || Number(r[2]) > maxLinha) continue;
+        algum = true;
+        p(tipo === "1t" ? `1º tempo: ${r[1]} de ${r[2]}.5 gols` : `${tipo === "esc" ? "Escanteios" : "Cartões"}: ${r[1]} de ${r[2]}.5`, o.price);
+      }
+      if (algum) especiais.add(tipo);
     }
     else for (const [nome, tag] of [[casa, "{C}"], [fora, "{F}"]] as const) {
       if (mk.name === `${nome} para marcar`) { p(`${tag} marca`, por("Sim")); p(`${tag} não marca`, por("Não")); }

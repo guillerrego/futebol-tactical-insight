@@ -73,3 +73,19 @@ describe("estilo de jogo nos escanteios", () => {
     expect(r).toMatchObject({ chutesFeitos: 15, chutesCedidos: 9 });
   });
 });
+
+describe("cartões na 99play", () => {
+  it("usa só o primeiro mercado de total de cartões e ignora pontos de cartão e mercados de time", async () => {
+    const { lerEvento99 } = await import("./odds-99play");
+    const o = lerEvento99({ id: 1, competitors: [{ name: "Flamengo" }, { name: "Palmeiras" }], markets: [
+      { name: "Total de cartões", odds: [{ label: "Mais de 4,5", price: 1.9 }, { label: "Menos de 4,5", price: 1.85 }] },
+      { name: "Total de cartões - pontos", odds: [{ label: "Mais de 45,5", price: 1.8 }] },
+      { name: "Cartões asiáticos", odds: [{ label: "Mais de 4,5", price: 2.3 }] },
+      { name: "Total de cartões - casa", odds: [{ label: "Mais de 4,5", price: 3.1 }] },
+      { name: "Cartões - Total", odds: [{ label: "Mais de 4,5", price: 2.6 }] },
+    ] })!;
+    expect(o.mercados["Cartões: Mais de 4.5"]).toBe(1.9);
+    expect(o.mercados["Cartões: Menos de 4.5"]).toBe(1.85);
+    expect(o.mercados["Cartões: Mais de 45.5"]).toBeUndefined();
+  });
+});
