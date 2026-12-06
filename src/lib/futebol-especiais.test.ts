@@ -99,3 +99,21 @@ describe("escanteios por linha", () => {
     expect(chanceEscanteiosMais(10, 12.5)).toBeLessThan(30);
   });
 });
+
+describe("linhas de escanteios fora do total do jogo", () => {
+  it("ignora 'Mais de 1,5' e outras linhas baixas na leitura rígida", async () => {
+    const { lerEvento99 } = await import("./odds-99play");
+    const o = lerEvento99({ id: 1, competitors: [{ name: "Estoril" }, { name: "Vitória SC" }], markets: [
+      { name: "Total de escanteios", odds: [{ label: "Mais de 1,5", price: 2.13 }, { label: "Mais de 9,5", price: 1.9 }, { label: "Menos de 9,5", price: 1.85 }] },
+    ] })!;
+    expect(o.mercadosEstritos!["Escanteios: Mais de 1.5"]).toBeUndefined();
+    expect(o.mercadosEstritos!["Escanteios: Mais de 9.5"]).toBe(1.9);
+  });
+  it("descarta palpite quando a chance do app e a da odd discordam demais", async () => {
+    const { candidatosFutebolDia } = await import("./palpites-dia");
+    const jogos = [{ id: 1, hora: "2030-01-01T15:00:00Z", casa: "Estoril", fora: "Vitória SC", percent: { casa: 40, empate: 30, fora: 30 }, mercados: [{ nome: "Escanteios: Mais de 7.5", prob: 99 }] }];
+    const odds = [{ eventoId: 1, casa: "Estoril", fora: "Vitória SC", um: 2.5, empate: 3.2, dois: 2.9, mercadosEstritos: { "Escanteios: Mais de 7.5": 2.13 } }];
+    const r = candidatosFutebolDia(jogos, odds, (p) => p, 0, 15, true);
+    expect(r.find((x) => x.mercado === "Escanteios: Mais de 7.5")).toBeUndefined();
+  });
+});

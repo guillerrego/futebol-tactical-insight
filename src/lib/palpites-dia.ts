@@ -4,7 +4,7 @@
 import { acertou } from "./acertos";
 import { chanceCasa, chanceHandicap, chanceMais, chanceMaisTime, type JogoNBA } from "./nba";
 import { valorNBA } from "./nba-valor";
-import { chanceAjustada, mesmoTime, oddsDoJogo, oddsDoJogoPontuado, type Odd99 } from "./odds-99play";
+import { chanceAjustada, chanceDaCasa, mesmoTime, oddsDoJogo, oddsDoJogoPontuado, type Odd99 } from "./odds-99play";
 import type { TotalNBA99 } from "./odds-99play-nba";
 
 export const ODD_MIN_DIA = 1.45, ODD_MAX_DIA = 1.65;
@@ -12,6 +12,8 @@ export const ODD_MIN_DIA = 1.45, ODD_MAX_DIA = 1.65;
 export const CHANCE_SIMPLES_DIA = 70, CHANCE_PERNA_DIA = 75, ODD_PERNA_MIN = 1.1, ODD_PERNA_MAX = 1.44;
 /** Peso máximo dos confrontos diretos (25%), encolhido pelo número de jogos. */
 export const PESO_CONFRONTO = 0.25;
+/** Diferença máxima (pontos) entre a chance do app e a da odd nas "Odds acima de 2". */
+export const DIFERENCA_MAXIMA_ODDS_ALTAS = 25;
 
 export type Esporte = "futebol" | "nba";
 export type CandidatoDia = { esporte: Esporte; fixture: number; jogo: string; hora: string; mercado: string; chance: number; odd: number; ev: number; confronto?: string;
@@ -89,6 +91,9 @@ export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigi
       vistos.add(m.nome);
       const odd = oddDe(m.nome);
       if (!(odd > 1) || m.prob < probMin) continue;
+      // Odds acima de 2: se a chance do app e a da odd discordam demais, quase sempre é mercado lido errado
+      // (ex.: "Mais de 1,5 escanteios" pagando 2,13): fica de fora em vez de virar palpite.
+      if (oddsAltas && Math.abs(m.prob - chanceDaCasa(odd)) > DIFERENCA_MAXIMA_ODDS_ALTAS) continue;
       const cs = (j.confrontos ?? []).map((c) => acertouFutebol(m.nome, j.casa, j.fora, c.gc, c.gf)).filter((x): x is boolean => x !== null);
       // Jogos com os 5 pontos já têm o confronto direto nas probabilidades: não aplica de novo.
       const comH2H = j.pilares?.length ? m.prob : comConfronto(m.prob, cs.filter(Boolean).length, cs.length);

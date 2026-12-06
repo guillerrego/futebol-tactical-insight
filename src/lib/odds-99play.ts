@@ -56,11 +56,13 @@ export function lerEvento99(e: Evento99): Odd99 | null {
       // (cartões até 9,5, escanteios até 15,5, 1º tempo até 5,5).
       const tipoE = tipoTotalEspecial(mk.name, casa, fora, true);
       if (tipoE && !especiais.has(tipoE)) {
-        const maxLinha = tipoE === "car" ? 9 : tipoE === "esc" ? 15 : 5;
+        // Total de escanteios do jogo inteiro fica entre ~6,5 e 15,5; linhas como 1,5 são de outro mercado
+        // (por tempo, por período, de um time) que tem o mesmo jeito de escrever.
+        const maxLinha = tipoE === "car" ? 9 : tipoE === "esc" ? 15 : 5, minLinha = tipoE === "car" ? 2 : tipoE === "esc" ? 6 : 0;
         let algum = false;
         for (const o of ok) {
           const r = linha(o.label);
-          if (!r || Number(r[2]) > maxLinha || !(o.price > 1)) continue;
+          if (!r || Number(r[2]) > maxLinha || Number(r[2]) < minLinha || !(o.price > 1)) continue;
           algum = true;
           est[nomeEsp(tipoE, r)] = o.price;
         }
