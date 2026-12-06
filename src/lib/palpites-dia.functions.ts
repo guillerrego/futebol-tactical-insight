@@ -146,10 +146,10 @@ export const oddsAltas = createServerFn({ method: "GET" })
  * Gols no 1º tempo, escanteios e cartões: só para jogos em que a 99play oferece esses mercados (poupa a cota da
  * API-Football). 1º tempo vem das médias de gols do jogo; escanteios e cartões, dos últimos 8 jogos de cada time.
  */
-async function adicionarEspeciais<T extends { casa: string; fora: string; mercados?: { nome: string; prob: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number }>(jogos: T[], odds: import("./odds-99play").Odd99[], oddsAltas = false): Promise<T[]> {
+async function adicionarEspeciais<T extends { id: number; casa: string; fora: string; mercados?: { nome: string; prob: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number }>(jogos: T[], odds: import("./odds-99play").Odd99[], oddsAltas = false): Promise<T[]> {
   const { oddsDoJogo, oddsDoJogoPontuado } = await import("./odds-99play");
-  const { mercadosPrimeiroTempo, mercadosEscanteiosCartoes } = await import("./futebol-especiais");
-  const { especiaisDoTime } = await import("./futebol-especiais.server");
+  const { mercadosPrimeiroTempo, mercadosEscanteiosCartoes, chanceEscanteiosMais, resumoEscanteiosTexto } = await import("./futebol-especiais");
+  const { especiaisDoTime, escanteiosNoCampeonato } = await import("./futebol-especiais.server");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { emLotes } = await import("./fonte-futebol");
   return emLotes(jogos, 3, async (j) => {
@@ -157,6 +157,16 @@ async function adicionarEspeciais<T extends { casa: string; fora: string; mercad
     const chaves = Object.keys((oddsAltas ? o?.mercadosEstritos ?? o?.mercados : o?.mercados) ?? {});
     const extra: { nome: string; prob: number }[] = [];
     if (chaves.some((k) => k.startsWith("1º tempo: "))) extra.push(...mercadosPrimeiroTempo(j.lc ?? 0, j.lf ?? 0));
+    // Odds acima de 2: escanteios pelas estatísticas do campeonato (todos os jogos dos dois times, com o ajuste pelo
+    // jeito de jogar), para cada linha que a 99play oferece; o resumo vai junto para a tela.
+    if (oddsAltas && chaves.some((k) => k.startsWith("Escanteios: "))) {
+      const e = await escanteiosNoCampeonato(supabaseAdmin, j.id).catch(() => null);
+      if (e && "previsao" in e) {
+        const linhas = [...new Set(chaves.flatMap((k) => { const m = k.match(/^Escanteios: (?:Mais|Menos) de ([\d.]+)$/); return m ? [Number(m[1])] : []; }))];
+        const esc = linhas.flatMap((l) => { const mais = chanceEscanteiosMais(e.previsao.media, l); return [{ nome: `Escanteios: Mais de ${l}`, prob: mais }, { nome: `Escanteios: Menos de ${l}`, prob: Math.round((100 - mais) * 10) / 10 }]; });
+        return { ...j, mercados: [...esc, ...(j.mercados ?? []), ...extra], escResumo: resumoEscanteiosTexto(e.casa, e.fora, e.previsao.media) };
+      }
+    }
     if (j.casaId && j.foraId && chaves.some((k) => k.startsWith("Escanteios: ") || k.startsWith("Cartões: "))) {
       const [c, f] = await Promise.all([especiaisDoTime(supabaseAdmin, j.casaId), especiaisDoTime(supabaseAdmin, j.foraId)]).catch(() => [null, null]);
       if (c && f) extra.push(...mercadosEscanteiosCartoes(c, f));

@@ -91,3 +91,11 @@ describe("cartões na 99play", () => {
     expect(o.mercados!["Cartões: Mais de 45.5"]).toBe(1.8);
   });
 });
+
+describe("escanteios por linha", () => {
+  it("chance de passar de uma linha pela média", async () => {
+    const { chanceEscanteiosMais } = await import("./futebol-especiais");
+    expect(chanceEscanteiosMais(10, 9.5)).toBeGreaterThan(50);
+    expect(chanceEscanteiosMais(10, 12.5)).toBeLessThan(30);
+  });
+});

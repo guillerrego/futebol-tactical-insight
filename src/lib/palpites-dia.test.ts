@@ -138,3 +138,22 @@ describe("odds acima de 2: mercados e múltipla de 3", () => {
     expect(multiplaDe3([x(1, 50), x(1, 40)])).toBeNull();
   });
 });
+
+describe("múltipla 2 escanteios + 1 dupla chance", () => {
+  it("monta 2 de escanteios e 1 de dupla chance, cada uma de um jogo", async () => {
+    const { multiplaEscanteios } = await import("./palpites-dia");
+    const x = (fixture: number, mercado: string, chance: number, odd = 2.1) => ({ fixture, mercado, chance, odd });
+    const m = multiplaEscanteios([x(1, "Vitória A", 60), x(2, "Escanteios: Mais de 9.5", 52), x(2, "Escanteios: Menos de 11.5", 55), x(3, "Escanteios: Mais de 8.5", 50), x(4, "B ou empate", 49), x(5, "Empate", 45)])!;
+    expect(m.pernas.map((p) => p.mercado)).toEqual(["Escanteios: Menos de 11.5", "Escanteios: Mais de 8.5", "B ou empate"]);
+    expect(m.completada).toBe(false);
+  });
+  it("sem dupla chance usa 1x2; faltando tipo, completa e avisa", async () => {
+    const { multiplaEscanteios } = await import("./palpites-dia");
+    const x = (fixture: number, mercado: string, chance: number) => ({ fixture, mercado, chance, odd: 2.2 });
+    const a = multiplaEscanteios([x(1, "Escanteios: Mais de 9.5", 50), x(2, "Escanteios: Mais de 8.5", 48), x(3, "Vitória C", 44)])!;
+    expect(a.pernas[2]!.mercado).toBe("Vitória C");
+    const b = multiplaEscanteios([x(1, "Escanteios: Mais de 9.5", 50), x(2, "Vitória B", 47), x(3, "Empate", 44)])!;
+    expect(b.completada).toBe(true);
+    expect(b.pernas).toHaveLength(3);
+  });
+});

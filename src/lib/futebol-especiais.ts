@@ -128,3 +128,15 @@ export function previsaoEscanteios(casa: EscanteiosTime, fora: EscanteiosTime): 
   const sd = Math.sqrt(media * 1.35);
   return { media: r1(media), semEstilo: r1(semEstilo), fatorCasa, fatorFora, linhas: LINHAS_ESCANTEIOS.map((l) => ({ linha: l, mais: r1((1 - normal((l - media) / sd)) * 100) })) };
 }
+
+/** Chance de passar de uma linha de escanteios pela média esperada do jogo (mesma distribuição das outras contas). */
+export function chanceEscanteiosMais(media: number, linha: number): number {
+  const sd = Math.sqrt(Math.max(1, media) * 1.35);
+  return r1((1 - normal((linha - media) / sd)) * 100);
+}
+
+/** Resumo curto das estatísticas de escanteios dos dois times no campeonato, para mostrar junto do palpite. */
+export function resumoEscanteiosTexto(casa: EscanteiosTime & { nome: string }, fora: EscanteiosTime & { nome: string }, media: number): string {
+  const t = (x: EscanteiosTime & { nome: string }) => `${x.nome} cobra ${String(x.favor.media).replace(".", ",")} (mín ${x.favor.min}–máx ${x.favor.max}) e cede ${String(x.contra.media).replace(".", ",")}`;
+  return `${t(casa)} · ${t(fora)} · previsão ~${String(media).replace(".", ",")} no jogo`;
+}

@@ -20,7 +20,9 @@ export type CandidatoDia = { esporte: Esporte; fixture: number; jogo: string; ho
   /** Nome do jogo como está na 99play, para conferir se a odd é do jogo certo. */
   jogo99?: string;
   /** NBA: linha alternativa (não a principal) da 99play. */
-  alternativa?: boolean };
+  alternativa?: boolean;
+  /** Estatísticas usadas no palpite (ex.: escanteios no campeonato). */
+  detalhe?: string };
 export type PalpiteDia = { tipo: "simples" | "multipla"; pernas: CandidatoDia[]; odd: number; chance: number };
 
 /** Mistura a chance com a frequência nos confrontos diretos: peso 25% × n/(n+5). */
@@ -56,7 +58,9 @@ type JogoFutDia = { id: number; hora: string; casa: string; fora: string; placar
   percent: { casa: number; empate: number; fora: number }; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[];
   confrontos?: { data: string; gc: number; gf: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number; pilares?: unknown[];
   /** Todos os mercados calculados (sem o corte de 75%), para as listas de odds altas. */
-  mercadosTodos?: { nome: string; prob: number }[] };
+  mercadosTodos?: { nome: string; prob: number }[];
+  /** Resumo das estatísticas de escanteios no campeonato (só nas odds acima de 2). */
+  escResumo?: string };
 
 /** Candidatos de futebol: todo mercado do app com odd real da 99play, em jogo que ainda não começou. */
 /**
@@ -89,7 +93,7 @@ export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigi
       // Jogos com os 5 pontos já têm o confronto direto nas probabilidades: não aplica de novo.
       const comH2H = j.pilares?.length ? m.prob : comConfronto(m.prob, cs.filter(Boolean).length, cs.length);
       const chance = Math.round(chanceAjustada(corrigir(comH2H), odd) * 10) / 10;
-      out.push({ esporte: "futebol", fixture: j.id, jogo: `${j.casa} × ${j.fora}`, hora: j.hora, mercado: m.nome, chance, odd, evento99: o.eventoId, jogo99: `${o.casa} × ${o.fora}`,
+      out.push({ esporte: "futebol", fixture: j.id, jogo: `${j.casa} × ${j.fora}`, hora: j.hora, mercado: m.nome, chance, odd, evento99: o.eventoId, jogo99: `${o.casa} × ${o.fora}`, ...(j.escResumo && m.nome.startsWith("Escanteios: ") ? { detalhe: j.escResumo } : {}),
         ev: Math.round((chance / 100 * odd - 1) * 100), ...(cs.length ? { confronto: `bateu ${cs.filter(Boolean).length}/${cs.length} nos confrontos diretos` } : {}) });
     }
   }
@@ -260,4 +264,23 @@ export function multiplaDe3<T extends { fixture: number; chance: number; odd: nu
   }
   if (pernas.length < 3) return null;
   return { pernas, chance: Math.round(pernas.reduce((s, p) => s * p.chance / 100, 1) * 1000) / 10, odd: Math.round(pernas.reduce((s, p) => s * p.odd, 1) * 100) / 100 };
+}
+
+/**
+ * Múltipla das odds acima de 2 (pedido do usuário): 2 de escanteios + 1 de dupla chance (ou 1x2 se não houver),
+ * as de maior chance, cada uma de um jogo. Se faltar algum tipo, completa com a próxima de maior chance e avisa.
+ */
+export function multiplaEscanteios<T extends { fixture: number; chance: number; odd: number; mercado: string }>(lista: T[]): { pernas: T[]; chance: number; odd: number; completada: boolean } | null {
+  const ordem = [...lista].sort((a, b) => b.chance - a.chance);
+  const pernas: T[] = [];
+  const livre = (x: T) => !pernas.some((p) => p.fixture === x.fixture);
+  const pega = (f: (x: T) => boolean, n: number) => { for (const x of ordem) { if (n <= 0) break; if (f(x) && livre(x)) { pernas.push(x); n--; } } };
+  pega((x) => x.mercado.startsWith("Escanteios: "), 2);
+  const antes = pernas.length;
+  pega((x) => / ou empate$|\(sem empate\)$/.test(x.mercado), 1);
+  if (pernas.length === antes) pega((x) => /^Vitória |^Empate$/.test(x.mercado), 1);
+  const completada = pernas.length < 3;
+  pega(() => true, 3 - pernas.length);
+  if (pernas.length < 3) return null;
+  return { pernas, completada, chance: Math.round(pernas.reduce((s, p) => s * p.chance / 100, 1) * 1000) / 10, odd: Math.round(pernas.reduce((s, p) => s * p.odd, 1) * 100) / 100 };
 }
