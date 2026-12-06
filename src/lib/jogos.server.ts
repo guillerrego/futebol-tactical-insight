@@ -1,4 +1,5 @@
 import { calcularMercados } from "./mercados";
+import { ajustarMercadoPorConfronto, pilaresFutebol } from "./pilares-futebol";
 import { golsNoventa, FOI_PRORROGACAO, type FixtureGols } from "./gols-90";
 import { oddsMercados } from "./odds";
 import { mercadosPrincipais, previsaoGols } from "./principais";
@@ -8,7 +9,7 @@ import { ErroFonte, mensagemErroFonte, emLotes, naoComecou, dadosIncompletos } f
 
 const IDS = LIGAS;
 // Muda quando a cobertura de campeonatos muda, para renovar também as listas já guardadas.
-const COBERTURA_V = 8;
+const COBERTURA_V = 9;
 
 type Fx = { fixture: { id: number; date: string; status: { short: string } };
   league: { id: number; name: string; logo: string; season?: number; round?: string };
@@ -110,11 +111,16 @@ export async function handleJogos(request: Request, forcar = false) {
       const reaproveitavel = anterior?.desfalques && anterior?.oddsV === 2 && anterior?.coberturaV === COBERTURA_V;
       // Jogo já iniciado: mantém a análise feita antes do apito e atualiza só status e placar.
       if (reaproveitavel && !naoComecou(f.fixture.status.short, f.fixture.date, agora)) return { ...anterior, ...atual };
-      const [predR, injR, oddsR] = await Promise.all([
+      // Escalação só existe ~1h antes do jogo: consulta apenas nessa janela (1 chamada por jogo, quando a lista renova).
+      const pertoDoJogo = Date.parse(f.fixture.date) - agora < 75 * 60_000;
+      const [predR, injR, oddsR, escR] = await Promise.all([
         consultar(`predictions?fixture=${f.fixture.id}`),
         consultar(`injuries?fixture=${f.fixture.id}`),
         consultar(`odds?fixture=${f.fixture.id}`),
+        pertoDoJogo && !anterior?.escalacao?.casa ? consultar(`fixtures/lineups?fixture=${f.fixture.id}`) : Promise.resolve(null),
       ]);
+      const esc = (escR?.response ?? []) as { team?: { id?: number }; formation?: string }[];
+      const escalacao = esc.length === 2 ? { casa: esc.find((x) => x.team?.id === f.teams.home.id)?.formation ?? null, fora: esc.find((x) => x.team?.id === f.teams.away.id)?.formation ?? null } : anterior?.escalacao;
       const raw = predR?.response?.[0];
       const p = raw?.predictions;
       const inj = injR ? injR.response ?? [] : null;
@@ -126,22 +132,31 @@ export async function handleJogos(request: Request, forcar = false) {
         desfalques: inj ? { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) } : anterior.desfalques };
       const num = (v: unknown) => Number(String(v ?? "").replace("%", "")) || 0;
       const h = raw?.teams?.home?.league?.goals, a = raw?.teams?.away?.league?.goals;
-      const lc = (num(h?.for?.average?.home) + num(a?.against?.average?.away)) / 2;
-      const lf = (num(a?.for?.average?.away) + num(h?.against?.average?.home)) / 2;
+      const lc0 = (num(h?.for?.average?.home) + num(a?.against?.average?.away)) / 2;
+      const lf0 = (num(a?.for?.average?.away) + num(h?.against?.average?.home)) / 2;
       const pct = (s?: string) => Number(String(s ?? "0").replace("%", "")) || 0;
-      const percent = { casa: pct(p?.percent?.home), empate: pct(p?.percent?.draw), fora: pct(p?.percent?.away) };
+      // Os 5 pontos: escalações e desfalques, fase, poder ofensivo/defensivo, confronto direto e duelo tático.
+      const desfalques = inj === null && anterior?.desfalques ? anterior.desfalques : { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) };
+      const confrontos = confrontosFutebol(raw?.h2h, f.teams.home.id, f.fixture.date);
+      const { pilares, ajuste } = raw ? pilaresFutebol(raw, f.teams.home.name, f.teams.away.name, { casa: desfalques.casa?.length ?? 0, fora: desfalques.fora?.length ?? 0 }, confrontos, escalacao, lc0, lf0)
+        : { pilares: [], ajuste: { vitoria: 0, fatorCasa: 1, fatorFora: 1 } };
+      const lc = lc0 * ajuste.fatorCasa, lf = lf0 * ajuste.fatorFora;
+      const pc0 = pct(p?.percent?.home), pf0 = pct(p?.percent?.away);
+      const percent = pc0 + pf0 > 0 ? { casa: Math.max(1, Math.round(pc0 + ajuste.vitoria)), empate: pct(p?.percent?.draw), fora: Math.max(1, Math.round(pf0 - ajuste.vitoria)) }
+        : { casa: pc0, empate: pct(p?.percent?.draw), fora: pf0 };
       return {
         id: f.fixture.id, hora: f.fixture.date, status: f.fixture.status.short,
         liga: f.league.name, ligaLogo: f.league.logo,
         casaId: f.teams.home.id, foraId: f.teams.away.id,
         casa: f.teams.home.name, casaLogo: f.teams.home.logo, fora: f.teams.away.name, foraLogo: f.teams.away.logo,
         placar: atual.placar, placar90: true, ligaId: atual.ligaId, ...(atual.temporada ? { temporada: atual.temporada } : {}), ...(atual.rodada ? { rodada: atual.rodada } : {}),
-        lc, lf, desfalques: inj === null && anterior?.desfalques ? anterior.desfalques : { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) },
+        lc, lf, desfalques, pilares, ajustePilares: ajuste, ...(escalacao ? { escalacao } : {}), percentFonte: { casa: pc0, empate: pct(p?.percent?.draw), fora: pf0 },
         dadosColetadosEm: new Date().toISOString(),
         contextoEstatistico: { casa: raw?.teams?.home?.league ?? null, fora: raw?.teams?.away?.league ?? null },
         percent, oddsV: 2, coberturaV: COBERTURA_V, oddsMercados: !oddsRaw && anterior?.oddsMercados ? anterior.oddsMercados : oddsMercados(oddsRaw, f.teams.home.name, f.teams.away.name), dica: p?.advice ?? null, gols: p?.under_over ?? null,
-        mercados: calcularMercados(raw, f.teams.home.name, f.teams.away.name),
-        confrontos: confrontosFutebol(raw?.h2h, f.teams.home.id, f.fixture.date),
+        mercados: calcularMercados(raw, f.teams.home.name, f.teams.away.name, undefined, { ...ajuste,
+          porMercado: (nome, prob) => ajustarMercadoPorConfronto(nome, prob, f.teams.home.name, f.teams.away.name, confrontos) }),
+        confrontos,
         melhor: Math.max(percent.casa, percent.empate, percent.fora),
       };
   });

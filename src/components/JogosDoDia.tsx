@@ -90,6 +90,8 @@ type Jogo = {
   id: number; hora: string; status: string; liga: string; casa: string; casaLogo: string; fora: string; foraLogo: string;
   placar: string | null; oddsMercados?: Record<string, { odd: number; casa: string }>; percent: { casa: number; empate: number; fora: number }; dica: string | null; gols: string | null; melhor: number; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; mercados: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[]; previsaoGols?: { total: number; casa: number; fora: number; min: number; max: number; chance: number; timeCasa?: Faixa; timeFora?: Faixa; linhas?: Linha[]; linhasCasa?: Linha[]; linhasFora?: Linha[] } | null; desfalques?: { casa: { nome: string; motivo: string }[]; fora: { nome: string; motivo: string }[] };
   confrontos?: { data: string; gc: number; gf: number }[];
+  pilares?: { nome: string; texto: string; efeito: string }[];
+  ajustePilares?: { vitoria: number; fatorCasa: number; fatorFora: number };
 };
 
 const traduz = (d: string) =>
@@ -289,6 +291,11 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     return <div className="mt-2 flex flex-col gap-1">{ss.map((x) => <p key={x.texto} className={`rounded-md px-2 py-1 text-xs font-semibold ${x.nivel === "must" ? "bg-destructive/20 text-destructive" : x.nivel === "pressao" ? "bg-amber-500/20 text-amber-200" : "bg-muted text-muted-foreground"}`}>{x.nivel === "must" ? "⚠ MUST WIN · " : x.nivel === "pressao" ? "🔥 Pressão · " : "💤 "}{x.texto}</p>)}</div>; })()}
                   {j.confrontos && j.confrontos.length > 0 && (() => { const cs = j.confrontos; const v = cs.filter((x) => x.gc > x.gf).length, e = cs.filter((x) => x.gc === x.gf).length;
                     return <p className="mt-1 text-xs text-muted-foreground">Confrontos diretos ({cs.length}): {j.casa} {v} V · {e} E · {cs.length - v - e} D · {(cs.reduce((s, x) => s + x.gc + x.gf, 0) / cs.length).toFixed(1).replace(".", ",")} gols por jogo · ambos marcaram em {cs.filter((x) => x.gc > 0 && x.gf > 0).length} · último {cs[0]!.gc} × {cs[0]!.gf}</p>; })()}
+                  {j.pilares && j.pilares.length > 0 && <details className="mt-2 rounded-lg border border-border bg-background/40 p-2">
+                    <summary className="cursor-pointer text-xs font-semibold text-accent">Análise em 5 pontos{j.ajustePilares && Math.abs(j.ajustePilares.vitoria) >= 0.5 ? ` · favorece ${j.ajustePilares.vitoria > 0 ? j.casa : j.fora}` : ""}</summary>
+                    <ol className="mt-2 space-y-1.5 text-xs">{j.pilares.map((x, i) => <li key={x.nome}><p className="font-semibold text-foreground">{i + 1}. {x.nome}</p><p className="text-muted-foreground">{x.texto}</p><p className={x.efeito === "neutro" ? "text-muted-foreground" : "text-primary"}>→ {x.efeito}</p></li>)}</ol>
+                    <p className="mt-2 text-[11px] text-muted-foreground">Esses 5 pontos já estão nas porcentagens deste jogo (ajustes pequenos e limitados sobre a previsão da fonte).</p>
+                  </details>}
                   {!j.placar && <EscanteiosJogo fixture={j.id} evento99={oddsDoJogo(lista99, j.casa, j.fora)?.eventoId} />}
                 </div>
                 <div className="mt-3">

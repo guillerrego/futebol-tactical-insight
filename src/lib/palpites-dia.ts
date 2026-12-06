@@ -50,7 +50,7 @@ export function acertouNBA(mercado: string, casa: string, fora: string, pc: numb
 
 type JogoFutDia = { id: number; hora: string; casa: string; fora: string; placar?: string | null; status?: string;
   percent: { casa: number; empate: number; fora: number }; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[];
-  confrontos?: { data: string; gc: number; gf: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number };
+  confrontos?: { data: string; gc: number; gf: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number; pilares?: unknown[] };
 
 /** Candidatos de futebol: todo mercado do app com odd real da 99play, em jogo que ainda não começou. */
 export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigir: (p: number) => number, agora: number): CandidatoDia[] {
@@ -74,7 +74,8 @@ export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigi
       const odd = oddDe(m.nome);
       if (!(odd > 1) || m.prob < 60) continue;
       const cs = (j.confrontos ?? []).map((c) => acertouFutebol(m.nome, j.casa, j.fora, c.gc, c.gf)).filter((x): x is boolean => x !== null);
-      const comH2H = comConfronto(m.prob, cs.filter(Boolean).length, cs.length);
+      // Jogos com os 5 pontos já têm o confronto direto nas probabilidades: não aplica de novo.
+      const comH2H = j.pilares?.length ? m.prob : comConfronto(m.prob, cs.filter(Boolean).length, cs.length);
       const chance = Math.round(chanceAjustada(corrigir(comH2H), odd) * 10) / 10;
       out.push({ esporte: "futebol", fixture: j.id, jogo: `${j.casa} × ${j.fora}`, hora: j.hora, mercado: m.nome, chance, odd, evento99: o.eventoId,
         ev: Math.round((chance / 100 * odd - 1) * 100), ...(cs.length ? { confronto: `bateu ${cs.filter(Boolean).length}/${cs.length} nos confrontos diretos` } : {}) });
