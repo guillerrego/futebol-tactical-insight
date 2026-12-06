@@ -14,6 +14,14 @@ describe("odds 99play", () => {
     expect(lista[0]!.mercados).toMatchObject({ "Menos de 4.5 gols": 1.3, "Mais de 1.5 gols": 1.2, "Ambos marcam: sim": 1.9, "{F} marca": 1.1, "Handicap {F} -1.5": 2.1, "Handicap {C} +1.5": 1.7 });
     expect(lista[0]!.mercados!["Mais de 2.25 gols"]).toBeUndefined();
   });
+  it("lê os nomes atuais da 99play (Vencedor do encontro, Total de gols)", () => {
+    const o = lerEvento99({ id: 2, competitors: [{ name: "Villarreal" }, { name: "Sabah FC" }], markets: [
+      { name: "Vencedor do encontro", odds: [{ label: "Villarreal", price: 1.17 }, { label: "Empate", price: 7 }, { label: "Sabah FC", price: 10 }] },
+      { name: "Total de gols", odds: [{ label: "Mais de 4,5", price: 2.17 }, { label: "Menos de 4,5", price: 1.57 }] },
+    ] })!;
+    expect(o).toMatchObject({ um: 1.17, empate: 7, dois: 10 });
+    expect(o.mercados).toMatchObject({ "Vitória {C}": 1.17, "Vitória {F}": 10, "Mais de 4.5 gols": 2.17, "Menos de 4.5 gols": 1.57 });
+  });
   it("encontra o jogo mesmo com nomes diferentes", () => {
     expect(oddsDoJogo(lista, "Plzen", "Benfica")?.um).toBe(5.5);
     expect(oddsDoJogo(lista, "Plzen", "Porto")).toBeNull();

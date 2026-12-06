@@ -27,18 +27,21 @@ describe("mercados especiais do futebol", () => {
     expect(acertouEspecial("Cartões: Menos de 5.5", {})).toBeNull();
     expect(acertouEspecial("Mais de 2.5 gols", { gc1t: 1, gf1t: 1 })).toBeNull();
   });
-  it("lê os mercados da 99play com tolerância", () => {
-    expect(tipoTotalEspecial("1º Tempo - Total", "Flamengo", "Palmeiras")).toBe("1t");
+  it("lê os mercados da 99play pelos nomes exatos", () => {
+    expect(tipoTotalEspecial("1º tempo - total de gols", "Flamengo", "Palmeiras")).toBe("1t");
     expect(tipoTotalEspecial("Total de escanteios", "Flamengo", "Palmeiras")).toBe("esc");
-    expect(tipoTotalEspecial("Cartões - Total", "Flamengo", "Palmeiras")).toBe("car");
-    expect(tipoTotalEspecial("Flamengo total de escanteios", "Flamengo", "Palmeiras")).toBeNull();
-    expect(tipoTotalEspecial("Escanteios - 1º tempo", "Flamengo", "Palmeiras")).toBeNull();
-    expect(tipoTotalEspecial("Handicap de escanteios", "Flamengo", "Palmeiras")).toBeNull();
+    expect(tipoTotalEspecial("Total cartões", "Flamengo", "Palmeiras")).toBe("car");
+    expect(tipoTotalEspecial("Mais/Menos Total de escanteios até 15:00?", "Flamengo", "Palmeiras")).toBeNull();
+    expect(tipoTotalEspecial("Flamengo - Total de escanteios", "Flamengo", "Palmeiras")).toBeNull();
+    expect(tipoTotalEspecial("1º tempo - total de escanteios", "Flamengo", "Palmeiras")).toBeNull();
+    expect(tipoTotalEspecial("1º tempo - total cartões", "Flamengo", "Palmeiras")).toBeNull();
     const o = lerEvento99({ id: 1, competitors: [{ name: "Flamengo" }, { name: "Palmeiras" }], markets: [
+      { name: "Mais/Menos Total de escanteios até 15:00?", odds: [{ label: "Mais de 1,5", price: 2.13 }] },
       { name: "Total de escanteios", odds: [{ label: "Mais de 8,5", price: 1.6 }, { label: "Menos de 8,5", price: 2.2 }] },
-      { name: "1º Tempo - Total", odds: [{ label: "Mais de 0,5", price: 1.35 }] },
+      { name: "1º tempo - total de gols", odds: [{ label: "Mais de 0,5", price: 1.35 }] },
     ] })!;
     expect(o.mercados).toMatchObject({ "Escanteios: Mais de 8.5": 1.6, "Escanteios: Menos de 8.5": 2.2, "1º tempo: Mais de 0.5 gols": 1.35 });
+    expect(o.mercados!["Escanteios: Mais de 1.5"]).toBeUndefined();
   });
 });
 
@@ -78,7 +81,7 @@ describe("cartões na 99play", () => {
   it("leitura rígida (só odds acima de 2): primeiro mercado de cartões, sem pontos de cartão nem mercados de time", async () => {
     const { lerEvento99 } = await import("./odds-99play");
     const o = lerEvento99({ id: 1, competitors: [{ name: "Flamengo" }, { name: "Palmeiras" }], markets: [
-      { name: "Total de cartões", odds: [{ label: "Mais de 4,5", price: 1.9 }, { label: "Menos de 4,5", price: 1.85 }] },
+      { name: "Total cartões", odds: [{ label: "Mais de 4,5", price: 1.9 }, { label: "Menos de 4,5", price: 1.85 }] },
       { name: "Total de cartões - pontos", odds: [{ label: "Mais de 45,5", price: 1.8 }] },
       { name: "Cartões asiáticos", odds: [{ label: "Mais de 4,5", price: 2.3 }] },
       { name: "Total de cartões - casa", odds: [{ label: "Mais de 4,5", price: 3.1 }] },
@@ -87,8 +90,7 @@ describe("cartões na 99play", () => {
     expect(o.mercadosEstritos!["Cartões: Mais de 4.5"]).toBe(1.9);
     expect(o.mercadosEstritos!["Cartões: Menos de 4.5"]).toBe(1.85);
     expect(o.mercadosEstritos!["Cartões: Mais de 45.5"]).toBeUndefined();
-    // A leitura padrão continua como antes (vale fora das "Odds acima de 2").
-    expect(o.mercados!["Cartões: Mais de 45.5"]).toBe(1.8);
+    expect(o.mercados!["Cartões: Mais de 4.5"]).toBe(1.9);
   });
 });
 

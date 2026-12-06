@@ -11,19 +11,16 @@ export type Evento99 = { id: number; competitors: { name: string }[]; markets: {
 
 const linha = (t: string) => t.match(/(Mais|Menos) de (\d+),5$/);
 /**
- * Totais especiais do jogo inteiro, reconhecidos com tolerância pelo nome do mercado: gols do 1º tempo,
- * escanteios e cartões. Mercados de um time só, handicaps e outros tempos ficam de fora.
+ * Totais especiais do jogo inteiro, pelos nomes exatos dos mercados da 99play (conferidos na API em 06/12/2026):
+ * "Total de escanteios", "Total cartões" e "1º tempo - total de gols". Nomes parecidos são outros mercados e ficam
+ * de fora: "Mais/Menos Total de escanteios até 15:00?" (só os primeiros 15 minutos, linha 1,5), "{Time} - Total de
+ * escanteios", "1º tempo - total de escanteios", "1º tempo - total cartões", pontos de cartão etc.
  */
-export function tipoTotalEspecial(nome: string, casa: string, fora: string, estrito = false): "1t" | "esc" | "car" | null {
-  const n = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
-  if (n.includes(casa.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()) || n.includes(fora.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())) return null;
-  if (/handicap|1x2|ambas|dupla|exato|impar|par\b|intervalo\/|2[ºo°] tempo|segundo tempo|minuto|corrida|primeir[oa] a/.test(n)) return null;
-  // Leitura rígida (só para as "Odds acima de 2"): tira pontos de cartão, asiáticos, mercados de time etc.
-  if (estrito && /intervalo|primeir[oa]|ultim[oa]|ponto|asiatic|mais cart|mais escanteio|equipe|time |casa|fora|visitante|mandante|jogador|vermelho|amarelo|range|faixa|entre/.test(n)) return null;
-  const primeiroTempo = /1[ºo°ª]? ?(tempo|parte)|primeiro tempo|1st half/.test(n);
-  if (n.includes("escanteio")) return primeiroTempo ? null : "esc";
-  if (n.includes("cart")) return primeiroTempo ? null : "car";
-  if (primeiroTempo && /total|gols/.test(n)) return "1t";
+export function tipoTotalEspecial(nome: string, _casa?: string, _fora?: string, _estrito = false): "1t" | "esc" | "car" | null {
+  const n = nome.replace(/\s+/g, " ").trim().toLowerCase();
+  if (n === "total de escanteios") return "esc";
+  if (n === "total cartões" || n === "total cartoes") return "car";
+  if (n === "1º tempo - total de gols") return "1t";
   return null;
 }
 
@@ -39,9 +36,11 @@ export function lerEvento99(e: Evento99): Odd99 | null {
   for (const mk of e.markets ?? []) {
     const ok = (mk.odds ?? []).filter((o) => (o.status ?? 0) === 0);
     const por = (l: string) => ok.find((o) => o.label === l)?.price;
-    if (mk.name === "1x2") { um = por(casa) ?? 0; empate = por("Empate") ?? 0; dois = por(fora) ?? 0; p("Vitória {C}", um); p("Vitória {F}", dois); }
+    // Nomes conferidos na API da 99play em 06/12/2026: o 1x2 se chama "Vencedor do encontro" e o total de gols
+    // "Total de gols" (os nomes antigos continuam aceitos).
+    if (mk.name === "Vencedor do encontro" || mk.name === "1x2") { um = por(casa) ?? 0; empate = por("Empate") ?? 0; dois = por(fora) ?? 0; p("Vitória {C}", um); p("Vitória {F}", dois); }
     else if (mk.name === "Chance dupla") { p("{C} ou empate", por(`${casa} ou empate`)); p("{F} ou empate", por(`Empate ou ${fora}`)); p("{C} ou {F} (sem empate)", por(`${casa} ou ${fora}`)); }
-    else if (mk.name === "Total") for (const o of ok) { const r = linha(o.label); if (r) p(`${r[1]} de ${r[2]}.5 gols`, o.price); }
+    else if (mk.name === "Total de gols" || mk.name === "Total") for (const o of ok) { const r = linha(o.label); if (r) p(`${r[1]} de ${r[2]}.5 gols`, o.price); }
     else if (mk.name === "Handicap") for (const o of ok) for (const [nome, tag] of [[casa, "{C}"], [fora, "{F}"]] as const) {
       const r = o.label.match(/^(.+) \(([+-]\d+),5\)$/);
       if (r && r[1] === nome) p(`Handicap ${tag} ${r[2]}.5`, o.price);
