@@ -13,6 +13,7 @@ import { CotacoesFutebol } from "@/components/CotacoesFutebol";
 import { registrarEV } from "@/lib/ev-palpites.functions";
 import { useCalibracao } from "@/lib/use-calibracao";
 import { EscanteiosJogo } from "@/components/EscanteiosJogo";
+import { AoVivoFutebol } from "@/components/AoVivoFutebol";
 import { situacoesDoDia } from "@/lib/must-win.functions";
 import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { jogoVisivel } from "@/lib/jogos-visiveis";
@@ -296,6 +297,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                     <ol className="mt-2 space-y-1.5 text-xs">{j.pilares.map((x, i) => <li key={x.nome}><p className="font-semibold text-foreground">{i + 1}. {x.nome}</p><p className="text-muted-foreground">{x.texto}</p><p className={x.efeito === "neutro" ? "text-muted-foreground" : "text-primary"}>→ {x.efeito}</p></li>)}</ol>
                     <p className="mt-2 text-[11px] text-muted-foreground">Esses 5 pontos já estão nas porcentagens deste jogo (ajustes pequenos e limitados sobre a previsão da fonte).</p>
                   </details>}
+                  {!["FT", "AET", "PEN"].includes(j.status ?? "") && <AoVivoFutebol fixture={j.id} hora={j.hora} />}
                   {!j.placar && <EscanteiosJogo fixture={j.id} evento99={oddsDoJogo(lista99, j.casa, j.fora)?.eventoId} />}
                 </div>
                 <div className="mt-3">

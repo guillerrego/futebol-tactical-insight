@@ -11,7 +11,7 @@ type Admin = Awaited<typeof import("@/integrations/supabase/client.server")>["su
  * Consulta a API-Football. Falhas viram ErroFonte com o motivo (limite diário/por minuto, chave, plano sem acesso,
  * fora do ar); o limite por minuto ganha uma segunda tentativa depois de 2 segundos.
  */
-async function api<T>(path: string, tentativa = 0): Promise<T | null> {
+export async function api<T>(path: string, tentativa = 0): Promise<T | null> {
   const key = process.env["API_FOOTBALL_KEY"];
   if (!key) throw new ErroFonte("A chave da API-Football (API_FOOTBALL_KEY) não está configurada.");
   const r = await fetch(`${API}/${path}`, { headers: { "x-apisports-key": key }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
