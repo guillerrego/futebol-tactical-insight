@@ -13,6 +13,7 @@ import { CotacoesFutebol } from "@/components/CotacoesFutebol";
 import { registrarEV } from "@/lib/ev-palpites.functions";
 import { useCalibracao } from "@/lib/use-calibracao";
 import { EscanteiosJogo } from "@/components/EscanteiosJogo";
+import { situacoesDoDia } from "@/lib/must-win.functions";
 import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { jogoVisivel } from "@/lib/jogos-visiveis";
 
@@ -127,6 +128,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   const queryClient = useQueryClient();
   const times99 = (jogos ?? []).filter((j) => !j.placar).map((j) => ({ casa: j.casa, fora: j.fora, fixture: j.id }));
   const chaveOdds = ["odds-99play", userId, times99.map((t) => `${t.casa}-${t.fora}`).join("|")];
+  const situacoes = useQuery({ queryKey: ["must-win", data], queryFn: () => situacoesDoDia({ data: { data } }), staleTime: 10 * 60_000, refetchOnWindowFocus: false, enabled: !!jogos?.length });
   const odds99 = useQuery({ queryKey: chaveOdds, queryFn: async () => {
     const resposta = await lerOdds({ data: { jogos: times99.slice(0, 150) } });
     if ("erro" in resposta) throw new Error(resposta.erro);
@@ -283,6 +285,8 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                       <> — {[...(j.desfalques?.casa ?? []), ...(j.desfalques?.fora ?? [])].map((d) => d.nome).join(", ")}</>
                     )}
                   </p>
+                  {(() => { const st = situacoes.data?.[j.id]; if (!st) return null; const ss = [st.casa, st.fora].filter((x): x is NonNullable<typeof x> => !!x);
+                    return <div className="mt-2 flex flex-col gap-1">{ss.map((x) => <p key={x.texto} className={`rounded-md px-2 py-1 text-xs font-semibold ${x.nivel === "must" ? "bg-destructive/20 text-destructive" : x.nivel === "pressao" ? "bg-amber-500/20 text-amber-200" : "bg-muted text-muted-foreground"}`}>{x.nivel === "must" ? "⚠ MUST WIN · " : x.nivel === "pressao" ? "🔥 Pressão · " : "💤 "}{x.texto}</p>)}</div>; })()}
                   {j.confrontos && j.confrontos.length > 0 && (() => { const cs = j.confrontos; const v = cs.filter((x) => x.gc > x.gf).length, e = cs.filter((x) => x.gc === x.gf).length;
                     return <p className="mt-1 text-xs text-muted-foreground">Confrontos diretos ({cs.length}): {j.casa} {v} V · {e} E · {cs.length - v - e} D · {(cs.reduce((s, x) => s + x.gc + x.gf, 0) / cs.length).toFixed(1).replace(".", ",")} gols por jogo · ambos marcaram em {cs.filter((x) => x.gc > 0 && x.gf > 0).length} · último {cs[0]!.gc} × {cs[0]!.gf}</p>; })()}
                   {!j.placar && <EscanteiosJogo fixture={j.id} evento99={oddsDoJogo(lista99, j.casa, j.fora)?.eventoId} />}

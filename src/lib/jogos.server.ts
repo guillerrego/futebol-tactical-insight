@@ -11,7 +11,7 @@ const IDS = LIGAS;
 const COBERTURA_V = 8;
 
 type Fx = { fixture: { id: number; date: string; status: { short: string } };
-  league: { id: number; name: string; logo: string };
+  league: { id: number; name: string; logo: string; season?: number; round?: string };
   teams: { home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string } };
   goals: { home: number | null; away: number | null } };
 
@@ -104,7 +104,8 @@ export async function handleJogos(request: Request, forcar = false) {
   const out = await emLotes(jogos, 5, async (f) => {
       const g90 = golsNoventa(f);
       const atual = { id: f.fixture.id, hora: f.fixture.date, status: f.fixture.status.short,
-        placar: g90.home === null ? null : `${g90.home} × ${g90.away}`, placar90: true };
+        placar: g90.home === null ? null : `${g90.home} × ${g90.away}`, placar90: true,
+        ligaId: f.league.id, ...(f.league.season ? { temporada: f.league.season } : {}), ...(f.league.round ? { rodada: f.league.round } : {}) };
       const anterior = anteriores.get(f.fixture.id);
       const reaproveitavel = anterior?.desfalques && anterior?.oddsV === 2 && anterior?.coberturaV === COBERTURA_V;
       // Jogo já iniciado: mantém a análise feita antes do apito e atualiza só status e placar.
@@ -134,7 +135,7 @@ export async function handleJogos(request: Request, forcar = false) {
         liga: f.league.name, ligaLogo: f.league.logo,
         casaId: f.teams.home.id, foraId: f.teams.away.id,
         casa: f.teams.home.name, casaLogo: f.teams.home.logo, fora: f.teams.away.name, foraLogo: f.teams.away.logo,
-        placar: atual.placar, placar90: true,
+        placar: atual.placar, placar90: true, ligaId: atual.ligaId, ...(atual.temporada ? { temporada: atual.temporada } : {}), ...(atual.rodada ? { rodada: atual.rodada } : {}),
         lc, lf, desfalques: inj === null && anterior?.desfalques ? anterior.desfalques : { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) },
         dadosColetadosEm: new Date().toISOString(),
         contextoEstatistico: { casa: raw?.teams?.home?.league ?? null, fora: raw?.teams?.away?.league ?? null },

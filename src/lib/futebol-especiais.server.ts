@@ -117,3 +117,15 @@ export async function escanteiosNoCampeonato(admin: Admin, fixture: number) {
   const aviso = faltaram > 0 ? `${faltaram} de ${diag.jogos} jogos ficaram de fora${erros[0] ? ` (${erros[0]})` : " (sem estatísticas na fonte)"}. Toque em Atualizar mais tarde para completar.` : undefined;
   return { campeonato: l.ligaNome, temporada: l.temporada, diag, ...(aviso ? { aviso } : {}), casa: { nome: l.casa, ...casa }, fora: { nome: l.fora, ...fora }, previsao: previsaoEscanteios(casa, fora) };
 }
+
+type TabelaApi = { league?: { standings?: { rank?: number; team?: { id?: number; name?: string }; points?: number; all?: { played?: number }; description?: string | null }[][] } }[];
+
+/** Classificação de uma liga (grupos), com cache de 6 horas: 1 consulta por liga. */
+export function tabelaDaLiga(admin: Admin, liga: number, temporada: number) {
+  return cache<import("./must-win").LinhaTabela[][]>(admin, `fut-tabela:${liga}:${temporada}`, 6 * 3600_000, async () => {
+    const r = await api<TabelaApi>(`standings?league=${liga}&season=${temporada}`);
+    const grupos = r?.[0]?.league?.standings;
+    if (!grupos?.length) return [];
+    return grupos.map((g) => g.flatMap((x) => (x.team?.id && x.rank ? [{ timeId: x.team.id, time: x.team.name ?? "", pos: x.rank, pts: x.points ?? 0, jogos: x.all?.played ?? 0, desc: x.description ?? null }] : [])));
+  });
+}
