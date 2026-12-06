@@ -242,3 +242,22 @@ export function mercadoDificil(c: Pick<CandidatoDia, "esporte" | "mercado" | "al
   if (/^Vitória |^Empate$| ou empate$|\(sem empate\)$|^(Mais|Menos) de [\d.]+ gols$|^Cartões: /.test(m)) return false;
   return true;
 }
+
+/** Mercados das "Odds acima de 2" (pedido do usuário): escanteios, 1x2 e dupla chance no futebol; vencedor na NBA. */
+export function mercadoOddsAltas(c: Pick<CandidatoDia, "esporte" | "mercado">): boolean {
+  const m = c.mercado.trim();
+  if (c.esporte === "nba") return /^vit[oó]ria /i.test(m);
+  return /^Escanteios: |^Vitória |^Empate$| ou empate$|\(sem empate\)$/.test(m);
+}
+
+/** Múltipla de 3 com as seleções de maior chance, uma por jogo. */
+export function multiplaDe3<T extends { fixture: number; chance: number; odd: number }>(lista: T[]): { pernas: T[]; chance: number; odd: number } | null {
+  const pernas: T[] = [];
+  for (const x of [...lista].sort((a, b) => b.chance - a.chance)) {
+    if (pernas.some((p) => p.fixture === x.fixture)) continue;
+    pernas.push(x);
+    if (pernas.length === 3) break;
+  }
+  if (pernas.length < 3) return null;
+  return { pernas, chance: Math.round(pernas.reduce((s, p) => s * p.chance / 100, 1) * 1000) / 10, odd: Math.round(pernas.reduce((s, p) => s * p.odd, 1) * 100) / 100 };
+}

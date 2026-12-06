@@ -118,3 +118,23 @@ describe("mercados difíceis de precificar", () => {
     expect(n("Vitória Boston Celtics")).toBe(false);
   });
 });
+
+describe("odds acima de 2: mercados e múltipla de 3", () => {
+  it("só escanteios, 1x2 e dupla chance; NBA só vencedor", async () => {
+    const { mercadoOddsAltas } = await import("./palpites-dia");
+    const f = (mercado: string) => mercadoOddsAltas({ esporte: "futebol", mercado });
+    expect([f("Escanteios: Mais de 9.5"), f("Vitória Flamengo"), f("Empate"), f("Flamengo ou empate"), f("Flamengo ou Bahia (sem empate)")]).toEqual([true, true, true, true, true]);
+    expect([f("Mais de 2.5 gols"), f("Ambos marcam: sim"), f("Handicap Flamengo -1.5"), f("1º tempo: Mais de 0.5 gols")]).toEqual([false, false, false, false]);
+    expect(mercadoOddsAltas({ esporte: "nba", mercado: "Vitória Boston Celtics" })).toBe(true);
+    expect(mercadoOddsAltas({ esporte: "nba", mercado: "Mais de 219.5 pontos" })).toBe(false);
+  });
+  it("múltipla de 3: maior chance, um por jogo", async () => {
+    const { multiplaDe3 } = await import("./palpites-dia");
+    const x = (fixture: number, chance: number, odd = 2.1) => ({ fixture, chance, odd });
+    const m = multiplaDe3([x(1, 50), x(1, 55), x(2, 48), x(3, 40), x(4, 45)])!;
+    expect(m.pernas.map((p) => [p.fixture, p.chance])).toEqual([[1, 55], [2, 48], [4, 45]]);
+    expect(m.odd).toBe(9.26);
+    expect(m.chance).toBe(11.9);
+    expect(multiplaDe3([x(1, 50), x(1, 40)])).toBeNull();
+  });
+});
