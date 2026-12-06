@@ -24,7 +24,7 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
       <h2 className="font-semibold text-foreground">Odds acima de 2,00 · chance de bater</h2>
       {!aberto && <Button size="sm" onClick={() => setAberto(true)}>Procurar</Button>}
     </div>
-    <p className="text-xs text-muted-foreground">Mercados da 99play com odd 2,00 ou mais e a chance de bater segundo o app (modelo + confronto direto + histórico de acertos, misturado com a chance da odd). Ordem: maior valor (EV) primeiro.</p>
+    <p className="text-xs text-muted-foreground">Só mercados que as casas têm mais dificuldade de precificar (futebol: escanteios, gols no 1º tempo, gols de cada time, ambos marcam e handicap; NBA: pontos de cada time e linhas alternativas). Ficam de fora os mais apostados (vitória, empate, total de gols, linha principal da NBA), onde a odd quase não erra. Mercados da 99play com odd 2,00 ou mais e a chance de bater segundo o app (modelo + confronto direto + histórico de acertos, misturado com a chance da odd). Ordem: maior valor (EV) primeiro.</p>
     {!aberto ? null : !userId ? <div className="mt-2 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta (usa as odds da 99play).</p><EntrarApostas /></div>
       : q.isLoading ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Procurando odds altas… pode levar até um minuto.</p>
       : q.isError ? <p className="mt-2 text-sm text-destructive">Não foi possível procurar agora. Tente de novo.</p>

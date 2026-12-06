@@ -97,3 +97,24 @@ describe("apostas do 4 do dia", () => {
     expect(chaveAposta({ fixture_id: 0, mercado: "Múltipla", pernas: [{ fixture_id: 5, mercado: "Mais de 1.5 gols" }] })).not.toBe(palpite);
   });
 });
+
+describe("mercados difíceis de precificar", () => {
+  it("separa os mais apostados dos que a casa erra mais", async () => {
+    const { mercadoDificil } = await import("./palpites-dia");
+    const f = (mercado: string) => mercadoDificil({ esporte: "futebol", mercado });
+    expect(f("Vitória Flamengo")).toBe(false);
+    expect(f("Mais de 2.5 gols")).toBe(false);
+    expect(f("Flamengo ou empate")).toBe(false);
+    expect(f("Cartões: Mais de 4.5")).toBe(false);
+    expect(f("Escanteios: Mais de 9.5")).toBe(true);
+    expect(f("1º tempo: Mais de 0.5 gols")).toBe(true);
+    expect(f("Ambos marcam: sim")).toBe(true);
+    expect(f("Flamengo marca 2+")).toBe(true);
+    expect(f("Handicap Flamengo -1.5")).toBe(true);
+    const n = (mercado: string, alternativa = false) => mercadoDificil({ esporte: "nba", mercado, alternativa });
+    expect(n("Mais de 225.5 pontos")).toBe(false);
+    expect(n("Mais de 219.5 pontos", true)).toBe(true);
+    expect(n("Boston Celtics: mais de 112.5 pontos")).toBe(true);
+    expect(n("Vitória Boston Celtics")).toBe(false);
+  });
+});

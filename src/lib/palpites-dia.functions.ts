@@ -136,7 +136,9 @@ export const oddsAltas = createServerFn({ method: "GET" })
     }
     const todos = await valor;
     const min = data.oddMin ?? 2;
-    return { lista: todos.filter((x) => x.odd >= min).sort((a, b) => b.ev - a.ev || b.chance - a.chance).slice(0, 60), lidoEm: new Date().toISOString() };
+    const { mercadoDificil } = await import("./palpites-dia");
+    // Só mercados que as casas têm dificuldade de precificar (pedido do usuário).
+    return { lista: todos.filter((x) => x.odd >= min && mercadoDificil(x)).sort((a, b) => b.ev - a.ev || b.chance - a.chance).slice(0, 60), lidoEm: new Date().toISOString() };
   });
 
 /**

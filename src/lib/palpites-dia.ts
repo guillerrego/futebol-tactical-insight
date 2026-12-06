@@ -18,7 +18,9 @@ export type CandidatoDia = { esporte: Esporte; fixture: number; jogo: string; ho
   /** Id do jogo na 99play, para o botão que abre o mercado na casa. */
   evento99?: number;
   /** Nome do jogo como está na 99play, para conferir se a odd é do jogo certo. */
-  jogo99?: string };
+  jogo99?: string;
+  /** NBA: linha alternativa (não a principal) da 99play. */
+  alternativa?: boolean };
 export type PalpiteDia = { tipo: "simples" | "multipla"; pernas: CandidatoDia[]; odd: number; chance: number };
 
 /** Mistura a chance com a frequência nos confrontos diretos: peso 25% × n/(n+5). */
@@ -73,7 +75,8 @@ export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigi
     const vistos = new Set<string>();
     const lista: { nome: string; prob: number }[] = [{ nome: `Vitória ${j.casa}`, prob: j.percent.casa }, { nome: "Empate", prob: j.percent.empate }, { nome: `Vitória ${j.fora}`, prob: j.percent.fora }, ...(j.principais ?? []), ...(j.mercados ?? []), ...(j.mercadosTodos ?? [])];
     for (const m of lista) {
-      if (vistos.has(m.nome)) continue;
+      // Cartões fora até a leitura da 99play ser confirmada (as odds não batiam com a casa).
+      if (vistos.has(m.nome) || m.nome.startsWith("Cartões:")) continue;
       vistos.add(m.nome);
       const odd = oddDe(m.nome);
       if (!(odd > 1) || m.prob < probMin) continue;
@@ -110,7 +113,7 @@ export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigi
           const comH2H = comConfronto(p, ok, cf.length);
           const v = valorNBA(corrigir(comH2H), odd);
           const palavra = prefixo ? sentido : sentido === "mais" ? "Mais" : "Menos";
-          out.push({ esporte: "nba", fixture: Number(j.id), jogo, hora: j.hora, mercado: `${prefixo}${palavra} de ${l.linha} pontos`, chance: v.chance, odd, ev: v.ev, evento99: t.eventoId, jogo99: `${t.fora} @ ${t.casa}`,
+          out.push({ esporte: "nba", fixture: Number(j.id), jogo, hora: j.hora, mercado: `${prefixo}${palavra} de ${l.linha} pontos`, chance: v.chance, odd, ev: v.ev, evento99: t.eventoId, jogo99: `${t.fora} @ ${t.casa}`, alternativa: Math.abs(l.linha - principal) > 1e-9,
             ...(cf.length ? { confronto: `bateu ${ok}/${cf.length} nos confrontos diretos` } : {}) });
         }
       }
@@ -216,4 +219,21 @@ export function chaveSelecoes(pernas: { fixture: number; mercado: string }[]): s
 export function chaveAposta(a: { fixture_id: number; mercado: string; pernas?: unknown }): string {
   const ps = Array.isArray(a.pernas) ? (a.pernas as { fixture_id?: unknown; mercado?: unknown }[]) : null;
   return chaveSelecoes(ps?.length ? ps.map((p) => ({ fixture: Number(p.fixture_id), mercado: String(p.mercado ?? "") })) : [{ fixture: Number(a.fixture_id), mercado: a.mercado }]);
+}
+
+/**
+ * Mercados que as casas têm mais dificuldade de precificar (menos dinheiro e menos atenção, então a odd erra mais):
+ * futebol — escanteios, gols no 1º tempo, gols/“marca” de cada time, ambos marcam e handicaps (fora ficam vitória,
+ * empate, chance dupla e total de gols do jogo, os mais apostados); NBA — pontos de cada time e linhas alternativas
+ * de total (fora ficam a linha principal, vencedor e handicap).
+ */
+export function mercadoDificil(c: Pick<CandidatoDia, "esporte" | "mercado" | "alternativa">): boolean {
+  const m = c.mercado.trim();
+  if (c.esporte === "nba") {
+    if (/^(vit[oó]ria|handicap) /i.test(m)) return false;
+    if (/^.+:\s*(mais|menos) de [\d.]+ pontos$/i.test(m) && !/^total do jogo:/i.test(m)) return true;
+    return c.alternativa === true;
+  }
+  if (/^Vitória |^Empate$| ou empate$|\(sem empate\)$|^(Mais|Menos) de [\d.]+ gols$|^Cartões: /.test(m)) return false;
+  return true;
 }
