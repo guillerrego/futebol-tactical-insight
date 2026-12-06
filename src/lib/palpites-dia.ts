@@ -16,7 +16,9 @@ export const PESO_CONFRONTO = 0.25;
 export type Esporte = "futebol" | "nba";
 export type CandidatoDia = { esporte: Esporte; fixture: number; jogo: string; hora: string; mercado: string; chance: number; odd: number; ev: number; confronto?: string;
   /** Id do jogo na 99play, para o botão que abre o mercado na casa. */
-  evento99?: number };
+  evento99?: number;
+  /** Nome do jogo como está na 99play, para conferir se a odd é do jogo certo. */
+  jogo99?: string };
 export type PalpiteDia = { tipo: "simples" | "multipla"; pernas: CandidatoDia[]; odd: number; chance: number };
 
 /** Mistura a chance com a frequência nos confrontos diretos: peso 25% × n/(n+5). */
@@ -79,7 +81,7 @@ export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigi
       // Jogos com os 5 pontos já têm o confronto direto nas probabilidades: não aplica de novo.
       const comH2H = j.pilares?.length ? m.prob : comConfronto(m.prob, cs.filter(Boolean).length, cs.length);
       const chance = Math.round(chanceAjustada(corrigir(comH2H), odd) * 10) / 10;
-      out.push({ esporte: "futebol", fixture: j.id, jogo: `${j.casa} × ${j.fora}`, hora: j.hora, mercado: m.nome, chance, odd, evento99: o.eventoId,
+      out.push({ esporte: "futebol", fixture: j.id, jogo: `${j.casa} × ${j.fora}`, hora: j.hora, mercado: m.nome, chance, odd, evento99: o.eventoId, jogo99: `${o.casa} × ${o.fora}`,
         ev: Math.round((chance / 100 * odd - 1) * 100), ...(cs.length ? { confronto: `bateu ${cs.filter(Boolean).length}/${cs.length} nos confrontos diretos` } : {}) });
     }
   }
@@ -108,7 +110,7 @@ export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigi
           const comH2H = comConfronto(p, ok, cf.length);
           const v = valorNBA(corrigir(comH2H), odd);
           const palavra = prefixo ? sentido : sentido === "mais" ? "Mais" : "Menos";
-          out.push({ esporte: "nba", fixture: Number(j.id), jogo, hora: j.hora, mercado: `${prefixo}${palavra} de ${l.linha} pontos`, chance: v.chance, odd, ev: v.ev, evento99: t.eventoId,
+          out.push({ esporte: "nba", fixture: Number(j.id), jogo, hora: j.hora, mercado: `${prefixo}${palavra} de ${l.linha} pontos`, chance: v.chance, odd, ev: v.ev, evento99: t.eventoId, jogo99: `${t.fora} @ ${t.casa}`,
             ...(cf.length ? { confronto: `bateu ${ok}/${cf.length} nos confrontos diretos` } : {}) });
         }
       }
@@ -123,7 +125,7 @@ export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigi
     const empurrar = (mercado: string, p: number, odd: number, ok: number) => {
       if (!(odd > 1) || p < probMin) return;
       const v = valorNBA(corrigir(comConfronto(p, ok, cf.length)), odd);
-      out.push({ esporte: "nba", fixture: Number(j.id), jogo, hora: j.hora, mercado, chance: v.chance, odd, ev: v.ev, evento99: t.eventoId, ...(cf.length ? { confronto: `bateu ${ok}/${cf.length} nos confrontos diretos` } : {}) });
+      out.push({ esporte: "nba", fixture: Number(j.id), jogo, hora: j.hora, mercado, chance: v.chance, odd, ev: v.ev, evento99: t.eventoId, jogo99: `${t.fora} @ ${t.casa}`, ...(cf.length ? { confronto: `bateu ${ok}/${cf.length} nos confrontos diretos` } : {}) });
     };
     const ladoDe = (nome: string) => (mesmoTime(nome, j.casa.nome) ? "casa" : mesmoTime(nome, j.fora.nome) ? "fora" : null);
     const dif = (c: { casaPts: number; foraPts: number }, lado: "casa" | "fora") => (lado === "casa" ? c.casaPts - c.foraPts : c.foraPts - c.casaPts);

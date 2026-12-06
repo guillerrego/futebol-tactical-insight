@@ -35,6 +35,7 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
             <div className="min-w-0">
               <p className="text-foreground"><strong>{x.mercado}</strong> · odd <span className="font-semibold text-primary">{odd(x.odd)}</span></p>
               <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)}{x.confronto ? ` · ${x.confronto}` : ""}</p>
+              {x.jogo99 && <p className="text-[11px] text-muted-foreground">Odd lida na 99play em: {x.jogo99}</p>}
             </div>
             <span className="flex items-center gap-2">
               <span className="flex flex-col items-end"><Prob prob={Math.round(x.chance)} /><span className="text-[11px] text-muted-foreground">precisa de {Math.round(100 / x.odd)}%</span></span>

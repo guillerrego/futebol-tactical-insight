@@ -59,8 +59,33 @@ export function mesmoTime(a: string, b: string) {
   const ta = tokens(a), tb = tokens(b);
   return ta.some((x) => tb.some((y) => x === y || (x.length >= 5 && y.length >= 5 && (x.startsWith(y) || y.startsWith(x)))));
 }
+/** Palavras comuns a vários clubes: sozinhas não bastam para dizer que é o mesmo time. */
+const FRACAS = new Set(["real", "atletico", "athletic", "sporting", "united", "city", "deportivo", "racing", "internacional", "inter", "nacional", "club", "santa", "san", "saint", "union", "dynamo", "dinamo", "olympique", "borussia", "rapid", "red", "bull", "town", "rovers", "wanderers", "albion", "hotspur", "atletica", "esporte", "sport", "clube", "futebol", "calcio", "cf", "fc"]);
+/** Quanto dois nomes de time batem: palavra forte igual = 2, palavra fraca ou prefixo = 1. */
+export function pontosTime(a: string, b: string): number {
+  const ta = tokens(a), tb = tokens(b);
+  const bate = (x: string, l: string[]) => l.includes(x) || (x.length >= 5 && l.some((y) => y.length >= 5 && (x.startsWith(y) || y.startsWith(x))));
+  let pts = 0, forte = false;
+  for (const x of ta) {
+    if (tb.includes(x)) { pts += FRACAS.has(x) ? 1 : 2; if (!FRACAS.has(x)) forte = true; }
+    else if (bate(x, tb)) { pts += 1; forte = true; }
+  }
+  const sobraA = ta.filter((x) => !bate(x, tb)), sobraB = tb.filter((y) => !bate(y, ta));
+  // "Manchester City" × "Manchester United", "Real Madrid" × "Real Sociedad": a palavra que diferencia os dois não bate.
+  if (sobraA.some((x) => FRACAS.has(x)) && sobraB.some((y) => FRACAS.has(y))) return 0;
+  if (!forte && sobraA.some((x) => !FRACAS.has(x)) && sobraB.some((y) => !FRACAS.has(y))) return 0;
+  return pts;
+}
+/**
+ * O jogo da 99play com os mesmos dois times. Escolhe o de maior pontuação (palavras fortes valem mais que nomes
+ * comuns como "Atlético" ou "Real"); empate entre dois jogos diferentes é tratado como dúvida: nenhuma odd, em vez da errada.
+ */
 export function oddsDoJogo<T extends { casa: string; fora: string }>(lista: T[], casa: string, fora: string) {
-  return lista.find((o) => mesmoTime(o.casa, casa) && mesmoTime(o.fora, fora)) ?? null;
+  const notas = lista.map((o) => ({ o, c: pontosTime(o.casa, casa), f: pontosTime(o.fora, fora) })).filter((x) => x.c >= 1 && x.f >= 1)
+    .sort((a, b) => b.c + b.f - (a.c + a.f));
+  if (!notas.length) return null;
+  if (notas[1] && notas[1].c + notas[1].f === notas[0]!.c + notas[0]!.f) return null;
+  return notas[0]!.o;
 }
 
 export type OportunidadeEV = { id: number; eventoId: number; jogo: string; resultado: string; prob: number; odd: number; ev: number;
