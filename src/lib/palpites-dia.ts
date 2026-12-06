@@ -289,3 +289,23 @@ export function multiplaEscanteios<T extends { fixture: number; chance: number; 
   if (pernas.length < 3) return null;
   return { pernas, completada, chance: Math.round(pernas.reduce((s, p) => s * p.chance / 100, 1) * 1000) / 10, odd: Math.round(pernas.reduce((s, p) => s * p.odd, 1) * 100) / 100 };
 }
+
+/** Lê o JSON do palpite da IA (odds de 1,80 a 2,20), descartando ids fora da lista e campos inválidos. */
+export function lerRespostaIA(texto: string, n: number): { itens: { id: number; veredito: "aposto" | "passo"; chance: number; motivo: string }[]; multipla?: { veredito: "aposto" | "passo"; motivo: string }; melhores: number[]; resumo: string } | null {
+  const ini = texto.indexOf("{"), fim = texto.lastIndexOf("}");
+  if (ini < 0 || fim <= ini) return null;
+  let j: { itens?: unknown; multipla?: { veredito?: unknown; motivo?: unknown }; melhores?: unknown; resumo?: unknown };
+  try { j = JSON.parse(texto.slice(ini, fim + 1)); } catch { return null; }
+  const vere = (v: unknown): "aposto" | "passo" | null => (v === "aposto" || v === "passo" ? v : null);
+  const vistos = new Set<number>();
+  const itens = (Array.isArray(j.itens) ? j.itens : []).flatMap((x: { id?: unknown; veredito?: unknown; chance?: unknown; motivo?: unknown }) => {
+    const id = Number(x?.id), v = vere(x?.veredito), ch = Number(x?.chance);
+    if (!Number.isInteger(id) || id < 1 || id > n || vistos.has(id) || !v || !Number.isFinite(ch)) return [];
+    vistos.add(id);
+    return [{ id, veredito: v, chance: Math.max(0, Math.min(100, Math.round(ch))), motivo: String(x.motivo ?? "").slice(0, 200) }];
+  });
+  if (!itens.length) return null;
+  const mv = vere(j.multipla?.veredito);
+  const melhores = [...new Set((Array.isArray(j.melhores) ? j.melhores : []).map(Number))].filter((id) => Number.isInteger(id) && id >= 1 && id <= n).slice(0, 2);
+  return { itens, ...(mv ? { multipla: { veredito: mv, motivo: String(j.multipla?.motivo ?? "").slice(0, 300) } } : {}), melhores, resumo: String(j.resumo ?? "").slice(0, 400) };
+}

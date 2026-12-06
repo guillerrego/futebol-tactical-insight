@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Prob } from "@/components/Prob";
 import { BotaoCupom } from "@/components/BotaoCupom";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
-import { oddsAltas } from "@/lib/palpites-dia.functions";
+import { oddsAltas, palpiteIAOddsAltas, type RespostaIAOddsAltas } from "@/lib/palpites-dia.functions";
 import { linkEvento99 } from "@/lib/odds-99play";
 import { multiplaEscanteios } from "@/lib/palpites-dia";
 import { useCupom } from "@/lib/cupom";
@@ -25,6 +25,11 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
   const multipla = multiplaEscanteios(lista);
   const cupom = useCupom();
   const navegar = useNavigate();
+  const pedirIA = useServerFn(palpiteIAOddsAltas);
+  const ia = useMutation({ mutationFn: () => pedirIA({ data: { data, soValor } }) });
+  const respIA = ia.data && "itens" in ia.data ? ia.data : null;
+  const daIA = (x: { fixture: number; mercado: string }) => respIA?.itens.find((i) => i.fixture === x.fixture && i.mercado === x.mercado);
+  const melhorIA = (x: { fixture: number; mercado: string }) => !!respIA?.melhores.some((i) => i.fixture === x.fixture && i.mercado === x.mercado);
   return <section className="mb-6 rounded-xl border border-border bg-card p-4" aria-label="Odds de 1,80 a 2,20">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="font-semibold text-foreground">Odds de 1,80 a 2,20 · chance de bater</h2>
@@ -35,13 +40,16 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
       : q.isLoading ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Procurando odds altas… pode levar até um minuto.</p>
       : q.isError ? <p className="mt-2 text-sm text-destructive">Não foi possível procurar agora. Tente de novo.</p>
       : <>
-        <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={soValor} onChange={(e) => setSoValor(e.target.checked)} /> Só as que têm valor (EV+)</label>
+        <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={soValor} onChange={(e) => { setSoValor(e.target.checked); ia.reset(); }} /> Só as que têm valor (EV+)</label>
+        {esporte === "futebol" && lista.length > 0 && <CaixaIA pedir={() => ia.mutate()} carregando={ia.isPending} erro={ia.isError ? "Não foi possível falar com a IA agora." : ia.data && "erro" in ia.data ? ia.data.erro : null} resp={respIA} />}
         {multipla && <div className="mt-3 rounded-lg border-2 border-primary bg-primary/10 p-3">
           <h3 className="text-sm font-semibold text-foreground">Múltipla de 3 · 2 escanteios + 1 dupla chance</h3>
           <ul className="mt-1 divide-y divide-border">{multipla.pernas.map((x) => <li key={`${x.fixture}-${x.mercado}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
             <span className="min-w-0 text-foreground"><strong>{x.mercado}</strong> <span className="text-xs text-muted-foreground">· {x.jogo} · {hora(x.hora)}</span>{x.detalhe && <span className="block text-[11px] text-muted-foreground">{x.detalhe}</span>}</span>
             <span className="text-xs text-muted-foreground">odd {odd(x.odd)} · <Prob prob={Math.round(x.chance)} /></span>
+            <LinhaIA p={daIA(x)} chanceApp={x.chance} melhor={melhorIA(x)} />
           </li>)}</ul>
+          {respIA?.multipla && <p className={`mt-1 text-xs ${respIA.multipla.veredito === "aposto" ? "text-primary" : "text-muted-foreground"}`}><strong>IA na múltipla: {respIA.multipla.veredito === "aposto" ? "aposta" : "passa"}</strong> · {respIA.multipla.motivo}</p>}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-sm">
             <span className="text-foreground">Odd total <strong className="text-lg text-primary">{odd(multipla.odd)}</strong> · chance de bater tudo <strong><Prob prob={multipla.chance} /></strong></span>
             <Button size="sm" variant="outline" onClick={() => { cupom.adicionar(multipla.pernas.map((x) => ({ fixture_id: x.fixture, jogo: x.jogo, mercado: x.mercado, probabilidade: Math.round(x.chance) }))); void navegar({ to: "/apostas", search: { esporte } }); }}>Levar para o cupom</Button>
@@ -55,6 +63,7 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
               <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)}{x.confronto ? ` · ${x.confronto}` : ""}</p>
               {x.detalhe && <p className="text-[11px] text-muted-foreground">{x.detalhe}</p>}
               {x.jogo99 && <p className="text-[11px] text-muted-foreground">Odd lida na 99play em: {x.jogo99}</p>}
+              <LinhaIA p={daIA(x)} chanceApp={x.chance} melhor={melhorIA(x)} />
             </div>
             <span className="flex items-center gap-2">
               <span className="flex flex-col items-end"><Prob prob={Math.round(x.chance)} /><span className="text-[11px] text-muted-foreground">precisa de {Math.round(100 / x.odd)}%</span></span>
@@ -66,4 +75,31 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
         <p className="mt-2 text-xs text-muted-foreground">Odd perto de 2 = chance perto de 50%: vai errar quase tanto quanto acertar. "Precisa de X%" é o acerto mínimo para empatar com essa odd; só vale quando a chance do app passa disso. Atualiza a cada 5 minutos.</p>
       </>}
   </section>;
+}
+
+type ItemIA = RespostaIAOddsAltas["itens"][number];
+
+/** Botão e resumo do palpite da IA (só nesta seção), para comparar com o palpite do app. */
+function CaixaIA({ pedir, carregando, erro, resp }: { pedir: () => void; carregando: boolean; erro: string | null; resp: (RespostaIAOddsAltas & { reutilizado: boolean }) | null }) {
+  return <div className="mt-3 rounded-lg border border-accent/50 bg-accent/5 p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-sm font-semibold text-foreground">🤖 Palpite da IA</h3>
+      <Button size="sm" variant="outline" disabled={carregando} onClick={pedir}>{carregando ? "A IA está analisando…" : resp ? "Pedir de novo" : "Ver palpite da IA"}</Button>
+    </div>
+    {!resp && !erro && !carregando && <p className="mt-1 text-xs text-muted-foreground">A IA olha os mesmos palpites e o pré-jogo (5 pontos, escanteios no campeonato, confronto direto) e diz se apostaria ou passaria, com a chance dela. Assim você compara o app com a IA.</p>}
+    {erro && <p className="mt-1 text-xs text-destructive">{erro}</p>}
+    {resp && <>
+      {resp.resumo && <p className="mt-1 text-sm text-foreground">{resp.resumo}</p>}
+      <p className="mt-1 text-xs text-muted-foreground">{resp.itens.filter((i) => i.veredito === "aposto").length} de {resp.itens.length} a IA apostaria · ⭐ = as 2 que ela mais compraria · gerado às {hora(resp.geradoEm)}{resp.reutilizado ? " (guardado)" : ""}</p>
+    </>}
+  </div>;
+}
+
+/** Opinião da IA numa linha, comparada com a chance do app. */
+function LinhaIA({ p, chanceApp, melhor }: { p: ItemIA | undefined; chanceApp: number; melhor: boolean }) {
+  if (!p) return null;
+  const concorda = (p.veredito === "aposto") === (chanceApp >= 50);
+  return <p className={`mt-0.5 w-full text-[11px] ${p.veredito === "aposto" ? "text-primary" : "text-muted-foreground"}`}>
+    {melhor ? "⭐ " : ""}<strong>IA: {p.veredito === "aposto" ? "aposta" : "passa"} · {p.chance}%</strong> (app {Math.round(chanceApp)}%){concorda ? " · app e IA concordam" : " · app e IA discordam"} — {p.motivo}
+  </p>;
 }

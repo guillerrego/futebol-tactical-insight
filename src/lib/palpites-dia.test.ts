@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { acertouFutebol, acertouNBA, candidatosFutebolDia, comConfronto, montarPalpitesDia, type CandidatoDia } from "./palpites-dia";
+import { lerRespostaIA } from "./palpites-dia";
 
 const c = (fixture: number, chance: number, odd: number, esporte: "futebol" | "nba" = "futebol"): CandidatoDia =>
   ({ esporte, fixture, jogo: `J${fixture}`, hora: "2026-12-05T20:00:00Z", mercado: `M${fixture}-${odd}`, chance, odd, ev: Math.round((chance / 100 * odd - 1) * 100) });
@@ -155,5 +156,13 @@ describe("múltipla 2 escanteios + 1 dupla chance", () => {
     const b = multiplaEscanteios([x(1, "Escanteios: Mais de 9.5", 50), x(2, "Vitória B", 47), x(3, "Empate", 44)])!;
     expect(b.completada).toBe(true);
     expect(b.pernas).toHaveLength(3);
+  });
+});
+
+describe("palpite da IA (odds de 1,80 a 2,20)", () => {
+  it("lê o JSON da IA e descarta ids inválidos", () => {
+    const r = lerRespostaIA('Claro: {"itens":[{"id":1,"veredito":"aposto","chance":58,"motivo":"ok"},{"id":9,"veredito":"aposto","chance":50},{"id":2,"veredito":"talvez","chance":40}],"multipla":{"veredito":"passo","motivo":"arriscada"},"melhores":[1,7],"resumo":"r"}', 3);
+    expect(r).toEqual({ itens: [{ id: 1, veredito: "aposto", chance: 58, motivo: "ok" }], multipla: { veredito: "passo", motivo: "arriscada" }, melhores: [1], resumo: "r" });
+    expect(lerRespostaIA("sem json", 3)).toBeNull();
   });
 });
