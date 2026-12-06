@@ -126,7 +126,7 @@ const oddsAltasCache = new Map<string, { expira: number; valor: Promise<import("
  */
 export const oddsAltas = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), oddMin: z.number().min(1.5).max(10).optional() }))
+  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), oddMin: z.number().min(1.1).max(10).optional(), oddMax: z.number().min(1.1).max(20).optional() }))
   .handler(async ({ data }) => {
     const c = oddsAltasCache.get(data.data);
     let valor = c && c.expira > Date.now() ? c.valor : null;
@@ -136,10 +136,11 @@ export const oddsAltas = createServerFn({ method: "GET" })
       valor.catch(() => oddsAltasCache.delete(data.data));
     }
     const todos = await valor;
-    const min = data.oddMin ?? 2;
+    // Faixa pedida pelo usuário: odds de 1,80 a 2,20.
+    const min = data.oddMin ?? 1.8, max = data.oddMax ?? 2.2;
     const { mercadoOddsAltas } = await import("./palpites-dia");
     // Só escanteios, 1x2 e dupla chance (futebol) e vencedor (NBA), a pedido do usuário.
-    return { lista: todos.filter((x) => x.odd >= min && mercadoOddsAltas(x)).sort((a, b) => b.ev - a.ev || b.chance - a.chance).slice(0, 60), lidoEm: new Date().toISOString() };
+    return { lista: todos.filter((x) => x.odd >= min && x.odd <= max && mercadoOddsAltas(x)).sort((a, b) => b.ev - a.ev || b.chance - a.chance).slice(0, 60), lidoEm: new Date().toISOString() };
   });
 
 /**
