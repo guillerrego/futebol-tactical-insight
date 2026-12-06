@@ -109,6 +109,7 @@ async function candidatosDoDia(data: string, probMin: number, oddsAltas: boolean
       return lib.candidatosFutebolDia(comEspeciais, o.odds, (p) => chanceCorrigida(p, tabelas?.futebol), agora, probMin, oddsAltas);
     })().catch((e) => { console.error("4 do dia futebol", e); return []; }),
     (async () => {
+      if (oddsAltas) return []; // "Odds acima de 2" é só futebol
       const jogos = (await carregarNBA(data)).filter((x) => !x.encerrado && Date.parse(x.hora) > agora);
       if (!jogos.length) return [];
       const t = await carregarTotaisNBA99();

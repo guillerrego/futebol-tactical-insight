@@ -243,10 +243,10 @@ export function mercadoDificil(c: Pick<CandidatoDia, "esporte" | "mercado" | "al
   return true;
 }
 
-/** Mercados das "Odds acima de 2" (pedido do usuário): escanteios, 1x2 e dupla chance no futebol; vencedor na NBA. */
+/** Mercados das "Odds acima de 2" (pedido do usuário, só futebol): escanteios, 1x2 e dupla chance. */
 export function mercadoOddsAltas(c: Pick<CandidatoDia, "esporte" | "mercado">): boolean {
   const m = c.mercado.trim();
-  if (c.esporte === "nba") return /^vit[oó]ria /i.test(m);
+  if (c.esporte !== "futebol") return false;
   return /^Escanteios: |^Vitória |^Empate$| ou empate$|\(sem empate\)$/.test(m);
 }
 
