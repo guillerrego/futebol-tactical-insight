@@ -9,7 +9,7 @@ import { ErroFonte, mensagemErroFonte, emLotes, naoComecou, dadosIncompletos } f
 
 const IDS = LIGAS;
 // Muda quando a cobertura de campeonatos muda, para renovar também as listas já guardadas.
-const COBERTURA_V = 9;
+const COBERTURA_V = 10;
 
 type Fx = { fixture: { id: number; date: string; status: { short: string } };
   league: { id: number; name: string; logo: string; season?: number; round?: string };
@@ -154,6 +154,9 @@ export async function handleJogos(request: Request, forcar = false) {
         dadosColetadosEm: new Date().toISOString(),
         contextoEstatistico: { casa: raw?.teams?.home?.league ?? null, fora: raw?.teams?.away?.league ?? null },
         percent, oddsV: 2, coberturaV: COBERTURA_V, oddsMercados: !oddsRaw && anterior?.oddsMercados ? anterior.oddsMercados : oddsMercados(oddsRaw, f.teams.home.name, f.teams.away.name), dica: p?.advice ?? null, gols: p?.under_over ?? null,
+        // Todos os mercados (sem corte), com os mesmos ajustes, para as listas de odds altas.
+        mercadosTodos: calcularMercados(raw, f.teams.home.name, f.teams.away.name, 30, { ...ajuste,
+          porMercado: (nome, prob) => ajustarMercadoPorConfronto(nome, prob, f.teams.home.name, f.teams.away.name, confrontos) }),
         mercados: calcularMercados(raw, f.teams.home.name, f.teams.away.name, undefined, { ...ajuste,
           porMercado: (nome, prob) => ajustarMercadoPorConfronto(nome, prob, f.teams.home.name, f.teams.away.name, confrontos) }),
         confrontos,

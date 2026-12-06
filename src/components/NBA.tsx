@@ -19,6 +19,7 @@ import { MultiplaNBA } from "@/components/MultiplaNBA";
 import { MultiplaOdd50NBA } from "@/components/MultiplaOdd50NBA";
 import { DestaquesNBA } from "@/components/DestaquesNBA";
 import { AoVivoNBA } from "@/components/AoVivoNBA";
+import { OddsAltas } from "@/components/OddsAltas";
 import { CombinadaNBA } from "@/components/CombinadaNBA";
 import { BotaoCupom } from "@/components/BotaoCupom";
 import { SeloValorNBA } from "@/components/SeloValorNBA";
@@ -53,6 +54,7 @@ export function ConteudoNBA({ inicio = false }: { inicio?: boolean }) {
       {secao === "jogos" ? <section role="tabpanel" aria-label="Jogos e pontos">
         {q.data && q.data.length > 0 && <CombinadaNBA jogos={q.data} data={data} />}
         <TotaisNBA jogos={q.data ?? []} data={data} />
+        <OddsAltas esporte="nba" data={data} />
         <div className="space-y-4">{q.data?.map((j) => <Cartao key={j.id} j={j} />)}</div>
       </section> : <section role="tabpanel" aria-label="Jogadores">
         {q.data && q.data.length > 0 && <DestaquesNBA jogos={q.data} />}

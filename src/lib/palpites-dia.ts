@@ -50,10 +50,12 @@ export function acertouNBA(mercado: string, casa: string, fora: string, pc: numb
 
 type JogoFutDia = { id: number; hora: string; casa: string; fora: string; placar?: string | null; status?: string;
   percent: { casa: number; empate: number; fora: number }; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[];
-  confrontos?: { data: string; gc: number; gf: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number; pilares?: unknown[] };
+  confrontos?: { data: string; gc: number; gf: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number; pilares?: unknown[];
+  /** Todos os mercados calculados (sem o corte de 75%), para as listas de odds altas. */
+  mercadosTodos?: { nome: string; prob: number }[] };
 
 /** Candidatos de futebol: todo mercado do app com odd real da 99play, em jogo que ainda não começou. */
-export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigir: (p: number) => number, agora: number): CandidatoDia[] {
+export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigir: (p: number) => number, agora: number, probMin = 60): CandidatoDia[] {
   const out: CandidatoDia[] = [];
   for (const j of jogos) {
     if (j.placar || !(Date.parse(j.hora) > agora)) continue;
@@ -67,12 +69,12 @@ export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigi
       return 0;
     };
     const vistos = new Set<string>();
-    const lista: { nome: string; prob: number }[] = [{ nome: `Vitória ${j.casa}`, prob: j.percent.casa }, { nome: "Empate", prob: j.percent.empate }, { nome: `Vitória ${j.fora}`, prob: j.percent.fora }, ...(j.principais ?? []), ...(j.mercados ?? [])];
+    const lista: { nome: string; prob: number }[] = [{ nome: `Vitória ${j.casa}`, prob: j.percent.casa }, { nome: "Empate", prob: j.percent.empate }, { nome: `Vitória ${j.fora}`, prob: j.percent.fora }, ...(j.principais ?? []), ...(j.mercados ?? []), ...(j.mercadosTodos ?? [])];
     for (const m of lista) {
       if (vistos.has(m.nome)) continue;
       vistos.add(m.nome);
       const odd = oddDe(m.nome);
-      if (!(odd > 1) || m.prob < 60) continue;
+      if (!(odd > 1) || m.prob < probMin) continue;
       const cs = (j.confrontos ?? []).map((c) => acertouFutebol(m.nome, j.casa, j.fora, c.gc, c.gf)).filter((x): x is boolean => x !== null);
       // Jogos com os 5 pontos já têm o confronto direto nas probabilidades: não aplica de novo.
       const comH2H = j.pilares?.length ? m.prob : comConfronto(m.prob, cs.filter(Boolean).length, cs.length);
@@ -85,7 +87,7 @@ export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigi
 }
 
 /** Candidatos da NBA: total e pontos de cada time (linha principal e alternativas até ±8), vencedor e handicap da 99play. */
-export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigir: (p: number) => number, agora: number): CandidatoDia[] {
+export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigir: (p: number) => number, agora: number, probMin = 60): CandidatoDia[] {
   const out: CandidatoDia[] = [];
   for (const j of jogos) {
     if (j.encerrado || j.casa.placar !== undefined || !(Date.parse(j.hora) > agora)) continue;
@@ -101,7 +103,7 @@ export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigi
         vistas.add(l.linha);
         const pMais = pm(l.linha) * 100;
         for (const [sentido, p, odd] of [["mais", pMais, l.mais], ["menos", 100 - pMais, l.menos]] as const) {
-          if (!(odd > 1) || p < 60) continue;
+          if (!(odd > 1) || p < probMin) continue;
           const ok = cf.filter((c) => (sentido === "mais" ? pontos(c) > l.linha : pontos(c) < l.linha)).length;
           const comH2H = comConfronto(p, ok, cf.length);
           const v = valorNBA(corrigir(comH2H), odd);
@@ -119,7 +121,7 @@ export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigi
     }
     // Vencedor e handicap (spread): chance de vitória do app (log5) e diferença prevista; confronto direto pela diferença.
     const empurrar = (mercado: string, p: number, odd: number, ok: number) => {
-      if (!(odd > 1) || p < 60) return;
+      if (!(odd > 1) || p < probMin) return;
       const v = valorNBA(corrigir(comConfronto(p, ok, cf.length)), odd);
       out.push({ esporte: "nba", fixture: Number(j.id), jogo, hora: j.hora, mercado, chance: v.chance, odd, ev: v.ev, evento99: t.eventoId, ...(cf.length ? { confronto: `bateu ${ok}/${cf.length} nos confrontos diretos` } : {}) });
     };

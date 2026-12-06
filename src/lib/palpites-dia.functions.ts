@@ -85,6 +85,12 @@ async function completarEvento99(palpites: PalpiteDia[]): Promise<PalpiteDia[]> 
 }
 
 async function montar(data: string, existentes: PalpiteDia[]): Promise<PalpiteDia[]> {
+  const lib = await import("./palpites-dia");
+  return lib.montarPalpitesDia(await candidatosDoDia(data, 60), existentes);
+}
+
+/** Todos os mercados com odd real da 99play dos jogos que ainda não começaram (futebol + NBA), com a chance do app. */
+async function candidatosDoDia(data: string, probMin: number): Promise<import("./palpites-dia").CandidatoDia[]> {
   const agora = Date.now() + 10 * 60_000; // só jogos que começam daqui a 10 minutos ou mais
   const [{ handleJogos }, { carregarOdds99 }, { carregarNBA }, { carregarTotaisNBA99 }, { carregarTabelasCalibracao }, { chanceCorrigida }, lib] = await Promise.all([
     import("./jogos.server"), import("./odds-99play.functions"), import("./nba.server"), import("./odds-99play-nba.functions"),
@@ -100,17 +106,38 @@ async function montar(data: string, existentes: PalpiteDia[]): Promise<PalpiteDi
       const o = await carregarOdds99({ jogos: jogos.map((x) => ({ casa: x.casa, fora: x.fora, fixture: x.id })) });
       if (!("odds" in o)) return [];
       const comEspeciais = await adicionarEspeciais(jogos, o.odds);
-      return lib.candidatosFutebolDia(comEspeciais, o.odds, (p) => chanceCorrigida(p, tabelas?.futebol), agora);
+      return lib.candidatosFutebolDia(comEspeciais, o.odds, (p) => chanceCorrigida(p, tabelas?.futebol), agora, probMin);
     })().catch((e) => { console.error("4 do dia futebol", e); return []; }),
     (async () => {
       const jogos = (await carregarNBA(data)).filter((x) => !x.encerrado && Date.parse(x.hora) > agora);
       if (!jogos.length) return [];
       const t = await carregarTotaisNBA99();
-      return "totais" in t ? lib.candidatosNBADia(jogos, t.totais, (p) => chanceCorrigida(p, tabelas?.nbaTotais), agora) : [];
+      return "totais" in t ? lib.candidatosNBADia(jogos, t.totais, (p) => chanceCorrigida(p, tabelas?.nbaTotais), agora, probMin) : [];
     })().catch((e) => { console.error("4 do dia NBA", e); return []; }),
   ]);
-  return lib.montarPalpitesDia([...fut, ...nba], existentes);
+  return [...fut, ...nba];
 }
+
+const oddsAltasCache = new Map<string, { expira: number; valor: Promise<import("./palpites-dia").CandidatoDia[]> }>();
+/**
+ * Odds altas (padrão 2,00 ou mais) dos dois esportes, com a chance de bater segundo o app (mesma conta do 4 do dia:
+ * modelo + confronto direto + calibração, misturado com a chance da odd) e o EV. Cache de 5 minutos por data.
+ */
+export const oddsAltas = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), oddMin: z.number().min(1.5).max(10).optional() }))
+  .handler(async ({ data }) => {
+    const c = oddsAltasCache.get(data.data);
+    let valor = c && c.expira > Date.now() ? c.valor : null;
+    if (!valor) {
+      valor = candidatosDoDia(data.data, 15);
+      oddsAltasCache.set(data.data, { expira: Date.now() + 5 * 60_000, valor });
+      valor.catch(() => oddsAltasCache.delete(data.data));
+    }
+    const todos = await valor;
+    const min = data.oddMin ?? 2;
+    return { lista: todos.filter((x) => x.odd >= min).sort((a, b) => b.ev - a.ev || b.chance - a.chance).slice(0, 60), lidoEm: new Date().toISOString() };
+  });
 
 /**
  * Gols no 1º tempo, escanteios e cartões: só para jogos em que a 99play oferece esses mercados (poupa a cota da
