@@ -39,7 +39,7 @@ describe("EV+", () => {
 
 describe("jogo certo na 99play", () => {
   it("prefere o jogo com mais palavras fortes e não confunde times com nome comum", async () => {
-    const { oddsDoJogo } = await import("./odds-99play");
+    const { oddsDoJogoPontuado: oddsDoJogo } = await import("./odds-99play");
     const l = [{ casa: "Real Sociedad", fora: "Atlético Madrid", id: 1 }, { casa: "Real Madrid", fora: "Atlético Bilbao", id: 2 }, { casa: "Manchester United", fora: "Chelsea", id: 3 }, { casa: "Atlético Mineiro", fora: "Bahia", id: 4 }];
     expect(oddsDoJogo(l, "Real Madrid", "Atletico Bilbao")?.id).toBe(2);
     expect(oddsDoJogo(l, "Real Madrid", "Chelsea")).toBeNull();

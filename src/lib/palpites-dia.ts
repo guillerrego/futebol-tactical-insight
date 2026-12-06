@@ -4,7 +4,7 @@
 import { acertou } from "./acertos";
 import { chanceCasa, chanceHandicap, chanceMais, chanceMaisTime, type JogoNBA } from "./nba";
 import { valorNBA } from "./nba-valor";
-import { chanceAjustada, mesmoTime, oddsDoJogo, type Odd99 } from "./odds-99play";
+import { chanceAjustada, mesmoTime, oddsDoJogo, oddsDoJogoPontuado, type Odd99 } from "./odds-99play";
 import type { TotalNBA99 } from "./odds-99play-nba";
 
 export const ODD_MIN_DIA = 1.45, ODD_MAX_DIA = 1.65;
@@ -59,24 +59,29 @@ type JogoFutDia = { id: number; hora: string; casa: string; fora: string; placar
   mercadosTodos?: { nome: string; prob: number }[] };
 
 /** Candidatos de futebol: todo mercado do app com odd real da 99play, em jogo que ainda não começou. */
-export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigir: (p: number) => number, agora: number, probMin = 60): CandidatoDia[] {
+/**
+ * `oddsAltas`: as mudanças de 06/12 (casar o jogo por pontuação, leitura rígida de escanteios/1º tempo, todos os
+ * mercados sem o corte de 75% e cartões fora) valem só para a lista "Odds acima de 2", a pedido do usuário.
+ */
+export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigir: (p: number) => number, agora: number, probMin = 60, oddsAltas = false): CandidatoDia[] {
   const out: CandidatoDia[] = [];
   for (const j of jogos) {
     if (j.placar || !(Date.parse(j.hora) > agora)) continue;
-    const o = oddsDoJogo(odds, j.casa, j.fora);
+    const o = (oddsAltas ? oddsDoJogoPontuado : oddsDoJogo)(odds, j.casa, j.fora);
     if (!o) continue;
+    const mapa = oddsAltas ? (o.mercadosEstritos ?? o.mercados) : o.mercados;
     const oddDe = (nome: string) => {
       if (nome === "Empate") return o.empate;
       if (nome === `Vitória ${j.casa}`) return o.um;
       if (nome === `Vitória ${j.fora}`) return o.dois;
-      for (const [k, v] of Object.entries(o.mercados ?? {})) if (k.replaceAll("{C}", j.casa).replaceAll("{F}", j.fora) === nome) return v;
+      for (const [k, v] of Object.entries(mapa ?? {})) if (k.replaceAll("{C}", j.casa).replaceAll("{F}", j.fora) === nome) return v;
       return 0;
     };
     const vistos = new Set<string>();
-    const lista: { nome: string; prob: number }[] = [{ nome: `Vitória ${j.casa}`, prob: j.percent.casa }, { nome: "Empate", prob: j.percent.empate }, { nome: `Vitória ${j.fora}`, prob: j.percent.fora }, ...(j.principais ?? []), ...(j.mercados ?? []), ...(j.mercadosTodos ?? [])];
+    const lista: { nome: string; prob: number }[] = [{ nome: `Vitória ${j.casa}`, prob: j.percent.casa }, { nome: "Empate", prob: j.percent.empate }, { nome: `Vitória ${j.fora}`, prob: j.percent.fora }, ...(j.principais ?? []), ...(j.mercados ?? []), ...(oddsAltas ? j.mercadosTodos ?? [] : [])];
     for (const m of lista) {
       // Cartões fora até a leitura da 99play ser confirmada (as odds não batiam com a casa).
-      if (vistos.has(m.nome) || m.nome.startsWith("Cartões:")) continue;
+      if (vistos.has(m.nome) || (oddsAltas && m.nome.startsWith("Cartões:"))) continue;
       vistos.add(m.nome);
       const odd = oddDe(m.nome);
       if (!(odd > 1) || m.prob < probMin) continue;

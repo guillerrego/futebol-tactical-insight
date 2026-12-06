@@ -1,5 +1,7 @@
 /** Odds lidas da 99play; não alteram recomendações nem apostas. Chaves de mercados usam {C} (mandante) e {F} (visitante). */
-export type Odd99 = { eventoId: number; casa: string; fora: string; um: number; empate: number; dois: number; mercados?: Record<string, number> };
+export type Odd99 = { eventoId: number; casa: string; fora: string; um: number; empate: number; dois: number; mercados?: Record<string, number>;
+  /** Mesmos mercados com a leitura rígida de escanteios/cartões/1º tempo — usada só nas "Odds acima de 2". */
+  mercadosEstritos?: Record<string, number> };
 
 /** Abre a partida na 99play, onde o mercado indicado na oportunidade pode ser selecionado. */
 export const linkEvento99 = (eventoId: number) => `https://99play.io/sports?bt-path=%2Fupcoming#/event/${eventoId}`;
@@ -12,10 +14,12 @@ const linha = (t: string) => t.match(/(Mais|Menos) de (\d+),5$/);
  * Totais especiais do jogo inteiro, reconhecidos com tolerância pelo nome do mercado: gols do 1º tempo,
  * escanteios e cartões. Mercados de um time só, handicaps e outros tempos ficam de fora.
  */
-export function tipoTotalEspecial(nome: string, casa: string, fora: string): "1t" | "esc" | "car" | null {
+export function tipoTotalEspecial(nome: string, casa: string, fora: string, estrito = false): "1t" | "esc" | "car" | null {
   const n = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
   if (n.includes(casa.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()) || n.includes(fora.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())) return null;
-  if (/handicap|1x2|ambas|dupla|exato|impar|par\b|intervalo|2[ºo°] tempo|segundo tempo|minuto|corrida|primeir[oa]|ultim[oa]|ponto|asiatic|mais cart|mais escanteio|equipe|time |casa|fora|visitante|mandante|jogador|vermelho|amarelo|range|faixa|entre/.test(n)) return null;
+  if (/handicap|1x2|ambas|dupla|exato|impar|par\b|intervalo\/|2[ºo°] tempo|segundo tempo|minuto|corrida|primeir[oa] a/.test(n)) return null;
+  // Leitura rígida (só para as "Odds acima de 2"): tira pontos de cartão, asiáticos, mercados de time etc.
+  if (estrito && /intervalo|primeir[oa]|ultim[oa]|ponto|asiatic|mais cart|mais escanteio|equipe|time |casa|fora|visitante|mandante|jogador|vermelho|amarelo|range|faixa|entre/.test(n)) return null;
   const primeiroTempo = /1[ºo°ª]? ?(tempo|parte)|primeiro tempo|1st half/.test(n);
   if (n.includes("escanteio")) return primeiroTempo ? null : "esc";
   if (n.includes("cart")) return primeiroTempo ? null : "car";
@@ -31,6 +35,7 @@ export function lerEvento99(e: Evento99): Odd99 | null {
   const p = (k: string, v: number | undefined) => { if (v && v > 1) m[k] = v; };
   let um = 0, empate = 0, dois = 0;
   const especiais = new Set<string>();
+  const leg: Record<string, number> = {}, est: Record<string, number> = {};
   for (const mk of e.markets ?? []) {
     const ok = (mk.odds ?? []).filter((o) => (o.status ?? 0) === 0);
     const por = (l: string) => ok.find((o) => o.label === l)?.price;
@@ -43,26 +48,31 @@ export function lerEvento99(e: Evento99): Odd99 | null {
     }
     else if (mk.name === "Ambas equipes marcam") { p("Ambos marcam: sim", por("Sim")); p("Ambos marcam: não", por("Não")); }
     else if (tipoTotalEspecial(mk.name, casa, fora)) {
+      const nomeEsp = (tipo: string, r: RegExpMatchArray) => (tipo === "1t" ? `1º tempo: ${r[1]} de ${r[2]}.5 gols` : `${tipo === "esc" ? "Escanteios" : "Cartões"}: ${r[1]} de ${r[2]}.5`);
+      // Leitura padrão (como antes): todo mercado reconhecido entra.
       const tipo = tipoTotalEspecial(mk.name, casa, fora)!;
-      // Só o primeiro mercado de cada tipo vale (nunca sobrescreve com outro parecido) e só linhas plausíveis:
-      // cartões até 9,5 e escanteios até 15,5 (linhas maiores são "pontos de cartão" ou outro formato).
-      if (especiais.has(tipo)) continue;
-      const maxLinha = tipo === "car" ? 9 : tipo === "esc" ? 15 : 5;
-      let algum = false;
-      for (const o of ok) {
-        const r = linha(o.label);
-        if (!r || Number(r[2]) > maxLinha) continue;
-        algum = true;
-        p(tipo === "1t" ? `1º tempo: ${r[1]} de ${r[2]}.5 gols` : `${tipo === "esc" ? "Escanteios" : "Cartões"}: ${r[1]} de ${r[2]}.5`, o.price);
+      for (const o of ok) { const r = linha(o.label); if (r && o.price > 1) leg[nomeEsp(tipo, r)] = o.price; }
+      // Leitura rígida (só "Odds acima de 2"): primeiro mercado de cada tipo, sem sobrescrever, só linhas plausíveis
+      // (cartões até 9,5, escanteios até 15,5, 1º tempo até 5,5).
+      const tipoE = tipoTotalEspecial(mk.name, casa, fora, true);
+      if (tipoE && !especiais.has(tipoE)) {
+        const maxLinha = tipoE === "car" ? 9 : tipoE === "esc" ? 15 : 5;
+        let algum = false;
+        for (const o of ok) {
+          const r = linha(o.label);
+          if (!r || Number(r[2]) > maxLinha || !(o.price > 1)) continue;
+          algum = true;
+          est[nomeEsp(tipoE, r)] = o.price;
+        }
+        if (algum) especiais.add(tipoE);
       }
-      if (algum) especiais.add(tipo);
     }
     else for (const [nome, tag] of [[casa, "{C}"], [fora, "{F}"]] as const) {
       if (mk.name === `${nome} para marcar`) { p(`${tag} marca`, por("Sim")); p(`${tag} não marca`, por("Não")); }
       if (mk.name === `${nome} total`) p(`${tag} marca 2+`, por("Mais de 1,5"));
     }
   }
-  return { eventoId: e.id, casa, fora, um, empate, dois, mercados: m };
+  return { eventoId: e.id, casa, fora, um, empate, dois, mercados: { ...m, ...leg }, mercadosEstritos: { ...m, ...est } };
 }
 
 const IGNORAR = new Set(["fc", "sc", "ac", "cf", "cd", "afc", "club", "clube", "de", "the", "sk", "fk", "as", "us", "ss"]);
@@ -93,6 +103,10 @@ export function pontosTime(a: string, b: string): number {
  * comuns como "Atlético" ou "Real"); empate entre dois jogos diferentes é tratado como dúvida: nenhuma odd, em vez da errada.
  */
 export function oddsDoJogo<T extends { casa: string; fora: string }>(lista: T[], casa: string, fora: string) {
+  return lista.find((o) => mesmoTime(o.casa, casa) && mesmoTime(o.fora, fora)) ?? null;
+}
+/** Versão por pontuação (usada só nas "Odds acima de 2", a pedido do usuário). */
+export function oddsDoJogoPontuado<T extends { casa: string; fora: string }>(lista: T[], casa: string, fora: string) {
   const notas = lista.map((o) => ({ o, c: pontosTime(o.casa, casa), f: pontosTime(o.fora, fora) })).filter((x) => x.c >= 1 && x.f >= 1)
     .sort((a, b) => b.c + b.f - (a.c + a.f));
   if (!notas.length) return null;

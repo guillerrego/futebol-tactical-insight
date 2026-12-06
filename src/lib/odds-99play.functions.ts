@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
-import { lerEvento99, oddsDoJogo, type Evento99, type Odd99 } from "./odds-99play";
+import { lerEvento99, oddsDoJogo, oddsDoJogoPontuado, type Evento99, type Odd99 } from "./odds-99play";
 
 const PRAZO_MS = 10 * 60 * 1000;
 const API = "https://sports.multiplas.dev/api/v2";
@@ -49,12 +49,13 @@ export async function carregarOdds99(data: { jogos: { casa: string; fora: string
       return listas.flat();
     });
     if (!basicos) return { erro: "Não foi possível ler a 99play agora." };
-    const ids = [...new Set(data.jogos.map((j) => oddsDoJogo(basicos, j.casa, j.fora)?.id).filter((x): x is number => !!x))];
+    // Os dois jeitos de casar o jogo (o padrão e o por pontuação das "Odds acima de 2"): lê os eventos de ambos.
+    const ids = [...new Set(data.jogos.flatMap((j) => [oddsDoJogo(basicos, j.casa, j.fora)?.id, oddsDoJogoPontuado(basicos, j.casa, j.fora)?.id]).filter((x): x is number => !!x))];
     const odds: Odd99[] = [];
     const fila = [...ids];
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let id = fila.shift(); id; id = fila.shift()) {
-        const o = await ler<Odd99>(`odds-99play-ev:${id}`, async () => {
+        const o = await ler<Odd99>(`odds-99play-ev2:${id}`, async () => {
           const r = await json<{ data: { event?: Evento99 } & Partial<Evento99> }>(`${API}/events/${id}`);
           const e = r?.data.event ?? (r?.data as Evento99 | undefined);
           return e ? lerEvento99(e) : null;

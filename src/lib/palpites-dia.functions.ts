@@ -86,11 +86,11 @@ async function completarEvento99(palpites: PalpiteDia[]): Promise<PalpiteDia[]> 
 
 async function montar(data: string, existentes: PalpiteDia[]): Promise<PalpiteDia[]> {
   const lib = await import("./palpites-dia");
-  return lib.montarPalpitesDia(await candidatosDoDia(data, 60), existentes);
+  return lib.montarPalpitesDia(await candidatosDoDia(data, 60, false), existentes);
 }
 
 /** Todos os mercados com odd real da 99play dos jogos que ainda não começaram (futebol + NBA), com a chance do app. */
-async function candidatosDoDia(data: string, probMin: number): Promise<import("./palpites-dia").CandidatoDia[]> {
+async function candidatosDoDia(data: string, probMin: number, oddsAltas: boolean): Promise<import("./palpites-dia").CandidatoDia[]> {
   const agora = Date.now() + 10 * 60_000; // só jogos que começam daqui a 10 minutos ou mais
   const [{ handleJogos }, { carregarOdds99 }, { carregarNBA }, { carregarTotaisNBA99 }, { carregarTabelasCalibracao }, { chanceCorrigida }, lib] = await Promise.all([
     import("./jogos.server"), import("./odds-99play.functions"), import("./nba.server"), import("./odds-99play-nba.functions"),
@@ -105,8 +105,8 @@ async function candidatosDoDia(data: string, probMin: number): Promise<import(".
       if (!jogos.length) return [];
       const o = await carregarOdds99({ jogos: jogos.map((x) => ({ casa: x.casa, fora: x.fora, fixture: x.id })) });
       if (!("odds" in o)) return [];
-      const comEspeciais = await adicionarEspeciais(jogos, o.odds);
-      return lib.candidatosFutebolDia(comEspeciais, o.odds, (p) => chanceCorrigida(p, tabelas?.futebol), agora, probMin);
+      const comEspeciais = await adicionarEspeciais(jogos, o.odds, oddsAltas);
+      return lib.candidatosFutebolDia(comEspeciais, o.odds, (p) => chanceCorrigida(p, tabelas?.futebol), agora, probMin, oddsAltas);
     })().catch((e) => { console.error("4 do dia futebol", e); return []; }),
     (async () => {
       const jogos = (await carregarNBA(data)).filter((x) => !x.encerrado && Date.parse(x.hora) > agora);
@@ -130,7 +130,7 @@ export const oddsAltas = createServerFn({ method: "GET" })
     const c = oddsAltasCache.get(data.data);
     let valor = c && c.expira > Date.now() ? c.valor : null;
     if (!valor) {
-      valor = candidatosDoDia(data.data, 15);
+      valor = candidatosDoDia(data.data, 15, true);
       oddsAltasCache.set(data.data, { expira: Date.now() + 5 * 60_000, valor });
       valor.catch(() => oddsAltasCache.delete(data.data));
     }
@@ -145,14 +145,15 @@ export const oddsAltas = createServerFn({ method: "GET" })
  * Gols no 1º tempo, escanteios e cartões: só para jogos em que a 99play oferece esses mercados (poupa a cota da
  * API-Football). 1º tempo vem das médias de gols do jogo; escanteios e cartões, dos últimos 8 jogos de cada time.
  */
-async function adicionarEspeciais<T extends { casa: string; fora: string; mercados?: { nome: string; prob: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number }>(jogos: T[], odds: import("./odds-99play").Odd99[]): Promise<T[]> {
-  const { oddsDoJogo } = await import("./odds-99play");
+async function adicionarEspeciais<T extends { casa: string; fora: string; mercados?: { nome: string; prob: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number }>(jogos: T[], odds: import("./odds-99play").Odd99[], oddsAltas = false): Promise<T[]> {
+  const { oddsDoJogo, oddsDoJogoPontuado } = await import("./odds-99play");
   const { mercadosPrimeiroTempo, mercadosEscanteiosCartoes } = await import("./futebol-especiais");
   const { especiaisDoTime } = await import("./futebol-especiais.server");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { emLotes } = await import("./fonte-futebol");
   return emLotes(jogos, 3, async (j) => {
-    const chaves = Object.keys(oddsDoJogo(odds, j.casa, j.fora)?.mercados ?? {});
+    const o = (oddsAltas ? oddsDoJogoPontuado : oddsDoJogo)(odds, j.casa, j.fora);
+    const chaves = Object.keys((oddsAltas ? o?.mercadosEstritos ?? o?.mercados : o?.mercados) ?? {});
     const extra: { nome: string; prob: number }[] = [];
     if (chaves.some((k) => k.startsWith("1º tempo: "))) extra.push(...mercadosPrimeiroTempo(j.lc ?? 0, j.lf ?? 0));
     if (j.casaId && j.foraId && chaves.some((k) => k.startsWith("Escanteios: ") || k.startsWith("Cartões: "))) {
