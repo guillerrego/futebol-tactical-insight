@@ -4,6 +4,7 @@ import { golsNoventa, FOI_PRORROGACAO, type FixtureGols } from "./gols-90";
 import { oddsMercados } from "./odds";
 import { mercadosPrincipais, previsaoGols } from "./principais";
 import { IDS as LIGAS, salvarResultados, buscarUltimos, ultimosDosTimes } from "./ultimos.server";
+import { ligaCoberta, PAIS_PT, primeiraSulAmericana } from "./ligas-sulamericanas";
 import { programacaoValida, dataPermitidaNaFonte } from "./cache-programacao";
 import { ErroFonte, mensagemErroFonte, emLotes, naoComecou, dadosIncompletos } from "./fonte-futebol";
 
@@ -12,7 +13,7 @@ const IDS = LIGAS;
 const COBERTURA_V = 10;
 
 type Fx = { fixture: { id: number; date: string; status: { short: string } };
-  league: { id: number; name: string; logo: string; season?: number; round?: string };
+  league: { id: number; name: string; logo: string; country?: string; season?: number; round?: string };
   teams: { home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string } };
   goals: { home: number | null; away: number | null } };
 
@@ -94,7 +95,7 @@ export async function handleJogos(request: Request, forcar = false) {
     return Response.json({ erro: msg }, { status: 502 });
   }
   await salvarResultados(supabaseAdmin, fx.response).catch(() => {});
-  const jogos = (fx.response as Fx[]).filter((f) => IDS.includes(f.league.id));
+  const jogos = (fx.response as Fx[]).filter((f) => ligaCoberta(IDS, f.league));
   const anteriores = new Map((salvos ?? []).map((r) => [(r.payload as any)?.id, r.payload as any]));
   const agora = Date.now();
   const falhas = new Set<string>();
@@ -146,7 +147,8 @@ export async function handleJogos(request: Request, forcar = false) {
         : { casa: pc0, empate: pct(p?.percent?.draw), fora: pf0 };
       return {
         id: f.fixture.id, hora: f.fixture.date, status: f.fixture.status.short,
-        liga: f.league.name, ligaLogo: f.league.logo,
+        // "Primera División" existe em vários países: nas sul-americanas o país vai junto no nome.
+        liga: primeiraSulAmericana(f.league) ? `${PAIS_PT[f.league.country ?? ""] ?? f.league.country} · ${f.league.name}` : f.league.name, ligaLogo: f.league.logo,
         casaId: f.teams.home.id, foraId: f.teams.away.id,
         casa: f.teams.home.name, casaLogo: f.teams.home.logo, fora: f.teams.away.name, foraLogo: f.teams.away.logo,
         placar: atual.placar, placar90: true, ligaId: atual.ligaId, ...(atual.temporada ? { temporada: atual.temporada } : {}), ...(atual.rodada ? { rodada: atual.rodada } : {}),
