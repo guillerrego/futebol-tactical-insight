@@ -111,3 +111,4 @@ use the editor.
 - Visual: o usuário prefere o layout atual das listas de palpites. Em 06/12/2026 testou e rejeitou quadrinhos coloridos (NBA) e tabela simples com "detalhes" (geral); não refazer redesenhos amplos sem mostrar antes.
 - A aba NBA não mostra mais o link "Minhas apostas" (pedido do usuário); a página /apostas?esporte=nba continua existindo (cupom e "Levar para o cupom" ainda abrem lá).
 - 4 do dia: o link "Minhas apostas do 4 do dia" saiu da aba e da página de estatísticas (pedido do usuário); /apostas?origem=dia continua existindo (o "Levar para o cupom" ainda abre lá).
+- /nba-acertos "Jogadores": organizado por dia (`agruparPorDiaNBA`, dia = data de Brasília 6 h antes do início, para jogos após meia-noite ficarem na rodada), mais recente primeiro e aberto, com acertos/taxa do dia; dentro, os jogos (fechados).

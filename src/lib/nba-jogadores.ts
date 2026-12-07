@@ -270,3 +270,23 @@ export function agruparPorJogoNBA<T extends PalpiteJogadorNBAConferido>(lista: T
       pendentes: g.palpites.filter((p) => p.ok === undefined && !p.devolucao).length };
   });
 }
+
+/**
+ * Dia do jogo para o histórico: data de Brasília 6 horas antes do início, para que um jogo que começa depois da
+ * meia-noite (ex.: 00:30) fique na noite em que a rodada da NBA aconteceu.
+ */
+export function diaRodadaNBA(hora: string): string {
+  return new Date(Date.parse(hora) - (3 + 6) * 3600_000).toISOString().slice(0, 10);
+}
+
+/** Histórico de jogadores por dia (mais recente primeiro); dentro do dia, os jogos em ordem de horário. */
+export function agruparPorDiaNBA<T extends PalpiteJogadorNBAConferido>(lista: T[]) {
+  const dias = new Map<string, T[]>();
+  for (const p of lista) { const d = diaRodadaNBA(p.hora); dias.set(d, [...(dias.get(d) ?? []), p]); }
+  return [...dias.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([dia, ps]) => {
+    const jogos = agruparPorJogoNBA(ps);
+    const acertos = jogos.reduce((s, g) => s + g.acertos, 0), conferidos = jogos.reduce((s, g) => s + g.conferidos, 0);
+    return { dia, jogos, palpites: ps.length, acertos, conferidos, pendentes: jogos.reduce((s, g) => s + g.pendentes, 0),
+      devolucoes: ps.filter((p) => p.devolucao).length, taxa: conferidos ? Math.round(acertos / conferidos * 1000) / 10 : null };
+  });
+}

@@ -198,3 +198,15 @@ describe("histórico por jogo", () => {
     expect(g?.palpites.map((p) => p.prob)).toEqual([91, 85, 72]);
   });
 });
+
+import { agruparPorDiaNBA, diaRodadaNBA } from "./nba-jogadores";
+describe("histórico de jogadores por dia", () => {
+  it("jogo depois da meia-noite fica na noite da rodada; dias do mais recente para o mais antigo", () => {
+    expect(diaRodadaNBA("2026-12-06T03:30:00Z")).toBe("2026-12-05"); // 00:30 de Brasília
+    expect(diaRodadaNBA("2026-12-06T23:00:00Z")).toBe("2026-12-06"); // 20:00 de Brasília
+    const p = (id: string, hora: string, ok?: boolean) => ({ id, jogo: id, hora, jogadorId: id, jogador: id, time: "X", estat: "pts", linha: 10, nome: "10+ pontos", prob: 80, ...(ok === undefined ? {} : { ok, valor: 12 }) });
+    const r = agruparPorDiaNBA([p("a", "2026-12-05T00:00:00Z", true), p("b", "2026-12-06T23:00:00Z"), p("c", "2026-12-05T01:00:00Z", false)] as never[]);
+    expect(r.map((d) => d.dia)).toEqual(["2026-12-06", "2026-12-04"]);
+    expect(r[1]).toMatchObject({ acertos: 1, conferidos: 2, taxa: 50 });
+  });
+});

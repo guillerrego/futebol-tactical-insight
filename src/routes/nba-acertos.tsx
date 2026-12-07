@@ -4,7 +4,7 @@ import { useState } from "react";
 import { historicoPalpitesNBA } from "@/lib/nba-palpites.functions";
 import { historicoJogadoresNBA, historicoMultiplasNBA } from "@/lib/nba.functions";
 import { historicoCombinadasNBA } from "@/lib/nba-combinada.functions";
-import { agruparPorJogoNBA, chavePalpiteJogadorNBA, LIMITE_JOGADOR_NBA } from "@/lib/nba-jogadores";
+import { agruparPorDiaNBA, chavePalpiteJogadorNBA, LIMITE_JOGADOR_NBA } from "@/lib/nba-jogadores";
 import { chavePalpiteNBA, resumoPorPeriodo } from "@/lib/nba-palpites";
 import { Prob } from "@/components/Prob";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ export const Route = createFileRoute("/nba-acertos")({
 });
 
 const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+const diaSemana = (d: string) => { const t = new Date(`${d}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); };
 const quando = (h: string) => new Date(h).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 function PaginaHistoricoNBA() {
@@ -91,8 +92,14 @@ function PaginaHistoricoNBA() {
               </li>)}</ul>
             </li>))}
           </ul>) : jogadores ? (listaJog.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite de jogador guardado ainda. Eles entram no histórico quando os mercados de jogadores de um jogo são abertos antes do início.</p> :
-          <div className="space-y-3">{agruparPorJogoNBA(listaJog).map((g, i, todos) => (
-            <details key={g.id} open={i >= todos.length - 3} className="rounded-xl border border-border bg-card">
+          <div className="space-y-4">{agruparPorDiaNBA(listaJog).map((d, di) => (
+            <details key={d.dia} open={di === 0} className="rounded-2xl border border-border bg-background/40">
+              <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-3">
+                <span className="font-semibold text-foreground">{diaSemana(d.dia)} <span className="text-xs font-normal text-muted-foreground">· {d.jogos.length} jogo{d.jogos.length === 1 ? "" : "s"} · {d.palpites} palpites</span></span>
+                <span className={d.conferidos === 0 ? "text-xs text-muted-foreground" : "text-sm font-semibold text-foreground"}>{d.conferidos === 0 ? "Aguardando" : <>{d.acertos}/{d.conferidos} acertos · <Prob prob={d.taxa ?? 0} />{d.pendentes ? <span className="text-xs font-normal text-muted-foreground"> · {d.pendentes} aguardando</span> : null}</>}</span>
+              </summary>
+              <div className="space-y-3 p-3 pt-0">{d.jogos.map((g) => (
+            <details key={g.id} className="rounded-xl border border-border bg-card">
               <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-3 text-sm">
                 <span className="min-w-0"><span className="font-semibold text-foreground">{g.jogo}</span> <span className="text-xs text-muted-foreground">· {quando(g.hora)} · {g.palpites.length} palpites</span></span>
                 <span className={g.conferidos === 0 ? "text-xs text-muted-foreground" : g.acertos === g.conferidos ? "font-semibold text-primary" : "font-semibold text-foreground"}>{g.conferidos === 0 ? "Aguardando" : `${g.acertos}/${g.conferidos} acertos${g.pendentes ? ` · ${g.pendentes} aguardando` : ""}`}</span>
@@ -103,6 +110,7 @@ function PaginaHistoricoNBA() {
                   <span className={p.ok === undefined ? "text-muted-foreground" : p.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>{p.devolucao ? "↔ Não jogou" : p.ok === undefined ? "Aguardando" : `${p.ok ? "✓" : "✗"} ${p.valor}`}</span>
                 </li>))}
               </ul>
+            </details>))}</div>
             </details>))}
           </div>) : lista.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite guardado neste filtro.</p> :
           <ul className="divide-y divide-border rounded-xl border border-border bg-card">{lista.map((p) => (
