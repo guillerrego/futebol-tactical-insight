@@ -110,3 +110,4 @@ use the editor.
 - NBA "Múltipla odd ~50": cada perna traz `forma` (`formaLinhaNBA`: média e acertos da linha nos últimos 5 e 10 jogos; selo linha boa / apertada / arriscada). Múltipla do dia montada sem `forma` pode ser remontada enquanto nenhum jogo começou.
 - Visual: o usuário prefere o layout atual das listas de palpites. Em 06/12/2026 testou e rejeitou quadrinhos coloridos (NBA) e tabela simples com "detalhes" (geral); não refazer redesenhos amplos sem mostrar antes.
 - A aba NBA não mostra mais o link "Minhas apostas" (pedido do usuário); a página /apostas?esporte=nba continua existindo (cupom e "Levar para o cupom" ainda abrem lá).
+- 4 do dia: o link "Minhas apostas do 4 do dia" saiu da aba e da página de estatísticas (pedido do usuário); /apostas?origem=dia continua existindo (o "Levar para o cupom" ainda abre lá).
