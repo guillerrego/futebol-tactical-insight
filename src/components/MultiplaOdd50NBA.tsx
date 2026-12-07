@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Prob } from "@/components/Prob";
+import { TabelaPalpites } from "@/components/TabelaPalpites";
 import { useCupom } from "@/lib/cupom";
 import { jogadoresNBA, multiplaOdd50NBA } from "@/lib/nba.functions";
 import { emLotes } from "@/lib/fonte-futebol";
@@ -16,7 +17,7 @@ const num = (n: number) => String(n).replace(".", ",");
 /** Selo da linha pelos últimos 5 e 10 jogos. */
 function SeloLinha({ a }: { a: "boa" | "apertada" | "arriscada" }) {
   const cls = a === "boa" ? "bg-primary/15 text-primary" : a === "arriscada" ? "bg-destructive/15 text-destructive" : "bg-amber-500/20 text-amber-700 dark:text-amber-300";
-  return <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-semibold ${cls}`}>{a === "boa" ? "✓ linha boa" : a === "arriscada" ? "✗ linha arriscada" : "~ linha apertada"}</span>;
+  return <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${cls}`}>{a === "boa" ? "✓ linha boa" : a === "arriscada" ? "✗ linha arriscada" : "~ linha apertada"}</span>;
 }
 
 /** Múltipla odd ~50: principais jogadores repetindo o último jogo, só mercados de odd alta. */
@@ -51,14 +52,15 @@ export function MultiplaOdd50NBA({ jogos, data }: { jogos: JogoNBA[]; data: stri
   const m = r && "multipla" in r ? r.multipla : null;
   return <section className="mb-6 rounded-xl border-2 border-amber-500/60 bg-amber-500/10 p-4" aria-label="Múltipla odd 50">
     <h2 className="font-semibold text-foreground">Múltipla odd ~50 · repetir o último jogo</h2>
-    <p className="text-xs text-muted-foreground">Principais jogadores de cada time (30+ minutos, até 3 por time). A linha é o que cada um fez no último jogo e só entram mercados de odd alta (chance de 35% a 65%). O app junta as pernas com mais chance até a odd ficar entre 40 e 65. A primeira montada no dia fica guardada.</p>
+    <p className="text-xs text-muted-foreground">Linha = o que cada jogador principal fez no último jogo; odd total entre 40 e 65.</p>
     {guardada.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Conferindo…</p>
       : m ? <>
-        <ul className="mt-3 divide-y divide-border">{(m.pernas as (PernaOdd50 & { ok?: boolean; devolucao?: boolean; valor?: number })[]).map((p) => <li key={`${p.eventoId}-${p.jogadorId}-${p.estat}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-          <div className="min-w-0"><p className="text-foreground"><strong>{p.jogador}</strong> · {p.nome}{p.forma && <SeloLinha a={p.forma.avaliacao} />}</p><p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · fez {p.linha} no último jogo · odd estimada {odd(p.oddEstimada)}{p.valor !== undefined ? ` · fez ${p.valor} hoje` : ""}</p>
-            {p.forma && <p className="text-[11px] text-foreground">Média últimos 5: <strong>{num(p.forma.media5)}</strong> (bateu {p.forma.bateu5}/{p.forma.jogos5}) · últimos 10: <strong>{num(p.forma.media10)}</strong> (bateu {p.forma.bateu10}/{p.forma.jogos10}) · linha {p.linha}</p>}</div>
-          <span className="flex items-center gap-2"><Prob prob={p.prob} />{p.ok === true ? <span className="text-xs font-semibold text-primary">✓</span> : p.ok === false ? <span className="text-xs font-semibold text-destructive">✗</span> : p.devolucao ? <span className="text-xs text-muted-foreground">não jogou</span> : null}</span>
-        </li>)}</ul>
+        <TabelaPalpites linhas={(m.pernas as (PernaOdd50 & { ok?: boolean; devolucao?: boolean; valor?: number })[]).map((p) => ({
+          chave: `${p.eventoId}-${p.jogadorId}-${p.estat}`, palpite: <>{p.jogador} · {p.nome}</>, sub: `${p.jogo} · ${hora(p.hora)}`,
+          chance: p.prob, odd: p.oddEstimada, oddEstimada: true,
+          selo: p.ok === true ? <span className="text-xs font-semibold text-primary">✓ fez {p.valor}</span> : p.ok === false ? <span className="text-xs font-semibold text-destructive">✗ fez {p.valor}</span> : p.devolucao ? <span className="text-xs text-muted-foreground">não jogou</span> : p.forma ? <SeloLinha a={p.forma.avaliacao} /> : undefined,
+          detalhes: <>Fez {p.linha} no último jogo.{p.forma && <> Média últimos 5: <strong className="text-foreground">{num(p.forma.media5)}</strong> (bateu {p.forma.bateu5}/{p.forma.jogos5}) · últimos 10: <strong className="text-foreground">{num(p.forma.media10)}</strong> (bateu {p.forma.bateu10}/{p.forma.jogos10}).</>}</>,
+        }))} />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
           <span className="text-foreground">Chance de acertar tudo: <strong><Prob prob={m.chance} /></strong></span>
           <span className="text-foreground">Odd estimada: <strong className="text-lg">{odd(m.oddEstimada)}</strong> <span className="text-xs text-muted-foreground">(justa {odd(m.oddJusta)})</span></span>

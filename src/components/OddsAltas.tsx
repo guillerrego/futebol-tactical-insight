@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Prob } from "@/components/Prob";
 import { BotaoCupom } from "@/components/BotaoCupom";
+import { TabelaPalpites } from "@/components/TabelaPalpites";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { coberturaIAOddsAltas, oddsAltas, palpiteIAOddsAltas, type CoberturaIA, type RespostaIAOddsAltas } from "@/lib/palpites-dia.functions";
 import { linkEvento99 } from "@/lib/odds-99play";
@@ -37,7 +38,7 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
       <h2 className="font-semibold text-foreground">Odds de 1,80 a 2,20 · chance de bater</h2>
       {!aberto && <Button size="sm" onClick={() => setAberto(true)}>Procurar</Button>}
     </div>
-    <p className="text-xs text-muted-foreground">Só escanteios, 1x2 (vitória/empate) e dupla chance. Mercados da 99play com odd entre 1,80 e 2,20 e a chance de bater segundo o app (modelo + confronto direto + histórico de acertos, misturado com a chance da odd). Ordem: maior valor (EV) primeiro.</p>
+    <p className="text-xs text-muted-foreground">Escanteios, 1x2 e dupla chance com odd da 99play entre 1,80 e 2,20. Maior valor (EV) primeiro.</p>
     {!aberto ? null : !userId ? <div className="mt-2 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta (usa as odds da 99play).</p><EntrarApostas /></div>
       : q.isLoading ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Procurando odds altas… pode levar até um minuto.</p>
       : q.isError ? <p className="mt-2 text-sm text-destructive">Não foi possível procurar agora. Tente de novo.</p>
@@ -46,38 +47,27 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
         {esporte === "futebol" && lista.length > 0 && <CaixaIA pedir={() => ia.mutate()} carregando={ia.isPending} erro={ia.isError ? "Não foi possível falar com a IA agora." : ia.data && "erro" in ia.data ? ia.data.erro : null} resp={respIA} />}
         {multipla && <div className="mt-3 rounded-lg border-2 border-primary bg-primary/10 p-3">
           <h3 className="text-sm font-semibold text-foreground">Múltipla de 3 · 2 escanteios + 1 dupla chance</h3>
-          <ul className="mt-1 divide-y divide-border">{multipla.pernas.map((x) => <li key={`${x.fixture}-${x.mercado}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
-            <span className="min-w-0 text-foreground"><strong>{x.mercado}</strong> <span className="text-xs text-muted-foreground">· {x.jogo} · {hora(x.hora)}</span>{x.detalhe && <span className="block text-[11px] text-muted-foreground">{x.detalhe}</span>}</span>
-            <span className="text-xs text-muted-foreground">odd {odd(x.odd)} · <Prob prob={Math.round(x.chance)} /></span>
-            <LinhaIA p={daIA(x)} chanceApp={x.chance} melhor={melhorIA(x)} />
-          </li>)}</ul>
+          <TabelaPalpites linhas={multipla.pernas.map((x) => ({
+            chave: `${x.fixture}-${x.mercado}`, palpite: x.mercado, sub: <>{x.jogo} · {hora(x.hora)}<LinhaIA p={daIA(x)} chanceApp={x.chance} melhor={melhorIA(x)} /></>,
+            chance: x.chance, odd: x.odd, ev: x.ev, ...(x.detalhe ? { detalhes: x.detalhe } : {}),
+          }))} />
           {respIA?.multipla && <p className={`mt-1 text-xs ${respIA.multipla.veredito === "aposto" ? "text-primary" : "text-muted-foreground"}`}><strong>IA na múltipla: {respIA.multipla.veredito === "aposto" ? "aposta" : "passa"}</strong> · {respIA.multipla.motivo}</p>}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-sm">
             <span className="text-foreground">Odd total <strong className="text-lg text-primary">{odd(multipla.odd)}</strong> · chance de bater tudo <strong><Prob prob={multipla.chance} /></strong></span>
             <Button size="sm" variant="outline" onClick={() => { cupom.adicionar(multipla.pernas.map((x) => ({ fixture_id: x.fixture, jogo: x.jogo, mercado: x.mercado, probabilidade: Math.round(x.chance) }))); void navegar({ to: "/apostas", search: { esporte } }); }}>Levar para o cupom</Button>
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">As 2 de escanteios e a de dupla chance (ou 1x2, se não houver) de maior chance, cada uma de um jogo{soValor ? ", só as com valor" : ""}.{multipla.completada ? " Faltou opção de algum tipo hoje: completada com a próxima de maior chance." : ""} Escanteios calculados com as estatísticas dos dois times no campeonato. Com odds perto de 2 cada, a chance de acertar as 3 é baixa.</p>
+          {multipla.completada && <p className="mt-1 text-[11px] text-muted-foreground">Faltou opção de algum tipo hoje: completada com a próxima de maior chance.</p>}
           <Coberturas pedir={() => cob.mutate()} carregando={cob.isPending} erro={cob.isError ? "Não foi possível falar com a IA agora." : cob.data && "erro" in cob.data ? cob.data.erro : null}
             resp={cob.data && "coberturas" in cob.data ? cob.data : null}
             levar={(c) => { cupom.adicionar(c.pernas.map((x) => ({ fixture_id: x.fixture, jogo: x.jogo, mercado: x.mercado, probabilidade: Math.round(x.chance) }))); void navegar({ to: "/apostas", search: { esporte } }); }} />
         </div>}
         {lista.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">{soValor ? "Nenhuma odd de 1,80 a 2,20 com valor agora. Desmarque \"Só as que têm valor\" para ver todas." : "Nenhuma odd de 1,80 a 2,20 encontrada nos jogos que ainda não começaram."}</p>
-          : <ul className="mt-2 divide-y divide-border">{lista.map((x) => <li key={`${x.fixture}-${x.mercado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-            <div className="min-w-0">
-              <p className="text-foreground"><strong>{x.mercado}</strong> · odd <span className="font-semibold text-primary">{odd(x.odd)}</span></p>
-              <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)}{x.confronto ? ` · ${x.confronto}` : ""}</p>
-              {x.detalhe && <p className="text-[11px] text-muted-foreground">{x.detalhe}</p>}
-              {x.jogo99 && <p className="text-[11px] text-muted-foreground">Odd lida na 99play em: {x.jogo99}</p>}
-              <LinhaIA p={daIA(x)} chanceApp={x.chance} melhor={melhorIA(x)} />
-            </div>
-            <span className="flex items-center gap-2">
-              <span className="flex flex-col items-end"><Prob prob={Math.round(x.chance)} /><span className="text-[11px] text-muted-foreground">precisa de {Math.round(100 / x.odd)}%</span></span>
-              <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${x.ev > 0 ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>{x.ev > 0 ? `EV +${x.ev}%` : "sem valor"}</span>
-              {x.evento99 && <a href={linkEvento99(x.evento99)} target="_blank" rel="noreferrer" className="text-xs text-accent underline">99play ↗</a>}
-              <BotaoCupom sel={{ fixture_id: x.fixture, jogo: x.jogo, mercado: x.mercado, probabilidade: Math.round(x.chance) }} />
-            </span>
-          </li>)}</ul>}
-        <p className="mt-2 text-xs text-muted-foreground">Odd perto de 2 = chance perto de 50%: vai errar quase tanto quanto acertar. "Precisa de X%" é o acerto mínimo para empatar com essa odd; só vale quando a chance do app passa disso. Atualiza a cada 5 minutos.</p>
+          : <TabelaPalpites linhas={lista.map((x) => ({
+            chave: `${x.fixture}-${x.mercado}`, palpite: x.mercado, sub: <>{x.jogo} · {hora(x.hora)}<LinhaIA p={daIA(x)} chanceApp={x.chance} melhor={melhorIA(x)} /></>,
+            chance: x.chance, odd: x.odd, ev: x.ev,
+            acoes: <>{x.evento99 && <a href={linkEvento99(x.evento99)} target="_blank" rel="noreferrer" className="inline-flex h-7 items-center rounded-md border border-border px-2 text-xs hover:bg-muted">99play ↗</a>}<BotaoCupom sel={{ fixture_id: x.fixture, jogo: x.jogo, mercado: x.mercado, probabilidade: Math.round(x.chance) }} /></>,
+            ...(x.detalhe || x.confronto || x.jogo99 ? { detalhes: <>{x.detalhe && <p>{x.detalhe}</p>}{x.confronto && <p>Confrontos: {x.confronto}</p>}{x.jogo99 && <p>Odd lida na 99play em: {x.jogo99}</p>}<p>Precisa acertar {Math.round(100 / x.odd)}% para empatar com essa odd.</p></> } : {}),
+          }))} />}
       </>}
   </section>;
 }

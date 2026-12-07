@@ -1,15 +1,14 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Prob } from "@/components/Prob";
 import { BotaoCupom } from "@/components/BotaoCupom";
+import { TabelaPalpites } from "@/components/TabelaPalpites";
 import { jogadoresNBA, destaquesDoisJogosNBA } from "@/lib/nba.functions";
 import { emLotes } from "@/lib/fonte-futebol";
 import type { JogoNBA } from "@/lib/nba";
-import { JANELAS_NJ, batidasNecessarias, type Destaque2J, type JanelaNJ } from "@/lib/nba-dois-jogos";
+import { JANELAS_NJ, type Destaque2J, type JanelaNJ } from "@/lib/nba-dois-jogos";
 
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-const odd = (n: number) => n.toFixed(2).replace(".", ",");
 const num = (n: number) => String(n).replace(".", ",");
 const pct = (d: number) => `${d >= 1 ? "+" : ""}${Math.round((d - 1) * 100)}%`;
 
@@ -45,23 +44,22 @@ export function DoisJogosNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
     <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">Usar os últimos
       {JANELAS_NJ.map((x) => <Button key={x} size="sm" variant={x === n ? "default" : "outline"} className="h-7 px-2 text-xs" disabled={!!progresso}
         onClick={() => { setN(x); if (lista !== null) void buscar(x); }}>{x === 1 ? "último" : x}</Button>)}</div>
-    <p className="mt-1 text-xs text-muted-foreground">Para cada jogador principal (24+ minutos, fora de dúvida), o mercado em que ele mais passou do normal {n === 1 ? "no último jogo" : `nos últimos ${n} jogos`}, com a média dele na temporada. A linha é a maior que ele bateu {n === 1 ? "no último jogo" : batidasNecessarias(n) === n ? `em todos os ${n}` : `em ${batidasNecessarias(n)} dos ${n}`} e que ainda tem boa chance; a chance de bater hoje é do app (temporada + últimos 10 jogos, ajustada ao adversário, jogo seguido e lavada). Só entram mercados 10%+ acima da média dele e com chance de 55% ou mais.</p>
+    <p className="mt-1 text-xs text-muted-foreground">Para cada jogador principal (24+ minutos, fora de dúvida), o mercado em que ele mais passou do normal {n === 1 ? "no último jogo" : `nos últimos ${n} jogos`}, com chance de 55%+ hoje.</p>
     {progresso ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Lendo os jogadores… jogo {progresso.feitos} de {progresso.total}.</p>
       : lista === null ? (abertos.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data ainda por começar.</p>
         : <div className="mt-3 space-y-2"><Button onClick={() => void buscar()}>Ver os destaques</Button>{erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}</div>)
       : lista.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogador em alta (10%+ acima da média) com chance de 55% ou mais hoje.</p>
       : <>
-        <ul className="mt-2 divide-y divide-border">{mostrar.map((d) => <li key={`${d.eventoId}-${d.jogadorId}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-          <div className="min-w-0">
-            <p className="text-foreground"><strong>{d.jogador}</strong> <span className="text-xs text-muted-foreground">({d.time})</span> · <strong className="text-primary">{d.mercado}</strong></p>
-            <p className="text-xs text-muted-foreground">{d.ultimos.length === 1 ? <>Último jogo: <strong className="text-foreground">{d.ultimos[0]}</strong></> : <>Últimos {d.ultimos.length}: <strong className="text-foreground">{d.ultimos.join(" · ")}</strong> (bateu {d.bateu} de {d.ultimos.length}, média {num(d.mediaUltimos)})</>} · média nesse mercado {num(d.mediaTemporada)} ({pct(d.destaque)}) · odd estimada {odd(d.oddEstimada)}</p>
-            {d.temporada && <p className="text-[11px] text-foreground">Média na temporada ({d.temporada.jogos} jogos): <strong>{num(d.temporada.pts)}</strong> pts · <strong>{num(d.temporada.reb)}</strong> reb · <strong>{num(d.temporada.ast)}</strong> ast · <strong>{num(d.temporada.tres)}</strong> de 3 · {num(d.temporada.min)} min</p>}
-            <p className="text-[11px] text-muted-foreground">{d.jogo} · {hora(d.hora)}</p>
-          </div>
-          <span className="flex items-center gap-2"><Prob prob={d.prob} /><BotaoCupom sel={{ fixture_id: Number(d.eventoId), jogo: d.jogo, mercado: `${d.jogador} · ${d.mercado}`, probabilidade: Math.round(d.prob) }} /></span>
-        </li>)}</ul>
+        <TabelaPalpites linhas={mostrar.map((d) => ({
+          chave: `${d.eventoId}-${d.jogadorId}`, palpite: <>{d.jogador} · {d.mercado}</>, sub: `${d.jogo} · ${hora(d.hora)}`,
+          chance: d.prob, odd: d.oddEstimada, oddEstimada: true,
+          acoes: <BotaoCupom sel={{ fixture_id: Number(d.eventoId), jogo: d.jogo, mercado: `${d.jogador} · ${d.mercado}`, probabilidade: Math.round(d.prob) }} />,
+          detalhes: <div className="space-y-0.5">
+            <p>{d.ultimos.length === 1 ? <>Último jogo: <strong className="text-foreground">{d.ultimos[0]}</strong></> : <>Últimos {d.ultimos.length}: <strong className="text-foreground">{d.ultimos.join(" · ")}</strong> (bateu {d.bateu} de {d.ultimos.length})</>} · média nesse mercado {num(d.mediaTemporada)} ({pct(d.destaque)})</p>
+            {d.temporada && <p>Média na temporada ({d.temporada.jogos} jogos): {num(d.temporada.pts)} pts · {num(d.temporada.reb)} reb · {num(d.temporada.ast)} ast · {num(d.temporada.tres)} de 3 · {num(d.temporada.min)} min</p>}
+          </div>,
+        }))} />
         {lista.length > 12 && <Button size="sm" variant="ghost" className="mt-1" onClick={() => setTodos(!todos)}>{todos ? "Mostrar menos" : `Ver todos (${lista.length})`}</Button>}
-        <p className="mt-2 text-xs text-muted-foreground">Poucos jogos é pouca amostra: boa fase pode ser sorte ou adversário fraco. Por isso a chance usa a temporada inteira e os últimos 10 jogos, não só os 2. Odds estimadas pela chance; confira a linha e a odd reais na 99play.</p>
         <Button size="sm" variant="outline" className="mt-2" onClick={() => void buscar()}>Atualizar</Button>
       </>}
   </section>;

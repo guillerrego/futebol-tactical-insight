@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { TabelaPalpites } from "@/components/TabelaPalpites";
 import { BotaoCupom } from "@/components/BotaoCupom";
-import { Prob } from "@/components/Prob";
 import { destaquesJogadoresNBA } from "@/lib/nba.functions";
 import { emLotes } from "@/lib/fonte-futebol";
 import { melhoresDestaquesNBA, MINUTOS_DESTAQUE_NBA, type DestaqueNBA } from "@/lib/nba-destaques";
@@ -38,23 +38,18 @@ export function DestaquesNBA({ jogos }: { jogos: JogoNBA[] }) {
   if (!abertos.length) return null;
   return <section className="mb-6 rounded-xl border border-accent/60 bg-accent/5 p-4" aria-label="Cruzamento dos jogadores">
     <h2 className="font-semibold text-foreground">Cruzamento dos jogadores · melhores oportunidades</h2>
-    <p className="text-xs text-muted-foreground">Cruza quem joga mais minutos ({MINUTOS_DESTAQUE_NBA}+ por jogo), o mercado em que cada jogador mais se destaca e o que o adversário cede. Ficam de fora: quem está voltando de lesão ou ausência, quem não jogou o último jogo, minutos em queda, dúvida no boletim, jogo seguido e risco de lavada. No máximo 2 por jogo, 6 no dia.</p>
+    <p className="text-xs text-muted-foreground">Jogadores de {MINUTOS_DESTAQUE_NBA}+ minutos no mercado em que mais se destacam contra este adversário. No máximo 6 no dia.</p>
     {progresso ? <p className="mt-3 animate-pulse text-sm text-muted-foreground">Cruzando os jogadores… {progresso.feitos}/{progresso.total} jogos</p>
       : <Button className="mt-3" onClick={() => void calcular()}>{lista ? "Calcular de novo" : "Ver melhores oportunidades"}</Button>}
     {erro && <p role="alert" className="mt-2 text-sm text-destructive">{erro}</p>}
     {lista && (lista.length === 0
       ? <p className="mt-3 text-sm text-muted-foreground">Nenhum jogador passou em todos os filtros hoje. Melhor não forçar.</p>
-      : <ol className="mt-3 divide-y divide-border">{lista.map((d, i) => <li key={`${d.jogo.id}-${d.jogadorId}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-          <div className="min-w-0">
-            <p className="text-foreground"><span className="mr-1 text-muted-foreground">{i + 1}.</span><strong>{d.jogador}</strong> · {d.nome}</p>
-            <p className="text-xs text-muted-foreground">{d.time} · {d.jogo.nome} · {hora(d.jogo.hora)}</p>
-            <p className="mt-1 flex flex-wrap gap-1">{d.motivos.map((m) => <span key={m} className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] text-foreground">{m}</span>)}</p>
-          </div>
-          <span className="flex items-center gap-2">
-            <span className="flex flex-col items-end"><Prob prob={d.prob} /><span className="text-[11px] text-muted-foreground">vale com odd ≥ {oddMinimaNBA(cal.corrigir("nbaJogadores", d.prob)).toFixed(2).replace(".", ",")}</span>{cal.corrigir("nbaJogadores", d.prob) < d.prob - 0.9 && <span className="text-[11px] text-amber-200">real ~{Math.round(cal.corrigir("nbaJogadores", d.prob))}%</span>}</span>
-            <BotaoCupom sel={{ fixture_id: Number(d.jogo.id), jogo: d.jogo.nome, mercado: `${d.jogador} · ${d.nome}`, probabilidade: d.prob }} />
-          </span>
-        </li>)}</ol>)}
+      : <TabelaPalpites linhas={lista.map((d) => ({
+          chave: `${d.jogo.id}-${d.jogadorId}`, palpite: <>{d.jogador} · {d.nome}</>, sub: `${d.jogo.nome} · ${hora(d.jogo.hora)}`, chance: d.prob,
+          oddTexto: `≥ ${oddMinimaNBA(cal.corrigir("nbaJogadores", d.prob)).toFixed(2).replace(".", ",")}`,
+          acoes: <BotaoCupom sel={{ fixture_id: Number(d.jogo.id), jogo: d.jogo.nome, mercado: `${d.jogador} · ${d.nome}`, probabilidade: d.prob }} />,
+          detalhes: <p className="flex flex-wrap gap-1">{d.motivos.map((m) => <span key={m} className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] text-foreground">{m}</span>)}</p>,
+        }))} />)}
     {lista && lista.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Sem odds da casa para jogadores: confira a linha na 99play. Sem garantia de acerto.</p>}
   </section>;
 }

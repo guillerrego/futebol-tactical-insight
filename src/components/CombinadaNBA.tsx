@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
 import { useCupom } from "@/lib/cupom";
 import { Prob } from "@/components/Prob";
+import { TabelaPalpites } from "@/components/TabelaPalpites";
 import { combinadaNBA } from "@/lib/nba-combinada.functions";
 import { jogadoresNBA } from "@/lib/nba.functions";
 import { emLotes } from "@/lib/fonte-futebol";
@@ -48,7 +49,7 @@ export function CombinadaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
   const m: MultiplaCombinadaNBA | null = r && "multipla" in r ? r.multipla : null;
   return <section className="mb-6 rounded-xl border-2 border-accent bg-accent/10 p-4" aria-label="Múltipla combinada">
     <h2 className="font-semibold text-foreground">Múltipla combinada · jogador + pontos</h2>
-    <p className="text-xs text-muted-foreground">Em cada jogo, um jogador com 70% ou mais junto com "mais de" ou "menos de" pontos do time dele ou do total. A chance de cada par é quantas vezes os dois bateram juntos na temporada (já com adversário, jogo seguido, lavada e minutagem). Odds de pontos da 99play; odd de jogador estimada.</p>
+    <p className="text-xs text-muted-foreground">Em cada jogo, um jogador com 70%+ junto com pontos do time dele ou do total.</p>
     {carregando ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p>
       : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para usar as linhas da 99play.</p><EntrarApostas /></div>
       : guardada.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Conferindo a múltipla combinada do dia…</p>
@@ -58,16 +59,12 @@ export function CombinadaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
             <span>{p.jogo} · {hora(p.hora)}</span>
             <span>Os dois juntos: <strong className="text-foreground"><Prob prob={p.conjunta} /></strong> (separados seria {p.independente.toFixed(0)}%)</span>
           </div>
-          <ul className="mt-2 space-y-1 text-sm">{p.pernas.map((x) => <li key={x.nome} className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-foreground">{x.nome}</span>
-            <span className="text-xs text-muted-foreground"><Prob prob={x.prob} /> · odd {odd(x.odd)}{x.oddEstimada ? " (estimada)" : " (99play)"}</span>
-          </li>)}</ul>
+          <TabelaPalpites linhas={p.pernas.map((x) => ({ chave: x.nome, palpite: x.nome, chance: x.prob, odd: x.odd, ...(x.oddEstimada ? { oddEstimada: true } : {}) }))} />
         </div>)}</div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
           <span className="text-foreground">Chance de bater tudo: <strong><Prob prob={m.chance} /></strong> <span className="text-xs text-muted-foreground">(sem a correlação seria {m.chanceIndependente.toFixed(1).replace(".", ",")}%)</span></span>
           <span className="text-foreground">Odd das pernas multiplicadas: <strong>{odd(m.odd)}</strong></span>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Pernas do mesmo jogo combinadas no "Criar Aposta" costumam pagar menos que a soma das odds, porque a casa também desconta a correlação. Confira a odd final na 99play. Sem garantia de acerto.</p>
         <Button size="sm" variant="outline" className="mt-2" onClick={() => { cupom.adicionar(m.pares.flatMap((par) => par.pernas.map((x) => ({ fixture_id: Number(par.eventoId), jogo: par.jogo, mercado: x.nome, probabilidade: x.prob })))); void navegar({ to: "/apostas", search: { esporte: "nba" } }); }}>Levar para o cupom e registrar</Button>
       </>
       : abertos.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data ainda por começar.</p>
