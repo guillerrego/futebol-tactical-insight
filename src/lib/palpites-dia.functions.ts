@@ -258,8 +258,9 @@ async function conferir(palpites: PalpiteDia[], admin: Awaited<typeof import("@/
   const { liquidarMercadoNBA } = await import("./nba-liquidacao");
   const { boxscoreFinal } = await import("./nba-liquidacao.server");
   const futIds = [...new Set(palpites.flatMap((p) => p.pernas.filter((x) => x.esporte === "futebol").map((x) => x.fixture)))];
-  const { data: rows } = futIds.length ? await admin.from("previsoes").select("fixture_id, payload").in("fixture_id", futIds) : { data: [] };
+  const { data: rows } = futIds.length ? await admin.from("previsoes").select("fixture_id, payload, atualizado_em").in("fixture_id", futIds) : { data: [] };
   const fut = new Map((rows ?? []).map((r) => [r.fixture_id, r.payload as { casa?: string; fora?: string; placar?: string | null; status?: string }]));
+  await atualizarPlacaresFut(palpites, rows ?? [], fut, admin).catch((e) => console.error("Placares 4 do dia", e));
   const nbaIds = [...new Set(palpites.flatMap((p) => p.pernas.filter((x) => x.esporte === "nba" && Date.parse(x.hora) < Date.now()).map((x) => String(x.fixture))))];
   const boxes = new Map(await Promise.all(nbaIds.map(async (id) => [id, await boxscoreFinal(id, admin).catch(() => null)] as const)));
   // Mercados especiais: dados do jogo encerrado (escanteios/cartões e placar do 1º tempo), lidos uma vez e guardados.
@@ -283,6 +284,8 @@ async function conferir(palpites: PalpiteDia[], admin: Awaited<typeof import("@/
         } else if (j && m && ["FT", "AET", "PEN"].includes(j.status ?? "")) {
           const ok = acertouFutebol(x.mercado, j.casa ?? "", j.fora ?? "", Number(m[1]), Number(m[2]));
           resultado = ok === null ? null : ok ? "ganhou" : "perdeu";
+        } else if (j && ["PST", "CANC", "ABD"].includes(j.status ?? "") && Date.now() - Date.parse(x.hora) > 2 * 86_400_000) {
+          resultado = "anulada"; // adiado/cancelado há mais de 2 dias: a casa devolve a aposta
         }
       } else {
         const b = boxes.get(String(x.fixture));
@@ -367,3 +370,45 @@ export const coberturaIAOddsAltas = createServerFn({ method: "POST" })
       return { erro: "Não foi possível montar as coberturas agora." };
     }
   });
+
+const FINAL_FUT = ["FT", "AET", "PEN"];
+const consultadoPlacar = new Map<number, number>();
+
+/**
+ * O placar das previsões só renovava quando alguém abria a lista de jogos daquele dia; sem isso, os palpites do
+ * 4 do dia ficavam pendentes para sempre. Aqui, jogos que já deveriam ter acabado (2 horas após o início) e ainda
+ * não têm placar final são lidos na API-Football (até 40 por vez, 20 ids por chamada) e o placar dos 90 minutos é
+ * guardado. Cada jogo é consultado no máximo a cada 10 minutos.
+ */
+async function atualizarPlacaresFut(palpites: PalpiteDia[], rows: { fixture_id: number; payload: unknown; atualizado_em: string }[], fut: Map<number, { casa?: string; fora?: string; placar?: string | null; status?: string }>,
+  admin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]) {
+  const agora = Date.now();
+  const hora = new Map(palpites.flatMap((p) => p.pernas).filter((x) => x.esporte === "futebol").map((x) => [x.fixture, Date.parse(x.hora)]));
+  const linha = new Map(rows.map((r) => [r.fixture_id, r]));
+  const faltam = [...hora].filter(([id, h]) => {
+    const j = fut.get(id);
+    if (FINAL_FUT.includes(j?.status ?? "") && j?.placar) return false;
+    if (!(h + 2 * 3_600_000 < agora)) return false;
+    if (["PST", "CANC", "ABD"].includes(j?.status ?? "") && agora - h > 2 * 86_400_000) return false; // já anulada
+    return agora - (consultadoPlacar.get(id) ?? 0) > 10 * 60_000;
+  }).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([id]) => id);
+  if (!faltam.length) return;
+  const { api } = await import("./futebol-especiais.server");
+  const { golsNoventa } = await import("./gols-90");
+  const { salvarResultados } = await import("./ultimos.server");
+  for (const id of faltam) consultadoPlacar.set(id, agora);
+  for (let i = 0; i < faltam.length; i += 20) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const r = await api(`fixtures?ids=${faltam.slice(i, i + 20).join("-")}&timezone=America/Sao_Paulo`) as { response: any[] };
+    await salvarResultados(admin, r.response, true).catch(() => {});
+    for (const f of r.response ?? []) {
+      const id = f.fixture?.id as number, g = golsNoventa(f);
+      const novo = { status: f.fixture?.status?.short as string, placar: g.home === null ? null : `${g.home} × ${g.away}`, placar90: true };
+      const antes = (linha.get(id)?.payload ?? {}) as Record<string, unknown>;
+      const payload = { ...antes, ...(antes["casa"] ? {} : { casa: f.teams?.home?.name, fora: f.teams?.away?.name }), ...novo };
+      fut.set(id, payload as { casa?: string; fora?: string; placar?: string | null; status?: string });
+      // Só o payload: a data de atualização decide quando a lista do dia renova, então fica como está.
+      if (linha.has(id)) await admin.from("previsoes").update({ payload: payload as unknown as Json }).eq("fixture_id", id);
+    }
+  }
+}
