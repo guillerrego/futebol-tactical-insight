@@ -234,7 +234,9 @@ export async function multiplaOdd50(data: string, somenteGuardada = false) {
   const { pernasUltimoJogoNBA, montarOdd50 } = await import("./nba-odd50");
   const lerSalva = async () => (await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", CHAVE_ODD50(data)).maybeSingle()).data?.resposta as unknown as MultiplaNBA | undefined;
   let m = await lerSalva();
-  if (!m) {
+  // Múltipla de hoje montada antes da análise dos últimos 5 e 10 jogos: pode ser remontada enquanto nenhum jogo começou.
+  const semForma = !!m && !m.pernas.some((p) => "forma" in p) && m.pernas.every((p) => Date.parse(p.hora) > Date.now());
+  if (!m || (semForma && !somenteGuardada)) {
     if (somenteGuardada) return { nenhuma: true as const };
     const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
     if (!jogos.length) return { erro: "Nenhum jogo desta data ainda por começar." };
@@ -247,7 +249,7 @@ export async function multiplaOdd50(data: string, somenteGuardada = false) {
     })).flat();
     const nova = montarOdd50(cands, data);
     if (!nova) return { erro: "Não deu para chegar perto de odd 50 com os principais jogadores de hoje (poucos jogos ou poucas linhas de odd alta)." };
-    await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE_ODD50(data), resposta: nova as unknown as Json, atualizado_em: new Date().toISOString() }, { onConflict: "chave", ignoreDuplicates: true });
+    await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE_ODD50(data), resposta: nova as unknown as Json, atualizado_em: new Date().toISOString() }, { onConflict: "chave", ignoreDuplicates: !semForma });
     m = (await lerSalva()) ?? nova;
   }
   const encerrados = new Set<string>();

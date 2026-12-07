@@ -11,7 +11,24 @@ export const MINUTOS_50 = 30, POR_TIME_50 = 3, POR_JOGO_50 = 2, MAX_PERNAS_50 = 
 /** Últimos jogos muito fracos não viram linha (ex.: 4 pontos). */
 const MINIMO: Record<EstatNBA, number> = { pts: 12, reb: 5, ast: 4, tres: 2, pr: 18, pa: 18, ra: 8, pra: 22 };
 
-export type PernaOdd50 = PernaMultiplaNBA & { ultimo: number };
+/** Média e acertos da linha nos últimos 5 e 10 jogos, e se a linha é boa. */
+export type FormaLinhaNBA = { media5: number; media10: number; bateu5: number; jogos5: number; bateu10: number; jogos10: number;
+  avaliacao: "boa" | "apertada" | "arriscada" };
+export type PernaOdd50 = PernaMultiplaNBA & { ultimo: number; forma?: FormaLinhaNBA };
+
+/**
+ * A linha é boa quando a média dos últimos 5 E dos últimos 10 passa dela e ele bateu em 3+ dos 5; arriscada quando
+ * as duas médias ficam abaixo e ele bateu em menos da metade dos 10; apertada no resto.
+ */
+export function formaLinhaNBA(valores: number[], linha: number): FormaLinhaNBA {
+  const u5 = valores.slice(0, 5), u10 = valores.slice(0, 10);
+  const media = (v: number[]) => (v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length * 10) / 10 : 0);
+  const media5 = media(u5), media10 = media(u10);
+  const bateu5 = u5.filter((v) => v >= linha).length, bateu10 = u10.filter((v) => v >= linha).length;
+  const avaliacao = media5 >= linha && media10 >= linha && bateu5 >= 3 ? "boa"
+    : media5 < linha && media10 < linha && bateu10 * 2 < u10.length ? "arriscada" : "apertada";
+  return { media5, media10, bateu5, jogos5: u5.length, bateu10, jogos10: u10.length, avaliacao };
+}
 
 /** Pernas candidatas de um jogo: para cada principal jogador, o que ele fez no último jogo em cada estatística. */
 export function pernasUltimoJogoNBA(jogo: JogoMultiplaNBA, jogadores: JogadorTemporadaNBA[], contexto: Record<string, ContextoTimeNBA>,
@@ -34,7 +51,8 @@ export function pernasUltimoJogoNBA(jogo: JogoMultiplaNBA, jogadores: JogadorTem
         const { prob } = chanceJogadorNBA(amostra, estat, linha, fatorBase * (ctx?.fator[estat] ?? 1));
         if (prob < PROB_MIN_50 || prob > PROB_MAX_50) continue;
         out.push({ eventoId: jogo.id, hora: jogo.hora, jogo: `${jogo.fora} @ ${jogo.casa}`, jogadorId: j.id, jogador: j.nome, time: j.time,
-          estat, linha, nome: `${linha}+ ${ESTATS_NBA[estat].nome}`, prob, oddJusta: oddJustaNBA(prob), oddEstimada: oddEstimadaNBA(prob), ultimo: linha });
+          estat, linha, nome: `${linha}+ ${ESTATS_NBA[estat].nome}`, prob, oddJusta: oddJustaNBA(prob), oddEstimada: oddEstimadaNBA(prob), ultimo: linha,
+          forma: formaLinhaNBA(j.jogos.map((l) => valorEstatNBA(l, estat)), linha) });
       }
     }
   }

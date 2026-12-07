@@ -31,3 +31,12 @@ describe("múltipla odd 50", () => {
     expect(montarOdd50([c(0, 50)], "2030-01-01", 0)).toBeNull();
   });
 });
+
+import { formaLinhaNBA } from "./nba-odd50";
+describe("linha da odd 50 pelos últimos 5 e 10 jogos", () => {
+  it("avalia a linha", () => {
+    expect(formaLinhaNBA([25, 22, 26, 24, 20, 23, 25, 21, 27, 24], 22)).toMatchObject({ media5: 23.4, media10: 23.7, bateu5: 4, bateu10: 8, avaliacao: "boa" });
+    expect(formaLinhaNBA([30, 18, 17, 19, 16, 18, 20, 17, 18, 19], 25).avaliacao).toBe("arriscada");
+    expect(formaLinhaNBA([25, 20, 26, 21, 24, 22, 25, 19, 26, 20], 24).avaliacao).toBe("apertada");
+  });
+});
