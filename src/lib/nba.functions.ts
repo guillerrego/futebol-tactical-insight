@@ -75,10 +75,10 @@ export const multiplaOdd50NBA = createServerFn({ method: "POST" })
     return multiplaOdd50(data.data, data.somenteGuardada === true);
   });
 
-/** NBA: para cada principal jogador, o mercado em que mais se destacou nos 2 últimos jogos (com chance de bater hoje). */
+/** NBA: para cada principal jogador, o mercado em que mais se destacou nos últimos N jogos (com chance de bater hoje). */
 export const destaquesDoisJogosNBA = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), n: z.union([z.literal(2), z.literal(3), z.literal(5), z.literal(10)]).optional() }).parse(d))
   .handler(async ({ data }) => {
     const { destaquesDoisJogos } = await import("./nba-jogadores.server");
-    return destaquesDoisJogos(data.data);
+    return destaquesDoisJogos(data.data, data.n ?? 5);
   });

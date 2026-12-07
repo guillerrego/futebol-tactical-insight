@@ -22,3 +22,16 @@ describe("destaque nos 2 últimos jogos (NBA)", () => {
     expect(destaquesDoisJogosNBA(jogo, [{ ...j, jogos: Array.from({ length: 8 }, () => linha(25, 8, 5)) }], {}, new Map([["b", true]]))).toEqual([]);
   });
 });
+
+describe("destaque nos últimos N jogos", () => {
+  it("com 5 jogos, a linha precisa ter batido em 4 dos 5", () => {
+    const j: JogadorTemporadaNBA = { id: "c", nome: "C", timeId: "t", time: "LAL",
+      jogos: [linha(20, 11, 3), linha(20, 12, 3), linha(20, 4, 3), linha(20, 10, 3), linha(20, 11, 3), ...Array.from({ length: 12 }, (_, i) => linha(20, 6 + (i % 4), 3))] };
+    const r = destaquesDoisJogosNBA(jogo, [j], {}, new Map([["c", false]]), 5);
+    expect(r).toHaveLength(1);
+    // Rebotes em alta: o mercado escolhido é de rebotes (sozinho ou rebotes + assistências).
+    expect(["reb", "ra"]).toContain(r[0]!.estat);
+    expect(r[0]!.ultimos).toHaveLength(5);
+    expect(r[0]!.bateu).toBeGreaterThanOrEqual(4);
+  });
+});

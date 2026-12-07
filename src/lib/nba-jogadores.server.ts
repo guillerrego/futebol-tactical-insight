@@ -260,9 +260,10 @@ export async function multiplaOdd50(data: string, somenteGuardada = false) {
 
 const cache2J = new Map<string, { expira: number; valor: Promise<{ lista: import("./nba-dois-jogos").Destaque2J[] } | { erro: string }> }>();
 
-/** "Forma nos 2 últimos jogos": o mercado em que cada principal jogador mais se destacou (15 minutos em memória). */
-export function destaquesDoisJogos(data: string) {
-  const c = cache2J.get(data);
+/** "Forma nos últimos N jogos": o mercado em que cada principal jogador mais se destacou (15 minutos em memória). */
+export function destaquesDoisJogos(data: string, n = 5) {
+  const k = `${data}:${n}`;
+  const c = cache2J.get(k);
   if (c && c.expira > Date.now()) return c.valor;
   const valor = (async () => {
     const { destaquesDoisJogosNBA } = await import("./nba-dois-jogos");
@@ -273,11 +274,11 @@ export function destaquesDoisJogos(data: string) {
       if ("erro" in r || !d) return [];
       const elegiveis = new Map<string, boolean>();
       for (const x of r.mercados) elegiveis.set(x.jogadorId, (elegiveis.get(x.jogadorId) ?? false) || x.duvida);
-      return destaquesDoisJogosNBA({ id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, d.jogadores, d.contexto, elegiveis);
+      return destaquesDoisJogosNBA({ id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, d.jogadores, d.contexto, elegiveis, n);
     })).flat().sort((a, b) => b.prob - a.prob || b.destaque - a.destaque);
     return { lista };
   })();
-  cache2J.set(data, { expira: Date.now() + 15 * 60_000, valor });
-  valor.catch(() => cache2J.delete(data));
+  cache2J.set(k, { expira: Date.now() + 15 * 60_000, valor });
+  valor.catch(() => cache2J.delete(k));
   return valor;
 }
