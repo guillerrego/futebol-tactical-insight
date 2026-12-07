@@ -25,7 +25,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   const { aba = "futebol", data } = Route.useSearch();
   const navegar = Route.useNavigate();
-  const abas: [Aba, string][] = [["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["dia", "🎯 4 do dia"]];
+  const abas: [Aba, string][] = [["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["dia", "🎯 Certeiras do dia"]];
   return (
     <main className="pitch min-h-screen px-4 py-12">
       <div className="mx-auto max-w-3xl">
@@ -57,7 +57,7 @@ function Index() {
             <JogosDoDia />
           </section>
         ) : aba === "dia" ? (
-          <section role="tabpanel" aria-label="4 do dia">
+          <section role="tabpanel" aria-label="Certeiras do dia">
             <PalpitesDoDia key={data ?? "hoje"} dataInicial={data} />
           </section>
         ) : (

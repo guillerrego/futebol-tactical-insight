@@ -38,12 +38,12 @@ export function PalpitesDoDia({ dataInicial }: { dataInicial?: string | undefine
   return <div>
     <p className="mb-2 text-center text-muted-foreground">Só 4 palpites por dia, futebol e NBA juntos: <strong className="text-foreground">2 simples</strong> e <strong className="text-foreground">2 múltiplas</strong> de 2 ou 3 jogos, todas com odd entre <strong className="text-foreground">1,45 e 1,65</strong>, escolhidas pela maior chance de bater.</p>
     <p className="mb-4 text-center text-xs text-muted-foreground">Chance = modelo do app + confrontos diretos + correção pelo histórico de acertos, misturada com a chance da odd da 99play. Só entra o que tem valor (EV+). Os palpites de cada dia ficam fixos depois de saírem.</p>
-    <p className="mb-3 text-center text-sm"><Link to="/dia-estatisticas" className="text-accent underline">Estatísticas do 4 do dia →</Link></p>
+    <p className="mb-3 text-center text-sm"><Link to="/dia-estatisticas" className="text-accent underline">Estatísticas das Certeiras do dia →</Link></p>
     <div className="mb-4 flex items-center justify-center gap-2">
       <label className="text-xs text-muted-foreground">Data <Input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} className="inline-block w-auto" /></label>
       {data !== hojeBRT() && <Button size="sm" variant="outline" onClick={() => setData(hojeBRT())}>Hoje</Button>}
     </div>
-    {!userId ? <div className="space-y-2 text-center"><p className="text-sm text-muted-foreground">Entre na sua conta para ver os 4 do dia (usa as odds da 99play).</p><EntrarApostas /></div>
+    {!userId ? <div className="space-y-2 text-center"><p className="text-sm text-muted-foreground">Entre na sua conta para ver as Certeiras do dia (usa as odds da 99play).</p><EntrarApostas /></div>
       : q.isLoading ? <p className="animate-pulse text-center text-sm text-muted-foreground">Cruzando futebol, NBA, confrontos diretos e odds da 99play… na primeira vez do dia pode levar até um minuto.</p>
       : q.isError ? <p className="text-center text-sm text-destructive">Não foi possível montar os palpites agora. Tente de novo em alguns minutos.</p>
       : <>
@@ -80,7 +80,7 @@ export function EstatisticasDia() {
   const dias = q.data?.dias ?? [];
   const todos = dias.flatMap((d) => d.palpites);
   const resumo = resumoPalpitesDia(todos);
-  return <section className="rounded-xl border border-border bg-card p-4" aria-label="Estatísticas do 4 do dia">
+  return <section className="rounded-xl border border-border bg-card p-4" aria-label="Estatísticas das Certeiras do dia">
     <p className="text-xs text-muted-foreground">Todos os dias desde o início, só palpites já conferidos. Lucro em unidades apostando 1 em cada palpite (ex.: 1 unidade = R$ 10).</p>
     {q.isLoading ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Conferindo os dias anteriores…</p>
       : resumo[0]!.resolvidos === 0 ? <p className="mt-2 text-sm text-muted-foreground">Ainda sem palpites conferidos. As estatísticas aparecem depois dos primeiros jogos.</p>

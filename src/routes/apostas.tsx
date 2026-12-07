@@ -51,7 +51,7 @@ function PaginaApostas() {
   return <main className="mx-auto max-w-3xl px-4 py-8">
     <header className="mb-6 text-center">
       <Link to="/" search={origem === "dia" ? { aba: "dia" } : esporte === "nba" ? { aba: "nba" } : {}} className="font-display text-sm tracking-[0.3em] text-accent">← CRAQUE IA</Link>
-      <h1 className="mt-2 font-display text-4xl text-foreground">Minhas apostas{origem === "dia" ? " · 🎯 4 do dia" : esporte === "futebol" ? " · ⚽ Futebol" : esporte === "nba" ? " · 🏀 NBA" : ""}</h1>
+      <h1 className="mt-2 font-display text-4xl text-foreground">Minhas apostas{origem === "dia" ? " · 🎯 Certeiras do dia" : esporte === "futebol" ? " · ⚽ Futebol" : esporte === "nba" ? " · 🏀 NBA" : ""}</h1>
       <p className="mt-1 text-sm text-muted-foreground">Registre a odd que você realmente pegou e veja se o método dá lucro de verdade.</p>
     </header>
     {carregando ? <p className="text-center text-muted-foreground">Conferindo sua conta…</p>
@@ -209,7 +209,7 @@ function Conteudo() {
         </section>}
 
         <section>
-          <h2 className="mb-2 font-semibold text-foreground">{doDia ? "Apostas do 4 do dia" : filtro === "futebol" ? "Apostas de futebol" : filtro === "nba" ? "Apostas de NBA" : "Todas as apostas"} ({apostas.length}){pendentes.length ? ` · ${pendentes.length} pendentes` : ""}</h2>
+          <h2 className="mb-2 font-semibold text-foreground">{doDia ? "Apostas das Certeiras do dia" : filtro === "futebol" ? "Apostas de futebol" : filtro === "nba" ? "Apostas de NBA" : "Todas as apostas"} ({apostas.length}){pendentes.length ? ` · ${pendentes.length} pendentes` : ""}</h2>
           {apostas.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma aposta registrada ainda.</p>
             : <ul className="divide-y divide-border rounded-xl border border-border bg-card">{apostas.map((x) => {
               const r = resultadoAposta(x);
