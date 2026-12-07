@@ -1,4 +1,4 @@
-// Múltipla do dia da NBA: 3 ou 4 pernas de jogadores com 80% ou mais, uma por jogo.
+// Múltipla do dia da NBA: pernas de jogadores com 80% ou mais e odd total estimada entre 1,45 e 1,85.
 // Regras puras, sem rede. A odd é estimada pela probabilidade (não temos as odds de jogadores da casa).
 import { valorEstatNBA, type BoxscoreCompactoNBA, type MercadoJogadorNBA } from "./nba-jogadores";
 
@@ -22,24 +22,46 @@ const duas = (n: number) => Math.round(n * 100) / 100;
 export const oddJustaNBA = (prob: number) => duas(100 / prob);
 export const oddEstimadaNBA = (prob: number) => Math.max(1.01, duas((100 / prob) * MARGEM_CASA_NBA));
 
+/** Faixa da odd estimada da múltipla do dia (pedido do usuário). */
+export const ODD_MIN_MULTIPLA_NBA = 1.45, ODD_MAX_MULTIPLA_NBA = 1.85;
+const MAX_PERNAS_FAIXA = 8;
+
 /**
- * Escolhe a melhor perna de cada jogo (maior chance, sem jogadores em dúvida) e junta as melhores,
- * de jogos diferentes: 4 pernas se a chance total ficar em pelo menos 45%, senão 3.
+ * Junta pernas de jogadores (80%+, sem dúvida, um mercado por jogador) até a odd estimada ficar entre 1,45 e 1,85,
+ * com a maior chance de acertar tudo (busca em feixe). Primeiro tenta uma perna por jogo; se não chegar na faixa,
+ * aceita até 2 jogadores do mesmo jogo. Sem combinação na faixa, devolve sem pernas.
  */
 export function montarMultiplaNBA(jogos: { jogo: JogoMultiplaNBA; mercados: MercadoJogadorNBA[] }[], data: string, agora = Date.now()): MultiplaNBA {
   const candidatas: PernaMultiplaNBA[] = [];
   for (const { jogo, mercados } of jogos) {
     if (!(Date.parse(jogo.hora) > agora)) continue;
-    const m = mercados.filter((x) => !x.duvida).sort((a, b) => b.prob - a.prob || b.linha - a.linha)[0];
-    if (!m) continue;
-    candidatas.push({ eventoId: jogo.id, hora: jogo.hora, jogo: `${jogo.fora} @ ${jogo.casa}`, jogadorId: m.jogadorId, jogador: m.jogador,
+    const porJogador = new Map<string, MercadoJogadorNBA>();
+    for (const m of mercados.filter((x) => !x.duvida).sort((a, b) => b.prob - a.prob || b.linha - a.linha)) if (!porJogador.has(m.jogadorId)) porJogador.set(m.jogadorId, m);
+    for (const m of [...porJogador.values()].slice(0, 4)) candidatas.push({ eventoId: jogo.id, hora: jogo.hora, jogo: `${jogo.fora} @ ${jogo.casa}`, jogadorId: m.jogadorId, jogador: m.jogador,
       time: m.time, estat: m.estat, linha: m.linha, nome: m.nome, prob: m.prob, oddJusta: oddJustaNBA(m.prob), oddEstimada: oddEstimadaNBA(m.prob) });
   }
   candidatas.sort((a, b) => b.prob - a.prob || a.hora.localeCompare(b.hora));
-  let pernas = candidatas.slice(0, MAX_PERNAS_NBA);
-  if (pernas.length > MIN_PERNAS_NBA && pernas.reduce((c, p) => c * p.prob / 100, 1) < CHANCE_MIN_MULTIPLA_NBA) pernas = pernas.slice(0, MIN_PERNAS_NBA);
-  pernas.sort((a, b) => a.hora.localeCompare(b.hora));
+  const pernas = (buscarFaixaNBA(candidatas, 1) ?? buscarFaixaNBA(candidatas, 2) ?? []).sort((a, b) => a.hora.localeCompare(b.hora));
   return resumirMultiplaNBA(pernas, data, new Date(agora).toISOString());
+}
+
+function buscarFaixaNBA(cands: PernaMultiplaNBA[], porJogo: number): PernaMultiplaNBA[] | null {
+  type Estado = { pernas: PernaMultiplaNBA[]; odd: number; chance: number; ultimo: number };
+  let feixe: Estado[] = [{ pernas: [], odd: 1, chance: 1, ultimo: -1 }];
+  let melhor: Estado | null = null;
+  for (let n = 0; n < MAX_PERNAS_FAIXA && feixe.length; n++) {
+    const prox: Estado[] = [];
+    for (const e of feixe) for (let i = e.ultimo + 1; i < cands.length; i++) {
+      const c = cands[i]!;
+      if (e.pernas.some((p) => p.jogadorId === c.jogadorId) || e.pernas.filter((p) => p.eventoId === c.eventoId).length >= porJogo) continue;
+      const novo = { pernas: [...e.pernas, c], odd: e.odd * c.oddEstimada, chance: e.chance * c.prob / 100, ultimo: i };
+      if (duas(novo.odd) > ODD_MAX_MULTIPLA_NBA) continue;
+      if (duas(novo.odd) >= ODD_MIN_MULTIPLA_NBA) { if (novo.pernas.length >= 2 && (!melhor || novo.chance > melhor.chance + 1e-9)) melhor = novo; continue; }
+      prox.push(novo);
+    }
+    feixe = prox.sort((a, b) => b.chance * Math.log(b.odd + 1e-9) - a.chance * Math.log(a.odd + 1e-9)).slice(0, 300);
+  }
+  return melhor ? melhor.pernas : null;
 }
 
 export function resumirMultiplaNBA(pernas: PernaMultiplaNBA[], data: string, criadaEm: string): MultiplaNBA {

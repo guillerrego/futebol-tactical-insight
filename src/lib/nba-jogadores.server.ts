@@ -1,7 +1,7 @@
 import { ler, desfalquesDoTime, totaisFinaisNBA, type LesoesESPN } from "./nba.server";
 import { alertasJogoNBA, type AlertaJogoNBA } from "./nba-valor";
 import { datasPlacarNBA, partidasConcluidasNBA, type EventoESPN } from "./nba-historico";
-import { conferirMultiplaNBA, montarMultiplaNBA, type MultiplaConferidaNBA, type MultiplaNBA } from "./nba-multipla";
+import { conferirMultiplaNBA, montarMultiplaNBA, ODD_MAX_MULTIPLA_NBA, ODD_MIN_MULTIPLA_NBA, type MultiplaConferidaNBA, type MultiplaNBA } from "./nba-multipla";
 import { emLotes } from "./fonte-futebol";
 import type { Json } from "@/integrations/supabase/types";
 import {
@@ -193,16 +193,18 @@ export async function multiplaDoDia(data: string, somenteGuardada = false): Prom
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const lerSalva = async () => (await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", CHAVE_MULTIPLA(data)).maybeSingle()).data?.resposta as unknown as MultiplaNBA | undefined;
   const salva = await lerSalva();
-  if (salva) return { multipla: salva, guardada: true };
+  // Faixa de odd 1,45–1,85 (pedido do usuário): a de hoje montada fora dela é refeita enquanto nenhum jogo começou.
+  const foraDaFaixa = !!salva && (salva.oddEstimada < ODD_MIN_MULTIPLA_NBA || salva.oddEstimada > ODD_MAX_MULTIPLA_NBA) && salva.pernas.every((p) => Date.parse(p.hora) > Date.now());
+  if (salva && (!foraDaFaixa || somenteGuardada)) return { multipla: salva, guardada: true };
   if (somenteGuardada) return { nenhuma: true };
   const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
   if (!jogos.length) return { erro: "Nenhum jogo desta data ainda por começar para montar a múltipla." };
   const resultados = await emLotes(jogos, 2, async (j) => ({ j, r: await mercadosJogadoresDoJogo(j) }));
   const multipla = montarMultiplaNBA(resultados.map(({ j, r }) => ({ jogo: { id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, mercados: "mercados" in r ? r.mercados : [] })), data);
-  if (multipla.pernas.length < 2) return { erro: "Não há jogadores com 80% ou mais em jogos suficientes para montar a múltipla." };
+  if (multipla.pernas.length < 2) return { erro: "Não deu para chegar numa odd de 1,45 a 1,85 com jogadores de 80% ou mais hoje (poucos jogos ou poucas linhas)." };
   const { error } = await supabaseAdmin.from("analises_futebol_cache").upsert(
     { chave: CHAVE_MULTIPLA(data), resposta: multipla as unknown as Json, atualizado_em: new Date().toISOString() },
-    { onConflict: "chave", ignoreDuplicates: true },
+    { onConflict: "chave", ignoreDuplicates: !foraDaFaixa },
   );
   if (error) console.error("Múltipla NBA", error.message);
   // Se outra pessoa guardou ao mesmo tempo, vale a que ficou no banco.

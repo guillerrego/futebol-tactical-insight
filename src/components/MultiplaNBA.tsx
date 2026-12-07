@@ -44,7 +44,7 @@ export function MultiplaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
   const m: Multipla | null = r && "multipla" in r ? r.multipla : null;
   return <section className="mb-6 rounded-xl border-2 border-primary bg-primary/10 p-4" aria-label="Múltipla do dia">
     <h2 className="font-semibold text-foreground">Múltipla do dia · jogadores</h2>
-    <p className="text-xs text-muted-foreground">3 ou 4 jogadores com 80% ou mais, cada um de um jogo diferente. A primeira múltipla montada no dia fica guardada no histórico.</p>
+    <p className="text-xs text-muted-foreground">Jogadores com 80% ou mais, de preferência um por jogo, com odd total entre 1,45 e 1,85 e a maior chance de acertar tudo. A primeira múltipla montada no dia fica guardada no histórico.</p>
     {guardada.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Conferindo a múltipla do dia…</p>
       : m ? <>
         <ul className="mt-3 divide-y divide-border">{m.pernas.map((p) => <li key={`${p.eventoId}-${p.jogadorId}-${p.estat}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -56,6 +56,11 @@ export function MultiplaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
           <span className="text-foreground">Odd estimada: <strong>{odd(m.oddEstimada)}</strong> <span className="text-xs text-muted-foreground">(justa {odd(m.oddJusta)})</span></span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Odds estimadas pela probabilidade, já descontando a margem típica da casa. Confira as linhas e odds reais na 99play antes de apostar. Sem garantia de acerto.</p>
+        {(m.oddEstimada < 1.45 || m.oddEstimada > 1.85) && m.pernas.every((p) => Date.parse(p.hora) > Date.now()) && <div className="mt-2 space-y-1">
+          <p className="text-xs text-muted-foreground">Esta múltipla foi montada antes da faixa de odd 1,45–1,85.</p>
+          {progresso ? <p className="animate-pulse text-xs text-muted-foreground">Analisando… jogo {progresso.feitos} de {progresso.total}.</p> : <Button size="sm" onClick={() => void montar()}>Montar de novo (odd 1,45 a 1,85)</Button>}
+          {erro && <p role="alert" className="text-xs text-destructive">{erro}</p>}
+        </div>}
         <Button size="sm" variant="outline" className="mt-2" onClick={() => { cupom.adicionar(m.pernas.map((p) => ({ fixture_id: Number(p.eventoId), jogo: p.jogo, mercado: `${p.jogador} · ${p.nome}`, probabilidade: p.prob }))); void navegar({ to: "/apostas", search: { esporte: "nba" } }); }}>Levar para o cupom e registrar</Button>
       </>
       : abertos.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data ainda por começar.</p>

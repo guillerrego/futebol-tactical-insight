@@ -17,31 +17,36 @@ describe("múltipla do dia", () => {
     expect(oddEstimadaNBA(80)).toBe(1.16);
     expect(oddEstimadaNBA(99)).toBe(1.01);
   });
-  it("uma perna por jogo, a de maior chance, sem jogador em dúvida", () => {
+  it("odd total entre 1,45 e 1,85, uma perna por jogo, sem jogador em dúvida, maior chance", () => {
     const m = montarMultiplaNBA([
-      { jogo: jogo("1", 2), mercados: [merc("a", 95, { duvida: true }), merc("b", 90), merc("c", 85)] },
-      { jogo: jogo("2", 1), mercados: [merc("d", 88)] },
-      { jogo: jogo("3", 3), mercados: [merc("e", 86)] },
+      { jogo: jogo("1", 2), mercados: [merc("a", 95, { duvida: true }), merc("b", 84), merc("c", 82)] },
+      { jogo: jogo("2", 1), mercados: [merc("d", 83)] },
+      { jogo: jogo("3", 3), mercados: [merc("e", 82)] },
+      { jogo: jogo("4", 4), mercados: [merc("f", 81)] },
     ], "2026-12-01", agora);
-    expect(m.pernas.map((p) => p.jogadorId)).toEqual(["d", "b", "e"]); // ordem de horário
-    expect(new Set(m.pernas.map((p) => p.eventoId)).size).toBe(3);
-    expect(m.chance).toBeCloseTo(88 * 90 * 86 / 10000, 1);
+    expect(m.oddEstimada).toBeGreaterThanOrEqual(1.45);
+    expect(m.oddEstimada).toBeLessThanOrEqual(1.85);
+    expect(m.pernas.some((p) => p.jogadorId === "a")).toBe(false);
+    expect(new Set(m.pernas.map((p) => p.eventoId)).size).toBe(m.pernas.length);
+    expect(m.pernas.map((p) => p.hora)).toEqual([...m.pernas.map((p) => p.hora)].sort());
     expect(m.oddEstimada).toBeCloseTo(m.pernas.reduce((o, p) => o * p.oddEstimada, 1), 2);
   });
-  it("4 pernas se a chance total ficar em 45% ou mais; senão 3", () => {
-    const quatro = montarMultiplaNBA(["1", "2", "3", "4", "5"].map((id) => ({ jogo: jogo(id, 1), mercados: [merc(id, 88)] })), "d", agora);
-    expect(quatro.pernas).toHaveLength(4);
-    const tres = montarMultiplaNBA(["1", "2", "3", "4"].map((id) => ({ jogo: jogo(id, 1), mercados: [merc(id, 81)] })), "d", agora);
-    expect(tres.pernas).toHaveLength(3);
+  it("com pernas de chance muito alta, junta mais pernas até chegar na faixa", () => {
+    const m = montarMultiplaNBA(["1", "2", "3", "4", "5", "6", "7"].map((id) => ({ jogo: jogo(id, 1), mercados: [merc(id, 87)] })), "d", agora);
+    expect(m.pernas.length).toBeGreaterThanOrEqual(4);
+    expect(m.oddEstimada).toBeGreaterThanOrEqual(1.45);
+  });
+  it("sem combinação na faixa, fica sem pernas", () => {
+    expect(montarMultiplaNBA([{ jogo: jogo("1", 1), mercados: [merc("a", 95)] }], "d", agora).pernas).toHaveLength(0);
   });
   it("ignora jogos que já começaram", () => {
-    const m = montarMultiplaNBA([{ jogo: jogo("1", -1), mercados: [merc("a", 95)] }, { jogo: jogo("2", 1), mercados: [merc("b", 85)] }], "d", agora);
-    expect(m.pernas.map((p) => p.jogadorId)).toEqual(["b"]);
+    const m = montarMultiplaNBA([{ jogo: jogo("1", -1), mercados: [merc("a", 80)] }, { jogo: jogo("2", 1), mercados: [merc("b", 80)] }, { jogo: jogo("3", 1), mercados: [merc("c", 80)] }, { jogo: jogo("4", 1), mercados: [merc("d", 80)] }], "d", agora);
+    expect(m.pernas.map((p) => p.jogadorId)).not.toContain("a");
   });
 });
 
 describe("conferência da múltipla", () => {
-  const m = montarMultiplaNBA(["1", "2", "3"].map((id) => ({ jogo: jogo(id, 1), mercados: [merc(id, 88)] })), "2026-12-01", agora);
+  const m = montarMultiplaNBA(["1", "2", "3"].map((id) => ({ jogo: jogo(id, 1), mercados: [merc(id, 80)] })), "2026-12-01", agora);
   const box = (id: string, jogadorId: string | null, pts: number): BoxscoreCompactoNBA => ({ id, hora: "", times: { t: jogadorId ? [{ id: jogadorId, nome: "x", linha: { jogo: id, hora: "", min: 30, pts, reb: 0, ast: 0, tres: 0 } }] : [] } });
   it("bate quando todas as pernas batem", () => {
     const r = conferirMultiplaNBA(m, new Map([["1", box("1", "1", 20)], ["2", box("2", "2", 15)], ["3", box("3", "3", 30)]]));
