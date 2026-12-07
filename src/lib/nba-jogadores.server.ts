@@ -257,3 +257,27 @@ export async function multiplaOdd50(data: string, somenteGuardada = false) {
   const box = new Map((jogosFim.length ? await boxscores(jogosFim) : []).map((b) => [b.id, b]));
   return { multipla: conferirMultiplaNBA(m, box) };
 }
+
+const cache2J = new Map<string, { expira: number; valor: Promise<{ lista: import("./nba-dois-jogos").Destaque2J[] } | { erro: string }> }>();
+
+/** "Forma nos 2 últimos jogos": o mercado em que cada principal jogador mais se destacou (15 minutos em memória). */
+export function destaquesDoisJogos(data: string) {
+  const c = cache2J.get(data);
+  if (c && c.expira > Date.now()) return c.valor;
+  const valor = (async () => {
+    const { destaquesDoisJogosNBA } = await import("./nba-dois-jogos");
+    const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
+    if (!jogos.length) return { erro: "Nenhum jogo desta data ainda por começar." };
+    const lista = (await emLotes(jogos, 2, async (j) => {
+      const { r, d } = await dadosJogoNBA(j);
+      if ("erro" in r || !d) return [];
+      const elegiveis = new Map<string, boolean>();
+      for (const x of r.mercados) elegiveis.set(x.jogadorId, (elegiveis.get(x.jogadorId) ?? false) || x.duvida);
+      return destaquesDoisJogosNBA({ id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, d.jogadores, d.contexto, elegiveis);
+    })).flat().sort((a, b) => b.prob - a.prob || b.destaque - a.destaque);
+    return { lista };
+  })();
+  cache2J.set(data, { expira: Date.now() + 15 * 60_000, valor });
+  valor.catch(() => cache2J.delete(data));
+  return valor;
+}
