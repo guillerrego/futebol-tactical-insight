@@ -211,9 +211,9 @@ export async function multiplaDoDia(data: string, somenteGuardada = false): Prom
 }
 
 /** Histórico das múltiplas do dia, conferidas com os boxscores finais. */
-export async function historicoMultiplasNBA(): Promise<MultiplaConferidaNBA[]> {
+export async function historicoMultiplasNBA(prefixo = "nba-multipla:"): Promise<MultiplaConferidaNBA[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").like("chave", "nba-multipla:%").order("chave", { ascending: false }).limit(400);
+  const { data, error } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").like("chave", `${prefixo}%`).order("chave", { ascending: false }).limit(400);
   if (error) throw new Error("Não foi possível carregar as múltiplas.");
   const lista = (data ?? []).map((r) => r.resposta as unknown as MultiplaNBA);
   const datas = [...new Set(lista.flatMap((m) => m.pernas.filter((p) => Date.parse(p.hora) < Date.now()).flatMap((p) => [5, 3].map((h) => new Date(Date.parse(p.hora) - h * 3600_000).toISOString().slice(0, 10)))))];

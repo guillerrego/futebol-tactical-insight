@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { historicoPalpitesNBA } from "@/lib/nba-palpites.functions";
-import { historicoJogadoresNBA, historicoMultiplasNBA } from "@/lib/nba.functions";
+import { historicoJogadoresNBA, historicoMultiplasNBA, historicoOdd50NBA } from "@/lib/nba.functions";
+import { resumoOdd50 } from "@/lib/nba-odd50";
 import { historicoCombinadasNBA } from "@/lib/nba-combinada.functions";
 import { agruparPorDiaNBA, chavePalpiteJogadorNBA, LIMITE_JOGADOR_NBA } from "@/lib/nba-jogadores";
 import { chavePalpiteNBA, resumoPorPeriodo } from "@/lib/nba-palpites";
@@ -29,16 +30,17 @@ const diaSemana = (d: string) => { const t = new Date(`${d}T12:00:00Z`).toLocale
 const quando = (h: string) => new Date(h).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 function PaginaHistoricoNBA() {
-  const [filtro, setFiltro] = useState<"todos" | "principal" | "variacao" | "jogadores" | "multiplas" | "combinadas" | "calibracao">("todos");
+  const [filtro, setFiltro] = useState<"todos" | "principal" | "variacao" | "jogadores" | "multiplas" | "odd50" | "combinadas" | "calibracao">("todos");
   const calib = filtro === "calibracao";
   const jogadores = filtro === "jogadores";
-  const multiplas = filtro === "multiplas";
+  const odd50 = filtro === "odd50";
+  const multiplas = filtro === "multiplas" || odd50;
   const combinadas = filtro === "combinadas";
   const qTotais = useQuery({ queryKey: ["nba", "historico-palpites"], queryFn: () => historicoPalpitesNBA(), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: !jogadores && !multiplas && !combinadas && !calib });
   const qComb = useQuery({ queryKey: ["nba", "historico-combinadas"], queryFn: () => historicoCombinadasNBA(), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: combinadas });
   const listaComb = qComb.data ?? [];
   const qJog = useQuery({ queryKey: ["nba", "historico-jogadores"], queryFn: () => historicoJogadoresNBA(), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: jogadores });
-  const qMult = useQuery({ queryKey: ["nba", "historico-multiplas"], queryFn: () => historicoMultiplasNBA(), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: multiplas });
+  const qMult = useQuery({ queryKey: ["nba", odd50 ? "historico-odd50" : "historico-multiplas"], queryFn: () => (odd50 ? historicoOdd50NBA() : historicoMultiplasNBA()), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: multiplas });
   const q = combinadas ? qComb : multiplas ? qMult : jogadores ? qJog : qTotais;
   const listaMult = qMult.data ?? [];
   const lista = (qTotais.data ?? []).filter((p) => filtro === "todos" || (p.tipo ?? "principal") === filtro);
@@ -52,7 +54,7 @@ function PaginaHistoricoNBA() {
         <p className="mt-1 text-sm text-muted-foreground">Total de pontos da 99play e mercados de jogadores · resultado final da ESPN</p>
       </header>
       <div className="mb-5 flex flex-wrap justify-center gap-2" role="group" aria-label="Tipo de palpite">
-        {([ ["todos", "Totais (todos)"], ["principal", "Linha principal"], ["variacao", "Variações"], ["jogadores", "Jogadores"], ["multiplas", "Múltiplas"], ["combinadas", "Combinadas"], ["calibracao", "Calibração"] ] as const).map(([valor, nome]) => <Button key={valor} size="sm" variant={filtro === valor ? "default" : "outline"} aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{nome}</Button>)}
+        {([ ["todos", "Totais (todos)"], ["principal", "Linha principal"], ["variacao", "Variações"], ["jogadores", "Jogadores"], ["multiplas", "Múltiplas"], ["odd50", "Odd ~50"], ["combinadas", "Combinadas"], ["calibracao", "Calibração"] ] as const).map(([valor, nome]) => <Button key={valor} size="sm" variant={filtro === valor ? "default" : "outline"} aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{nome}</Button>)}
       </div>
       {calib && <CalibracaoNBA />}
       {!calib && q.isLoading && <p className="text-center text-muted-foreground">Carregando…</p>}
@@ -79,7 +81,8 @@ function PaginaHistoricoNBA() {
                   <span className={p.ok === undefined ? "" : p.ok ? "text-primary" : "text-destructive"}>{p.devolucao ? "↔ Não jogou" : p.ok === undefined ? "Aguardando" : `${p.ok ? "✓" : "✗"} ${p.valor}`}</span>
                 </li>)}</ul></div>)}
             </li>))}
-          </ul>) : multiplas ? (listaMult.length === 0 ? <p className="text-center text-muted-foreground">Nenhuma múltipla guardada ainda. A primeira múltipla montada em cada dia na página da NBA entra aqui.</p> :
+          </ul>) : multiplas ? (listaMult.length === 0 ? <p className="text-center text-muted-foreground">{odd50 ? "Nenhuma múltipla odd ~50 guardada ainda. A primeira montada em cada dia na aba Jogadores da NBA entra aqui." : "Nenhuma múltipla guardada ainda. A primeira múltipla montada em cada dia na página da NBA entra aqui."}</p> :
+          <>{odd50 && <ResumoOdd50 lista={listaMult} />}
           <ul className="space-y-3">{listaMult.map((m) => (
             <li key={m.id} className="rounded-xl border border-border bg-card p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -91,7 +94,7 @@ function PaginaHistoricoNBA() {
                 <span className={p.ok === undefined ? "" : p.ok ? "text-primary" : "text-destructive"}>{p.devolucao ? "↔ Não jogou" : p.ok === undefined ? "Aguardando" : `${p.ok ? "✓" : "✗"} ${p.valor}`}</span>
               </li>)}</ul>
             </li>))}
-          </ul>) : jogadores ? (listaJog.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite de jogador guardado ainda. Eles entram no histórico quando os mercados de jogadores de um jogo são abertos antes do início.</p> :
+          </ul></>) : jogadores ? (listaJog.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite de jogador guardado ainda. Eles entram no histórico quando os mercados de jogadores de um jogo são abertos antes do início.</p> :
           <div className="space-y-4">{agruparPorDiaNBA(listaJog).map((d, di) => (
             <details key={d.dia} open={di === 0} className="rounded-2xl border border-border bg-background/40">
               <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-3">
@@ -119,7 +122,7 @@ function PaginaHistoricoNBA() {
               <span className={p.ok === undefined ? "text-muted-foreground" : p.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>{p.devolucao ? `↔ ${p.total} pts · Devolução` : p.ok === undefined ? "Aguardando" : `${p.ok ? "✓" : "✗"} ${p.total} pts`}</span>
             </li>))}
           </ul>}
-        {combinadas ? <p className="mt-4 text-xs text-muted-foreground">Combinadas: a primeira múltipla combinada do dia (em cada jogo, jogador + pontos do time ou total), guardada antes dos jogos. Perna de quem não jogou é anulada; a múltipla bate se todas as outras baterem.</p> : multiplas ? <p className="mt-4 text-xs text-muted-foreground">Múltiplas: a primeira múltipla do dia (3 ou 4 jogadores com 80% ou mais, um por jogo), guardada antes dos jogos. Perna de quem não jogou é anulada, como a casa costuma fazer; a múltipla bate se todas as outras pernas baterem.</p> : jogadores ? <p className="mt-4 text-xs text-muted-foreground">Jogadores: mercados de {LIMITE_JOGADOR_NBA}% ou mais guardados uma vez, antes do início, quando os mercados do jogo são abertos. Quem não entra em quadra é devolução e não conta na taxa; vários jogadores do mesmo jogo não são palpites independentes.</p> : <p className="mt-4 text-xs text-muted-foreground">Variações: recomendações de 70% ou mais registradas antes do início, a partir de agora. Devoluções não entram na taxa; várias linhas do mesmo jogo não são jogos independentes.</p>}
+        {odd50 ? <p className="mt-4 text-xs text-muted-foreground">Odd ~50: a primeira múltipla do dia (principais jogadores repetindo o último jogo), guardada antes dos jogos. Odds estimadas pela chance (a 99play não mostra odd de jogador para o app), então o lucro é aproximado. Perna de quem não jogou é anulada e sai da odd.</p> : combinadas ? <p className="mt-4 text-xs text-muted-foreground">Combinadas: a primeira múltipla combinada do dia (em cada jogo, jogador + pontos do time ou total), guardada antes dos jogos. Perna de quem não jogou é anulada; a múltipla bate se todas as outras baterem.</p> : multiplas ? <p className="mt-4 text-xs text-muted-foreground">Múltiplas: a primeira múltipla do dia (3 ou 4 jogadores com 80% ou mais, um por jogo), guardada antes dos jogos. Perna de quem não jogou é anulada, como a casa costuma fazer; a múltipla bate se todas as outras pernas baterem.</p> : jogadores ? <p className="mt-4 text-xs text-muted-foreground">Jogadores: mercados de {LIMITE_JOGADOR_NBA}% ou mais guardados uma vez, antes do início, quando os mercados do jogo são abertos. Quem não entra em quadra é devolução e não conta na taxa; vários jogadores do mesmo jogo não são palpites independentes.</p> : <p className="mt-4 text-xs text-muted-foreground">Variações: recomendações de 70% ou mais registradas antes do início, a partir de agora. Devoluções não entram na taxa; várias linhas do mesmo jogo não são jogos independentes.</p>}
       </>}
     </main>
   );
@@ -160,4 +163,27 @@ function CalibracaoNBA() {
     })}
     <p className="text-xs text-muted-foreground">Com menos de 30 palpites numa faixa, a diferença pode ser só sorte. Acertar bem não garante lucro: compare com a odd que você pega em Minhas apostas.</p>
   </div>;
+}
+
+const pctBR = (n: number | null) => (n === null ? "—" : `${String(n).replace(".", ",")}%`);
+
+/** Estatísticas da múltipla odd ~50: acerto, lucro (odd estimada), pernas e acerto por selo da linha. */
+function ResumoOdd50({ lista }: { lista: Parameters<typeof resumoOdd50>[0] }) {
+  const r = resumoOdd50(lista);
+  const selo = { boa: "✓ Linha boa", apertada: "~ Linha apertada", arriscada: "✗ Linha arriscada" } as const;
+  return <section className="mb-4 rounded-xl border-2 border-amber-500/60 bg-amber-500/10 p-4 text-sm">
+    <h2 className="font-semibold text-foreground">Estatísticas · Múltipla odd ~50</h2>
+    {r.multiplas === 0 ? <p className="mt-1 text-muted-foreground">Nenhuma múltipla conferida ainda{r.pendentes ? ` (${r.pendentes} aguardando)` : ""}.</p> : <>
+      <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[420px] text-left">
+        <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3"></th><th className="pr-3 text-right">Conferidas</th><th className="pr-3 text-right">Acerto</th><th className="pr-3 text-right">Chance prometida</th><th className="text-right">Odd média</th></tr></thead>
+        <tbody>
+          <tr className="border-t border-border text-foreground"><td className="py-1.5 pr-3 font-medium">Múltiplas</td><td className="pr-3 text-right">{r.bateram}/{r.multiplas}</td><td className="pr-3 text-right font-semibold">{pctBR(r.taxa)}</td><td className="pr-3 text-right">{pctBR(r.chanceMedia)}</td><td className="text-right">{r.oddMedia === null ? "—" : String(r.oddMedia).replace(".", ",")}</td></tr>
+          <tr className="border-t border-border text-foreground"><td className="py-1.5 pr-3 font-medium">Pernas</td><td className="pr-3 text-right">{r.pernasAcertos}/{r.pernas}</td><td className="pr-3 text-right font-semibold">{pctBR(r.pernasTaxa)}</td><td className="pr-3 text-right">{pctBR(r.pernasChance)}</td><td className="text-right">—</td></tr>
+        </tbody>
+      </table></div>
+      <p className="mt-2 text-foreground">Lucro apostando 1 unidade em cada: <strong className={r.lucro > 0 ? "text-primary" : r.lucro < 0 ? "text-destructive" : ""}>{r.lucro > 0 ? "+" : ""}{String(r.lucro).replace(".", ",")} un.</strong> · ROI <strong>{r.roi === null ? "—" : `${r.roi > 0 ? "+" : ""}${String(r.roi).replace(".", ",")}%`}</strong>{r.pendentes ? <span className="text-xs text-muted-foreground"> · {r.pendentes} aguardando</span> : null}{r.anuladas ? <span className="text-xs text-muted-foreground"> · {r.anuladas} anulada{r.anuladas === 1 ? "" : "s"}</span> : null}</p>
+      {r.porSelo.some((x) => x.pernas > 0) && <p className="mt-1 text-xs text-muted-foreground">Pernas por selo: {r.porSelo.filter((x) => x.pernas > 0).map((x) => `${selo[x.avaliacao]} ${x.acertos}/${x.pernas} (${pctBR(x.taxa)})`).join(" · ")}</p>}
+      <p className="mt-1 text-xs text-muted-foreground">Com odd ~50, a chance de cada múltipla é de ~2%: dá para passar muitos dias sem acertar. {r.multiplas < 50 ? "Com menos de 50 múltiplas, o lucro ainda é mais sorte do que método." : ""}</p>
+    </>}
+  </section>;
 }

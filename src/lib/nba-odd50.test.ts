@@ -40,3 +40,18 @@ describe("linha da odd 50 pelos últimos 5 e 10 jogos", () => {
     expect(formaLinhaNBA([25, 20, 26, 21, 24, 22, 25, 19, 26, 20], 24).avaliacao).toBe("apertada");
   });
 });
+
+import { resumoOdd50 } from "./nba-odd50";
+describe("estatísticas da odd 50", () => {
+  it("conta múltiplas, lucro com a odd estimada e acerto por selo", () => {
+    const f = (avaliacao: "boa" | "apertada" | "arriscada") => ({ media5: 0, media10: 0, bateu5: 0, jogos5: 5, bateu10: 0, jogos10: 10, avaliacao });
+    const r = resumoOdd50([
+      { chance: 2, oddEstimada: 50, ok: true, pernas: [{ prob: 50, oddEstimada: 5, ok: true, forma: f("boa") }, { prob: 50, oddEstimada: 2, devolucao: true }, { prob: 50, oddEstimada: 5, ok: true, forma: f("arriscada") }] },
+      { chance: 2, oddEstimada: 48, ok: false, pernas: [{ prob: 50, oddEstimada: 2, ok: false, forma: f("arriscada") }, { prob: 50, oddEstimada: 2, ok: true, forma: f("boa") }] },
+      { chance: 2, oddEstimada: 45, pernas: [{ prob: 50, oddEstimada: 2 }] },
+    ]);
+    expect(r).toMatchObject({ multiplas: 2, bateram: 1, taxa: 50, lucro: 23, roi: 1150, pendentes: 1, pernas: 4, pernasAcertos: 3 });
+    expect(r.porSelo.find((x) => x.avaliacao === "boa")).toMatchObject({ pernas: 2, acertos: 2 });
+    expect(r.porSelo.find((x) => x.avaliacao === "arriscada")).toMatchObject({ pernas: 2, acertos: 1 });
+  });
+});

@@ -89,3 +89,33 @@ export function montarOdd50(cands: PernaOdd50[], data: string, agora = Date.now(
   const pernas = [...(melhor as Estado).pernas].sort((a, b) => a.hora.localeCompare(b.hora));
   return { ...resumirMultiplaNBA(pernas, data, new Date(agora).toISOString()), pernas };
 }
+
+type PernaConf = { prob: number; oddEstimada: number; ok?: boolean; devolucao?: boolean; forma?: FormaLinhaNBA };
+type MultiplaConf = { chance: number; oddEstimada: number; ok?: boolean; devolucao?: boolean; pernas: PernaConf[] };
+
+/**
+ * Estatísticas da odd ~50: múltiplas conferidas (anuladas fora), quantas bateram, chance média prometida, lucro em
+ * unidades apostando 1 em cada (odd estimada; perna de quem não jogou sai da odd), acerto das pernas e acerto por
+ * selo da linha (boa / apertada / arriscada).
+ */
+export function resumoOdd50(lista: MultiplaConf[]) {
+  const conf = lista.filter((m) => m.ok !== undefined && !m.devolucao);
+  const bateram = conf.filter((m) => m.ok);
+  const oddPaga = (m: MultiplaConf) => m.pernas.filter((p) => !p.devolucao).reduce((s, p) => s * p.oddEstimada, 1);
+  const lucro = Math.round(conf.reduce((s, m) => s + (m.ok ? oddPaga(m) - 1 : -1), 0) * 100) / 100;
+  const pernas = lista.flatMap((m) => m.pernas).filter((p) => p.ok !== undefined && !p.devolucao);
+  const porSelo = (["boa", "apertada", "arriscada"] as const).map((a) => {
+    const ps = pernas.filter((p) => p.forma?.avaliacao === a);
+    return { avaliacao: a, pernas: ps.length, acertos: ps.filter((p) => p.ok).length, taxa: ps.length ? Math.round(ps.filter((p) => p.ok).length / ps.length * 1000) / 10 : null };
+  });
+  const media = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length * 10) / 10 : null);
+  return {
+    multiplas: conf.length, bateram: bateram.length, taxa: conf.length ? Math.round(bateram.length / conf.length * 1000) / 10 : null,
+    chanceMedia: media(conf.map((m) => m.chance)), oddMedia: media(conf.map((m) => m.oddEstimada)), lucro,
+    roi: conf.length ? Math.round(lucro / conf.length * 1000) / 10 : null,
+    pendentes: lista.filter((m) => m.ok === undefined && !m.devolucao).length, anuladas: lista.filter((m) => m.devolucao).length,
+    pernas: pernas.length, pernasAcertos: pernas.filter((p) => p.ok).length,
+    pernasTaxa: pernas.length ? Math.round(pernas.filter((p) => p.ok).length / pernas.length * 1000) / 10 : null,
+    pernasChance: media(pernas.map((p) => p.prob)), porSelo,
+  };
+}

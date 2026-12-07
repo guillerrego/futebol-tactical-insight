@@ -42,6 +42,12 @@ export const historicoMultiplasNBA = createServerFn({ method: "GET" }).handler(a
   return ler();
 });
 
+/** Histórico da "Múltipla odd ~50" (a primeira guardada de cada dia), conferida com os boxscores finais. */
+export const historicoOdd50NBA = createServerFn({ method: "GET" }).handler(async () => {
+  const { historicoMultiplasNBA: ler } = await import("./nba-jogadores.server");
+  return ler("nba-odd50:");
+});
+
 /** Destaques dos jogadores de um jogo: minutos, volta de lesão/ausência, adversário e o mercado em que cada um mais se destaca. */
 export const destaquesJogadoresNBA = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({
