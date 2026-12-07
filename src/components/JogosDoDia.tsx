@@ -220,6 +220,10 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   <span>{j.liga}</span>
                   <span className="flex items-center gap-2">
                     <span>{j.placar ? `Encerrado · ${j.placar}` : new Date(j.hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}</span>
+                    {!j.placar && (() => { const ev = oddsDoJogo(lista99, j.casa, j.fora)?.eventoId; return (
+                      // Botão da 99play ao lado da hora (pedido do usuário): abre o jogo quando ele foi achado na 99play; senão, o futebol da casa.
+                      <a href={ev ? linkEvento99(ev) : "https://99play.io/sports"} target="_blank" rel="noreferrer" aria-label={`Abrir ${j.casa} × ${j.fora} na 99play`}
+                        className="inline-flex items-center rounded-md bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground hover:opacity-90">99play ↗</a>); })()}
                   </span>
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2 font-display text-xl uppercase">
