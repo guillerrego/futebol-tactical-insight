@@ -10,6 +10,7 @@ import { JANELAS_NJ, batidasNecessarias, type Destaque2J, type JanelaNJ } from "
 
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const odd = (n: number) => n.toFixed(2).replace(".", ",");
+const num = (n: number) => String(n).replace(".", ",");
 const pct = (d: number) => `${d >= 1 ? "+" : ""}${Math.round((d - 1) * 100)}%`;
 
 /** Forma nos últimos N jogos (2, 3, 5 ou 10): o mercado em que cada principal jogador mais se destacou. */
@@ -19,7 +20,7 @@ export function DoisJogosNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const [erro, setErro] = useState("");
   const [todos, setTodos] = useState(false);
-  const [n, setN] = useState<JanelaNJ>(5);
+  const [n, setN] = useState<JanelaNJ>(1);
   const abertos = jogos.filter((j) => j.casa.id && j.fora.id && !j.encerrado && j.casa.placar === undefined && Date.parse(j.hora) > Date.now());
 
   async function buscar(janela: JanelaNJ = n) {
@@ -40,11 +41,11 @@ export function DoisJogosNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
 
   const mostrar = (lista ?? []).slice(0, todos ? 60 : 12);
   return <section className="mb-6 rounded-xl border border-border bg-card p-4" aria-label="Forma nos 2 últimos jogos">
-    <h2 className="font-semibold text-foreground">🔥 Forma nos últimos {n} jogos</h2>
+    <h2 className="font-semibold text-foreground">🔥 Forma {n === 1 ? "no último jogo" : `nos últimos ${n} jogos`}</h2>
     <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">Usar os últimos
       {JANELAS_NJ.map((x) => <Button key={x} size="sm" variant={x === n ? "default" : "outline"} className="h-7 px-2 text-xs" disabled={!!progresso}
-        onClick={() => { setN(x); if (lista !== null) void buscar(x); }}>{x}</Button>)} jogos</div>
-    <p className="mt-1 text-xs text-muted-foreground">Para cada jogador principal (24+ minutos, fora de dúvida), o mercado em que ele mais passou do normal nos últimos {n} jogos. A linha é a maior que ele bateu em {batidasNecessarias(n) === n ? `todos os ${n}` : `${batidasNecessarias(n)} dos ${n}`} e que ainda tem boa chance; a chance de bater hoje é do app (temporada + últimos 10 jogos, ajustada ao adversário, jogo seguido e lavada). Só entram mercados 10%+ acima da média dele e com chance de 55% ou mais.</p>
+        onClick={() => { setN(x); if (lista !== null) void buscar(x); }}>{x === 1 ? "último" : x}</Button>)}</div>
+    <p className="mt-1 text-xs text-muted-foreground">Para cada jogador principal (24+ minutos, fora de dúvida), o mercado em que ele mais passou do normal {n === 1 ? "no último jogo" : `nos últimos ${n} jogos`}, com a média dele na temporada. A linha é a maior que ele bateu {n === 1 ? "no último jogo" : batidasNecessarias(n) === n ? `em todos os ${n}` : `em ${batidasNecessarias(n)} dos ${n}`} e que ainda tem boa chance; a chance de bater hoje é do app (temporada + últimos 10 jogos, ajustada ao adversário, jogo seguido e lavada). Só entram mercados 10%+ acima da média dele e com chance de 55% ou mais.</p>
     {progresso ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Lendo os jogadores… jogo {progresso.feitos} de {progresso.total}.</p>
       : lista === null ? (abertos.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data ainda por começar.</p>
         : <div className="mt-3 space-y-2"><Button onClick={() => void buscar()}>Ver os destaques</Button>{erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}</div>)
@@ -53,7 +54,8 @@ export function DoisJogosNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
         <ul className="mt-2 divide-y divide-border">{mostrar.map((d) => <li key={`${d.eventoId}-${d.jogadorId}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
           <div className="min-w-0">
             <p className="text-foreground"><strong>{d.jogador}</strong> <span className="text-xs text-muted-foreground">({d.time})</span> · <strong className="text-primary">{d.mercado}</strong></p>
-            <p className="text-xs text-muted-foreground">Últimos {d.ultimos.length}: <strong className="text-foreground">{d.ultimos.join(" · ")}</strong> (bateu {d.bateu} de {d.ultimos.length}, média {String(d.mediaUltimos).replace(".", ",")}) · temporada {String(d.mediaTemporada).replace(".", ",")} ({pct(d.destaque)}) · odd estimada {odd(d.oddEstimada)}</p>
+            <p className="text-xs text-muted-foreground">{d.ultimos.length === 1 ? <>Último jogo: <strong className="text-foreground">{d.ultimos[0]}</strong></> : <>Últimos {d.ultimos.length}: <strong className="text-foreground">{d.ultimos.join(" · ")}</strong> (bateu {d.bateu} de {d.ultimos.length}, média {num(d.mediaUltimos)})</>} · média nesse mercado {num(d.mediaTemporada)} ({pct(d.destaque)}) · odd estimada {odd(d.oddEstimada)}</p>
+            {d.temporada && <p className="text-[11px] text-foreground">Média na temporada ({d.temporada.jogos} jogos): <strong>{num(d.temporada.pts)}</strong> pts · <strong>{num(d.temporada.reb)}</strong> reb · <strong>{num(d.temporada.ast)}</strong> ast · <strong>{num(d.temporada.tres)}</strong> de 3 · {num(d.temporada.min)} min</p>}
             <p className="text-[11px] text-muted-foreground">{d.jogo} · {hora(d.hora)}</p>
           </div>
           <span className="flex items-center gap-2"><Prob prob={d.prob} /><BotaoCupom sel={{ fixture_id: Number(d.eventoId), jogo: d.jogo, mercado: `${d.jogador} · ${d.mercado}`, probabilidade: Math.round(d.prob) }} /></span>

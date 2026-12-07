@@ -35,3 +35,14 @@ describe("destaque nos últimos N jogos", () => {
     expect(r[0]!.bateu).toBeGreaterThanOrEqual(4);
   });
 });
+
+describe("só o último jogo", () => {
+  it("usa o último jogo e traz as médias da temporada", () => {
+    const j: JogadorTemporadaNBA = { id: "d", nome: "D", timeId: "t", time: "LAL",
+      jogos: [linha(31, 7, 4), ...Array.from({ length: 10 }, (_, i) => linha(22 + (i % 5) * 2, 7, 4))] };
+    const r = destaquesDoisJogosNBA(jogo, [j], {}, new Map([["d", false]]), 1);
+    expect(r).toHaveLength(1);
+    expect(r[0]!.ultimos).toHaveLength(1);
+    expect(r[0]!.temporada).toMatchObject({ jogos: 11, reb: 7, ast: 4, min: 34 });
+  });
+});

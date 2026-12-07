@@ -3,7 +3,7 @@
 import { amostraJogadorNBA, chanceJogadorNBA, ESTATS_NBA, valorEstatNBA, type ContextoTimeNBA, type EstatNBA, type JogadorTemporadaNBA } from "./nba-jogadores";
 import { oddEstimadaNBA } from "./nba-multipla";
 
-export const JANELAS_NJ = [2, 3, 5, 10] as const;
+export const JANELAS_NJ = [1, 2, 3, 5, 10] as const;
 export type JanelaNJ = (typeof JANELAS_NJ)[number];
 /** Principais jogadores: 24+ minutos de média nos últimos N jogos e 15+ minutos no último. */
 export const MINUTOS_2J = 24, MIN_JOGO_2J = 15, CHANCE_MIN_2J = 55;
@@ -21,7 +21,9 @@ export type Destaque2J = { eventoId: string; hora: string; jogo: string; jogador
   /** Em quantos dos últimos N passou da linha. */
   bateu: number;
   /** Média dos últimos N ÷ média da temporada (1,30 = 30% acima). */
-  destaque: number; prob: number; oddEstimada: number };
+  destaque: number; prob: number; oddEstimada: number;
+  /** Médias do jogador na temporada (pontos, rebotes, assistências, cestas de 3, minutos). */
+  temporada: { pts: number; reb: number; ast: number; tres: number; min: number; jogos: number } };
 
 /**
  * Para cada estatística em que a média dos últimos N jogos passou 10%+ da média dele: linha = a maior linha usual que
@@ -61,9 +63,16 @@ export function destaquesDoisJogosNBA(jogo: { id: string; hora: string; casa: st
       const nota = prob + 25 * (Math.min(destaque, 2) - 1);
       if (!melhor || nota > melhor.nota) melhor = { eventoId: jogo.id, hora: jogo.hora, jogo: `${jogo.fora} @ ${jogo.casa}`, jogadorId: j.id, jogador: j.nome, time: j.time,
         estat, mercado: `${linha}+ ${ESTATS_NBA[estat].nome}`, linha, ultimos: vals, mediaUltimos: Math.round(mediaUlt * 10) / 10,
-        mediaTemporada: Math.round(media * 10) / 10, bateu, destaque, prob, oddEstimada: oddEstimadaNBA(prob), nota };
+        mediaTemporada: Math.round(media * 10) / 10, bateu, destaque, prob, oddEstimada: oddEstimadaNBA(prob), temporada: mediasTemporada(j), nota };
     }
     if (melhor) { const { nota: _n, ...d } = melhor; out.push(d); }
   }
   return out.sort((x, y) => y.prob - x.prob || y.destaque - x.destaque);
+}
+
+/** Médias do jogador em todos os jogos da temporada que o app tem. */
+export function mediasTemporada(j: JogadorTemporadaNBA) {
+  const n = Math.max(1, j.jogos.length);
+  const m = (f: (l: JogadorTemporadaNBA["jogos"][number]) => number) => Math.round(j.jogos.reduce((s, l) => s + f(l), 0) / n * 10) / 10;
+  return { pts: m((l) => l.pts), reb: m((l) => l.reb), ast: m((l) => l.ast), tres: m((l) => l.tres), min: m((l) => l.min), jogos: j.jogos.length };
 }

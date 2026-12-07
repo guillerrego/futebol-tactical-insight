@@ -261,7 +261,7 @@ export async function multiplaOdd50(data: string, somenteGuardada = false) {
 const cache2J = new Map<string, { expira: number; valor: Promise<{ lista: import("./nba-dois-jogos").Destaque2J[] } | { erro: string }> }>();
 
 /** "Forma nos últimos N jogos": o mercado em que cada principal jogador mais se destacou (15 minutos em memória). */
-export function destaquesDoisJogos(data: string, n = 5) {
+export function destaquesDoisJogos(data: string, n = 1) {
   const k = `${data}:${n}`;
   const c = cache2J.get(k);
   if (c && c.expira > Date.now()) return c.valor;
