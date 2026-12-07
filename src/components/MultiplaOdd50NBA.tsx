@@ -8,10 +8,10 @@ import { jogadoresNBA, multiplaOdd50NBA } from "@/lib/nba.functions";
 import { emLotes } from "@/lib/fonte-futebol";
 import type { JogoNBA } from "@/lib/nba";
 import type { PernaOdd50 } from "@/lib/nba-odd50";
+import { Quadros, numBR, tomLinha } from "@/components/QuadrosNBA";
 
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const odd = (n: number) => n.toFixed(2).replace(".", ",");
-const num = (n: number) => String(n).replace(".", ",");
 
 /** Selo da linha pelos últimos 5 e 10 jogos. */
 function SeloLinha({ a }: { a: "boa" | "apertada" | "arriscada" }) {
@@ -55,16 +55,30 @@ export function MultiplaOdd50NBA({ jogos, data }: { jogos: JogoNBA[]; data: stri
     {guardada.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Conferindo…</p>
       : m ? <>
         <ul className="mt-3 divide-y divide-border">{(m.pernas as (PernaOdd50 & { ok?: boolean; devolucao?: boolean; valor?: number })[]).map((p) => <li key={`${p.eventoId}-${p.jogadorId}-${p.estat}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-          <div className="min-w-0"><p className="text-foreground"><strong>{p.jogador}</strong> · {p.nome}{p.forma && <SeloLinha a={p.forma.avaliacao} />}</p><p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · fez {p.linha} no último jogo · odd estimada {odd(p.oddEstimada)}{p.valor !== undefined ? ` · fez ${p.valor} hoje` : ""}</p>
-            {p.forma && <p className="text-[11px] text-foreground">Média últimos 5: <strong>{num(p.forma.media5)}</strong> (bateu {p.forma.bateu5}/{p.forma.jogos5}) · últimos 10: <strong>{num(p.forma.media10)}</strong> (bateu {p.forma.bateu10}/{p.forma.jogos10}) · linha {p.linha}</p>}</div>
-          <span className="flex items-center gap-2"><Prob prob={p.prob} />{p.ok === true ? <span className="text-xs font-semibold text-primary">✓</span> : p.ok === false ? <span className="text-xs font-semibold text-destructive">✗</span> : p.devolucao ? <span className="text-xs text-muted-foreground">não jogou</span> : null}</span>
+          <div className="w-full">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-foreground"><strong>{p.jogador}</strong></p>
+                <p className="text-base font-semibold text-primary">{p.nome}{p.forma && <SeloLinha a={p.forma.avaliacao} />}</p>
+                <p className="text-[11px] text-muted-foreground">{p.jogo} · {hora(p.hora)} · odd estimada {odd(p.oddEstimada)}</p>
+              </div>
+              <span className="flex items-center gap-2"><Prob prob={p.prob} />{p.ok === true ? <span className="text-sm font-semibold text-primary">✓ fez {p.valor}</span> : p.ok === false ? <span className="text-sm font-semibold text-destructive">✗ fez {p.valor}</span> : p.devolucao ? <span className="text-xs text-muted-foreground">não jogou</span> : null}</span>
+            </div>
+            <Quadros itens={[
+              { rotulo: "Linha", valor: `${p.linha}+`, sub: "= último jogo", tom: "neutro" },
+              ...(p.forma ? [
+                { rotulo: "Média 5 jogos", valor: numBR(p.forma.media5), sub: `bateu ${p.forma.bateu5} de ${p.forma.jogos5}`, tom: tomLinha(p.forma.media5, p.linha) },
+                { rotulo: "Média 10 jogos", valor: numBR(p.forma.media10), sub: `bateu ${p.forma.bateu10} de ${p.forma.jogos10}`, tom: tomLinha(p.forma.media10, p.linha) },
+              ] : []),
+            ]} />
+          </div>
         </li>)}</ul>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
           <span className="text-foreground">Chance de acertar tudo: <strong><Prob prob={m.chance} /></strong></span>
           <span className="text-foreground">Odd estimada: <strong className="text-lg">{odd(m.oddEstimada)}</strong> <span className="text-xs text-muted-foreground">(justa {odd(m.oddJusta)})</span></span>
         </div>
         {m.ok === true ? <p className="mt-2 font-semibold text-primary">✓ Bateu!</p> : m.ok === false ? <p className="mt-2 font-semibold text-destructive">✗ Não bateu.</p> : null}
-        {m.pernas.some((p) => (p as PernaOdd50).forma) ? <p className="mt-2 text-xs text-muted-foreground">Linha boa = média dos últimos 5 e dos últimos 10 acima da linha e bateu em 3+ dos 5. Arriscada = as duas médias abaixo e bateu em menos da metade dos 10. Apertada = no meio. Troque as pernas arriscadas por outras antes de apostar.</p>
+        {m.pernas.some((p) => (p as PernaOdd50).forma) ? <p className="mt-2 text-xs text-muted-foreground">Quadro verde = média acima da linha; vermelho = abaixo. Linha boa = as duas médias acima e bateu em 3+ dos 5. Arriscada = as duas médias abaixo e bateu em menos da metade dos 10. Apertada = no meio. Troque as pernas arriscadas por outras antes de apostar.</p>
           : <div className="mt-2 space-y-1"><p className="text-xs text-muted-foreground">Esta múltipla foi montada antes da análise dos últimos 5 e 10 jogos.</p>
             {m.ok === undefined && !progresso && m.pernas.every((p) => Date.parse(p.hora) > Date.now()) && <Button size="sm" variant="outline" onClick={() => void montar()}>Montar de novo com a análise</Button>}
             {progresso && <p className="animate-pulse text-xs text-muted-foreground">Analisando… jogo {progresso.feitos} de {progresso.total}.</p>}

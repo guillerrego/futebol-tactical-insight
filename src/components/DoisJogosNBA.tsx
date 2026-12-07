@@ -6,11 +6,11 @@ import { BotaoCupom } from "@/components/BotaoCupom";
 import { jogadoresNBA, destaquesDoisJogosNBA } from "@/lib/nba.functions";
 import { emLotes } from "@/lib/fonte-futebol";
 import type { JogoNBA } from "@/lib/nba";
+import { Quadros, numBR, tomLinha } from "@/components/QuadrosNBA";
 import { JANELAS_NJ, batidasNecessarias, type Destaque2J, type JanelaNJ } from "@/lib/nba-dois-jogos";
 
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const odd = (n: number) => n.toFixed(2).replace(".", ",");
-const num = (n: number) => String(n).replace(".", ",");
 const pct = (d: number) => `${d >= 1 ? "+" : ""}${Math.round((d - 1) * 100)}%`;
 
 /** Forma nos últimos N jogos (2, 3, 5 ou 10): o mercado em que cada principal jogador mais se destacou. */
@@ -51,17 +51,30 @@ export function DoisJogosNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
         : <div className="mt-3 space-y-2"><Button onClick={() => void buscar()}>Ver os destaques</Button>{erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}</div>)
       : lista.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogador em alta (10%+ acima da média) com chance de 55% ou mais hoje.</p>
       : <>
-        <ul className="mt-2 divide-y divide-border">{mostrar.map((d) => <li key={`${d.eventoId}-${d.jogadorId}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-          <div className="min-w-0">
-            <p className="text-foreground"><strong>{d.jogador}</strong> <span className="text-xs text-muted-foreground">({d.time})</span> · <strong className="text-primary">{d.mercado}</strong></p>
-            <p className="text-xs text-muted-foreground">{d.ultimos.length === 1 ? <>Último jogo: <strong className="text-foreground">{d.ultimos[0]}</strong></> : <>Últimos {d.ultimos.length}: <strong className="text-foreground">{d.ultimos.join(" · ")}</strong> (bateu {d.bateu} de {d.ultimos.length}, média {num(d.mediaUltimos)})</>} · média nesse mercado {num(d.mediaTemporada)} ({pct(d.destaque)}) · odd estimada {odd(d.oddEstimada)}</p>
-            {d.temporada && <p className="text-[11px] text-foreground">Média na temporada ({d.temporada.jogos} jogos): <strong>{num(d.temporada.pts)}</strong> pts · <strong>{num(d.temporada.reb)}</strong> reb · <strong>{num(d.temporada.ast)}</strong> ast · <strong>{num(d.temporada.tres)}</strong> de 3 · {num(d.temporada.min)} min</p>}
-            <p className="text-[11px] text-muted-foreground">{d.jogo} · {hora(d.hora)}</p>
+        <ul className="mt-2 divide-y divide-border">{mostrar.map((d) => <li key={`${d.eventoId}-${d.jogadorId}`} className="py-3 text-sm">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-foreground"><strong>{d.jogador}</strong> <span className="text-xs text-muted-foreground">({d.time})</span></p>
+              <p className="text-base font-semibold text-primary">{d.mercado} <span className="ml-1 rounded bg-primary/15 px-1.5 py-0.5 text-[11px]">{pct(d.destaque)} da média</span></p>
+              <p className="text-[11px] text-muted-foreground">{d.jogo} · {hora(d.hora)} · odd estimada {odd(d.oddEstimada)}</p>
+            </div>
+            <span className="flex items-center gap-2"><Prob prob={d.prob} /><BotaoCupom sel={{ fixture_id: Number(d.eventoId), jogo: d.jogo, mercado: `${d.jogador} · ${d.mercado}`, probabilidade: Math.round(d.prob) }} /></span>
           </div>
-          <span className="flex items-center gap-2"><Prob prob={d.prob} /><BotaoCupom sel={{ fixture_id: Number(d.eventoId), jogo: d.jogo, mercado: `${d.jogador} · ${d.mercado}`, probabilidade: Math.round(d.prob) }} /></span>
+          <Quadros itens={[
+            { rotulo: "Linha", valor: `${d.linha}+`, tom: "neutro" },
+            ...(d.ultimos.length === 1 ? [{ rotulo: "Último jogo", valor: String(d.ultimos[0]), tom: tomLinha(d.ultimos[0]!, d.linha) }]
+              : [{ rotulo: `Média ${d.ultimos.length} jogos`, valor: numBR(d.mediaUltimos), sub: `bateu ${d.bateu} de ${d.ultimos.length}`, tom: tomLinha(d.mediaUltimos, d.linha) }]),
+            { rotulo: "Média temporada", valor: numBR(d.mediaTemporada), sub: "nesse mercado", tom: tomLinha(d.mediaTemporada, d.linha) },
+          ]} />
+          {d.ultimos.length > 1 && <p className="mt-1 text-[11px] text-muted-foreground">Jogo a jogo (mais recente primeiro): {d.ultimos.map((v, i) => <span key={i} className={v >= d.linha ? "font-semibold text-primary" : "text-destructive"}>{i ? " · " : ""}{v}</span>)}</p>}
+          {d.temporada && <div className="mt-1.5 flex flex-wrap gap-1 text-[11px]">
+            <span className="text-muted-foreground">Temporada ({d.temporada.jogos} jogos):</span>
+            {([["pts", d.temporada.pts], ["reb", d.temporada.reb], ["ast", d.temporada.ast], ["de 3", d.temporada.tres], ["min", d.temporada.min]] as const).map(([r, v]) =>
+              <span key={r} className="rounded bg-muted px-1.5 py-0.5 text-foreground"><strong>{numBR(v)}</strong> {r}</span>)}
+          </div>}
         </li>)}</ul>
         {lista.length > 12 && <Button size="sm" variant="ghost" className="mt-1" onClick={() => setTodos(!todos)}>{todos ? "Mostrar menos" : `Ver todos (${lista.length})`}</Button>}
-        <p className="mt-2 text-xs text-muted-foreground">Poucos jogos é pouca amostra: boa fase pode ser sorte ou adversário fraco. Por isso a chance usa a temporada inteira e os últimos 10 jogos, não só os 2. Odds estimadas pela chance; confira a linha e a odd reais na 99play.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Poucos jogos é pouca amostra: boa fase pode ser sorte ou adversário fraco. Por isso a chance usa a temporada inteira e os últimos 10 jogos. Quadro verde = passou da linha; vermelho = ficou abaixo. Odds estimadas pela chance; confira a linha e a odd reais na 99play.</p>
         <Button size="sm" variant="outline" className="mt-2" onClick={() => void buscar()}>Atualizar</Button>
       </>}
   </section>;
