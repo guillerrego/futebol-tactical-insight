@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
 import { useCupom } from "@/lib/cupom";
 import { Prob } from "@/components/Prob";
-import { TabelaPalpites } from "@/components/TabelaPalpites";
 import { jogadoresNBA, multiplaNBA } from "@/lib/nba.functions";
 import { emLotes } from "@/lib/fonte-futebol";
 import type { JogoNBA } from "@/lib/nba";
@@ -48,11 +47,15 @@ export function MultiplaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
     <p className="text-xs text-muted-foreground">3 ou 4 jogadores com 80% ou mais, cada um de um jogo diferente. A primeira múltipla montada no dia fica guardada no histórico.</p>
     {guardada.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Conferindo a múltipla do dia…</p>
       : m ? <>
-        <TabelaPalpites linhas={m.pernas.map((p) => ({ chave: `${p.eventoId}-${p.jogadorId}-${p.estat}`, palpite: <>{p.jogador} · {p.nome}</>, sub: `${p.jogo} · ${hora(p.hora)}`, chance: p.prob, odd: p.oddEstimada, oddEstimada: true }))} />
+        <ul className="mt-3 divide-y divide-border">{m.pernas.map((p) => <li key={`${p.eventoId}-${p.jogadorId}-${p.estat}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+          <div className="min-w-0"><p className="text-foreground"><strong>{p.jogador}</strong> · {p.nome}</p><p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · odd estimada {odd(p.oddEstimada)}</p></div>
+          <Prob prob={p.prob} />
+        </li>)}</ul>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
           <span className="text-foreground">Chance de acertar tudo: <strong><Prob prob={m.chance} /></strong></span>
           <span className="text-foreground">Odd estimada: <strong>{odd(m.oddEstimada)}</strong> <span className="text-xs text-muted-foreground">(justa {odd(m.oddJusta)})</span></span>
         </div>
+        <p className="mt-2 text-xs text-muted-foreground">Odds estimadas pela probabilidade, já descontando a margem típica da casa. Confira as linhas e odds reais na 99play antes de apostar. Sem garantia de acerto.</p>
         <Button size="sm" variant="outline" className="mt-2" onClick={() => { cupom.adicionar(m.pernas.map((p) => ({ fixture_id: Number(p.eventoId), jogo: p.jogo, mercado: `${p.jogador} · ${p.nome}`, probabilidade: p.prob }))); void navegar({ to: "/apostas", search: { esporte: "nba" } }); }}>Levar para o cupom e registrar</Button>
       </>
       : abertos.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo desta data ainda por começar.</p>
