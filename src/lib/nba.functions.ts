@@ -42,6 +42,12 @@ export const historicoMultiplasNBA = createServerFn({ method: "GET" }).handler(a
   return ler();
 });
 
+/** Histórico da "Forma no último jogo": palpites guardados antes de cada jogo e conferidos com o boxscore final. */
+export const historicoFormaNBA = createServerFn({ method: "GET" }).handler(async () => {
+  const { historicoJogadoresNBA: ler } = await import("./nba-jogadores.server");
+  return ler("nba-forma:");
+});
+
 /** Histórico da "Múltipla odd ~50" (a primeira guardada de cada dia), conferida com os boxscores finais. */
 export const historicoOdd50NBA = createServerFn({ method: "GET" }).handler(async () => {
   const { historicoMultiplasNBA: ler } = await import("./nba-jogadores.server");

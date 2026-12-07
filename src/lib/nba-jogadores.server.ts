@@ -162,11 +162,11 @@ async function guardarPalpites(mercados: MercadoJogadorNBA[], e: { eventoId: str
 }
 
 /** Histórico público dos palpites de jogadores, conferido com o boxscore final da ESPN. */
-export async function historicoJogadoresNBA(): Promise<PalpiteJogadorNBAConferido[]> {
+export async function historicoJogadoresNBA(prefixo = "nba-jogador:"): Promise<PalpiteJogadorNBAConferido[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const lista: PalpiteJogadorNBA[] = [];
   for (let inicio = 0; ; inicio += 1000) {
-    const { data, error } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").like("chave", "nba-jogador:%").order("chave").range(inicio, inicio + 999);
+    const { data, error } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").like("chave", `${prefixo}%`).order("chave").range(inicio, inicio + 999);
     if (error) throw new Error("Não foi possível carregar o histórico dos jogadores.");
     lista.push(...(data ?? []).map((r) => r.resposta as unknown as PalpiteJogadorNBA));
     if (!data || data.length < 1000) break;
@@ -278,6 +278,13 @@ export function destaquesDoisJogos(data: string, n = 1) {
       for (const x of r.mercados) elegiveis.set(x.jogadorId, (elegiveis.get(x.jogadorId) ?? false) || x.duvida);
       return destaquesDoisJogosNBA({ id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, d.jogadores, d.contexto, elegiveis, n);
     })).flat().sort((a, b) => b.prob - a.prob || b.destaque - a.destaque);
+    // "Forma no último jogo": cada palpite fica guardado uma vez, antes do jogo, para as estatísticas (o primeiro vale).
+    if (n === 1 && lista.length) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { palpiteFormaNBA, chavePalpiteFormaNBA } = await import("./nba-dois-jogos");
+      const linhas = lista.filter((d) => Date.parse(d.hora) > Date.now()).map((d) => ({ chave: chavePalpiteFormaNBA(d), resposta: palpiteFormaNBA(d) as unknown as Json, atualizado_em: new Date().toISOString() }));
+      if (linhas.length) await supabaseAdmin.from("analises_futebol_cache").upsert(linhas, { onConflict: "chave", ignoreDuplicates: true }).then(({ error }) => { if (error) console.error("Forma NBA", error.message); });
+    }
     return { lista };
   })();
   cache2J.set(k, { expira: Date.now() + 15 * 60_000, valor });

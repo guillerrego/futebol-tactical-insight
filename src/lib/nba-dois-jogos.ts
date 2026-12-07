@@ -2,6 +2,7 @@
 // nesses jogos e que tem boa chance de bater hoje. Regras puras, sem rede.
 import { amostraJogadorNBA, chanceJogadorNBA, ESTATS_NBA, valorEstatNBA, type ContextoTimeNBA, type EstatNBA, type JogadorTemporadaNBA } from "./nba-jogadores";
 import { oddEstimadaNBA } from "./nba-multipla";
+import type { PalpiteJogadorNBA } from "./nba-jogadores";
 
 export const JANELAS_NJ = [1, 2, 3, 5, 10] as const;
 export type JanelaNJ = (typeof JANELAS_NJ)[number];
@@ -75,4 +76,34 @@ export function mediasTemporada(j: JogadorTemporadaNBA) {
   const n = Math.max(1, j.jogos.length);
   const m = (f: (l: JogadorTemporadaNBA["jogos"][number]) => number) => Math.round(j.jogos.reduce((s, l) => s + f(l), 0) / n * 10) / 10;
   return { pts: m((l) => l.pts), reb: m((l) => l.reb), ast: m((l) => l.ast), tres: m((l) => l.tres), min: m((l) => l.min), jogos: j.jogos.length };
+}
+
+/** Palpite da "Forma no último jogo" guardado para as estatísticas (mesmo formato dos palpites de jogadores + extras). */
+export type PalpiteFormaNBA = PalpiteJogadorNBA & { destaque: number; ultimos: number[]; mediaTemporada: number; oddEstimada: number };
+export const chavePalpiteFormaNBA = (d: Pick<Destaque2J, "eventoId" | "jogadorId">) => `nba-forma:${d.eventoId}:${d.jogadorId}`;
+export function palpiteFormaNBA(d: Destaque2J): PalpiteFormaNBA {
+  return { id: d.eventoId, data: new Date(Date.parse(d.hora) - 3 * 3600_000).toISOString().slice(0, 10), hora: d.hora, jogo: d.jogo,
+    jogadorId: d.jogadorId, jogador: d.jogador, time: d.time, estat: d.estat, linha: d.linha, nome: d.mercado, prob: d.prob,
+    destaque: d.destaque, ultimos: d.ultimos, mediaTemporada: d.mediaTemporada, oddEstimada: d.oddEstimada };
+}
+
+/** Faixas de "quanto passou da média" no último jogo, para ver se destaque maior acerta mais. */
+export const FAIXAS_DESTAQUE = [{ nome: "+10% a +30%", min: 1.1, max: 1.3 }, { nome: "+30% a +60%", min: 1.3, max: 1.6 }, { nome: "+60% ou mais", min: 1.6, max: Infinity }] as const;
+
+/** Estatísticas da forma: acerto × chance prometida, lucro pela odd estimada (1 unidade cada) e acerto por faixa de destaque. */
+export function resumoFormaNBA(lista: (Partial<PalpiteFormaNBA> & { prob: number; ok?: boolean; devolucao?: boolean })[]) {
+  const conf = lista.filter((p) => p.ok !== undefined && !p.devolucao);
+  const acertos = conf.filter((p) => p.ok).length;
+  const media = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length * 10) / 10 : null);
+  const comOdd = conf.filter((p) => p.oddEstimada && p.oddEstimada > 1);
+  const lucro = Math.round(comOdd.reduce((s, p) => s + (p.ok ? p.oddEstimada! - 1 : -1), 0) * 100) / 100;
+  return {
+    palpites: conf.length, acertos, taxa: conf.length ? Math.round(acertos / conf.length * 1000) / 10 : null, chanceMedia: media(conf.map((p) => p.prob)),
+    oddMedia: media(comOdd.map((p) => p.oddEstimada!)), lucro, roi: comOdd.length ? Math.round(lucro / comOdd.length * 1000) / 10 : null,
+    pendentes: lista.filter((p) => p.ok === undefined && !p.devolucao).length, devolucoes: lista.filter((p) => p.devolucao).length,
+    porFaixa: FAIXAS_DESTAQUE.map((f) => {
+      const ps = conf.filter((p) => (p.destaque ?? 0) >= f.min && (p.destaque ?? 0) < f.max);
+      return { nome: f.nome, palpites: ps.length, acertos: ps.filter((p) => p.ok).length, taxa: ps.length ? Math.round(ps.filter((p) => p.ok).length / ps.length * 1000) / 10 : null };
+    }),
+  };
 }

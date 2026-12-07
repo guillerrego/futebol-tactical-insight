@@ -46,3 +46,18 @@ describe("só o último jogo", () => {
     expect(r[0]!.temporada).toMatchObject({ jogos: 11, reb: 7, ast: 4, min: 34 });
   });
 });
+
+import { resumoFormaNBA } from "./nba-dois-jogos";
+describe("estatísticas da forma no último jogo", () => {
+  it("acerto, lucro pela odd estimada e faixas de destaque", () => {
+    const r = resumoFormaNBA([
+      { prob: 60, oddEstimada: 1.6, destaque: 1.2, ok: true },
+      { prob: 60, oddEstimada: 1.6, destaque: 1.5, ok: false },
+      { prob: 70, oddEstimada: 1.4, destaque: 1.8, ok: true },
+      { prob: 70, oddEstimada: 1.4, destaque: 1.8, devolucao: true },
+      { prob: 70, oddEstimada: 1.4, destaque: 1.2 },
+    ]);
+    expect(r).toMatchObject({ palpites: 3, acertos: 2, lucro: 0, pendentes: 1, devolucoes: 1 });
+    expect(r.porFaixa.map((f) => f.palpites)).toEqual([1, 1, 1]);
+  });
+});

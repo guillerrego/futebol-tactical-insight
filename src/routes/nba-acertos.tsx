@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { historicoPalpitesNBA } from "@/lib/nba-palpites.functions";
-import { historicoJogadoresNBA, historicoMultiplasNBA, historicoOdd50NBA } from "@/lib/nba.functions";
+import { historicoFormaNBA, historicoJogadoresNBA, historicoMultiplasNBA, historicoOdd50NBA } from "@/lib/nba.functions";
+import { resumoFormaNBA } from "@/lib/nba-dois-jogos";
 import { resumoOdd50 } from "@/lib/nba-odd50";
 import { historicoCombinadasNBA } from "@/lib/nba-combinada.functions";
 import { agruparPorDiaNBA, chavePalpiteJogadorNBA, LIMITE_JOGADOR_NBA } from "@/lib/nba-jogadores";
@@ -30,16 +31,17 @@ const diaSemana = (d: string) => { const t = new Date(`${d}T12:00:00Z`).toLocale
 const quando = (h: string) => new Date(h).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 function PaginaHistoricoNBA() {
-  const [filtro, setFiltro] = useState<"todos" | "principal" | "variacao" | "jogadores" | "multiplas" | "odd50" | "combinadas" | "calibracao">("todos");
+  const [filtro, setFiltro] = useState<"todos" | "principal" | "variacao" | "jogadores" | "forma" | "multiplas" | "odd50" | "combinadas" | "calibracao">("todos");
   const calib = filtro === "calibracao";
-  const jogadores = filtro === "jogadores";
+  const forma = filtro === "forma";
+  const jogadores = filtro === "jogadores" || forma;
   const odd50 = filtro === "odd50";
   const multiplas = filtro === "multiplas" || odd50;
   const combinadas = filtro === "combinadas";
   const qTotais = useQuery({ queryKey: ["nba", "historico-palpites"], queryFn: () => historicoPalpitesNBA(), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: !jogadores && !multiplas && !combinadas && !calib });
   const qComb = useQuery({ queryKey: ["nba", "historico-combinadas"], queryFn: () => historicoCombinadasNBA(), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: combinadas });
   const listaComb = qComb.data ?? [];
-  const qJog = useQuery({ queryKey: ["nba", "historico-jogadores"], queryFn: () => historicoJogadoresNBA(), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: jogadores });
+  const qJog = useQuery({ queryKey: ["nba", forma ? "historico-forma" : "historico-jogadores"], queryFn: () => (forma ? historicoFormaNBA() : historicoJogadoresNBA()), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: jogadores });
   const qMult = useQuery({ queryKey: ["nba", odd50 ? "historico-odd50" : "historico-multiplas"], queryFn: () => (odd50 ? historicoOdd50NBA() : historicoMultiplasNBA()), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, enabled: multiplas });
   const q = combinadas ? qComb : multiplas ? qMult : jogadores ? qJog : qTotais;
   const listaMult = qMult.data ?? [];
@@ -54,7 +56,7 @@ function PaginaHistoricoNBA() {
         <p className="mt-1 text-sm text-muted-foreground">Total de pontos da 99play e mercados de jogadores · resultado final da ESPN</p>
       </header>
       <div className="mb-5 flex flex-wrap justify-center gap-2" role="group" aria-label="Tipo de palpite">
-        {([ ["todos", "Totais (todos)"], ["principal", "Linha principal"], ["variacao", "Variações"], ["jogadores", "Jogadores"], ["multiplas", "Múltiplas"], ["odd50", "Odd ~50"], ["combinadas", "Combinadas"], ["calibracao", "Calibração"] ] as const).map(([valor, nome]) => <Button key={valor} size="sm" variant={filtro === valor ? "default" : "outline"} aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{nome}</Button>)}
+        {([ ["todos", "Totais (todos)"], ["principal", "Linha principal"], ["variacao", "Variações"], ["jogadores", "Jogadores"], ["forma", "Forma"], ["multiplas", "Múltiplas"], ["odd50", "Odd ~50"], ["combinadas", "Combinadas"], ["calibracao", "Calibração"] ] as const).map(([valor, nome]) => <Button key={valor} size="sm" variant={filtro === valor ? "default" : "outline"} aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{nome}</Button>)}
       </div>
       {calib && <CalibracaoNBA />}
       {!calib && q.isLoading && <p className="text-center text-muted-foreground">Carregando…</p>}
@@ -94,8 +96,8 @@ function PaginaHistoricoNBA() {
                 <span className={p.ok === undefined ? "" : p.ok ? "text-primary" : "text-destructive"}>{p.devolucao ? "↔ Não jogou" : p.ok === undefined ? "Aguardando" : `${p.ok ? "✓" : "✗"} ${p.valor}`}</span>
               </li>)}</ul>
             </li>))}
-          </ul></>) : jogadores ? (listaJog.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite de jogador guardado ainda. Eles entram no histórico quando os mercados de jogadores de um jogo são abertos antes do início.</p> :
-          <div className="space-y-4">{agruparPorDiaNBA(listaJog).map((d, di) => (
+          </ul></>) : jogadores ? (listaJog.length === 0 ? <p className="text-center text-muted-foreground">{forma ? "Nenhum palpite da Forma no último jogo guardado ainda. Eles entram aqui quando você abre \"Ver os destaques\" (último jogo) na aba Jogadores antes dos jogos." : "Nenhum palpite de jogador guardado ainda. Eles entram no histórico quando os mercados de jogadores de um jogo são abertos antes do início."}</p> :
+          <>{forma && <ResumoForma lista={listaJog} />}<div className="space-y-4">{agruparPorDiaNBA(listaJog).map((d, di) => (
             <details key={d.dia} open={di === 0} className="rounded-2xl border border-border bg-background/40">
               <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-3">
                 <span className="font-semibold text-foreground">{diaSemana(d.dia)} <span className="text-xs font-normal text-muted-foreground">· {d.jogos.length} jogo{d.jogos.length === 1 ? "" : "s"} · {d.palpites} palpites</span></span>
@@ -115,14 +117,14 @@ function PaginaHistoricoNBA() {
               </ul>
             </details>))}</div>
             </details>))}
-          </div>) : lista.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite guardado neste filtro.</p> :
+          </div></>) : lista.length === 0 ? <p className="text-center text-muted-foreground">Nenhum palpite guardado neste filtro.</p> :
           <ul className="divide-y divide-border rounded-xl border border-border bg-card">{lista.map((p) => (
             <li key={chavePalpiteNBA(p)} className="grid grid-cols-1 items-center gap-2 p-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
               <div className="min-w-0"><p className="text-foreground">{p.jogo}</p><p className="text-xs text-accent">{p.tipo === "variacao" ? "Variação" : "Linha principal"}</p><p className="text-muted-foreground">{quando(p.hora)} · {p.resultado} · odd {p.odd.toFixed(2)} · <Prob prob={Math.round(p.prob * 10) / 10} /></p></div>
               <span className={p.ok === undefined ? "text-muted-foreground" : p.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>{p.devolucao ? `↔ ${p.total} pts · Devolução` : p.ok === undefined ? "Aguardando" : `${p.ok ? "✓" : "✗"} ${p.total} pts`}</span>
             </li>))}
           </ul>}
-        {odd50 ? <p className="mt-4 text-xs text-muted-foreground">Odd ~50: a primeira múltipla do dia (principais jogadores repetindo o último jogo), guardada antes dos jogos. Odds estimadas pela chance (a 99play não mostra odd de jogador para o app), então o lucro é aproximado. Perna de quem não jogou é anulada e sai da odd.</p> : combinadas ? <p className="mt-4 text-xs text-muted-foreground">Combinadas: a primeira múltipla combinada do dia (em cada jogo, jogador + pontos do time ou total), guardada antes dos jogos. Perna de quem não jogou é anulada; a múltipla bate se todas as outras baterem.</p> : multiplas ? <p className="mt-4 text-xs text-muted-foreground">Múltiplas: a primeira múltipla do dia (3 ou 4 jogadores com 80% ou mais, um por jogo), guardada antes dos jogos. Perna de quem não jogou é anulada, como a casa costuma fazer; a múltipla bate se todas as outras pernas baterem.</p> : jogadores ? <p className="mt-4 text-xs text-muted-foreground">Jogadores: mercados de {LIMITE_JOGADOR_NBA}% ou mais guardados uma vez, antes do início, quando os mercados do jogo são abertos. Quem não entra em quadra é devolução e não conta na taxa; vários jogadores do mesmo jogo não são palpites independentes.</p> : <p className="mt-4 text-xs text-muted-foreground">Variações: recomendações de 70% ou mais registradas antes do início, a partir de agora. Devoluções não entram na taxa; várias linhas do mesmo jogo não são jogos independentes.</p>}
+        {forma ? <p className="mt-4 text-xs text-muted-foreground">Forma: o mercado em que cada jogador principal mais passou da média no último jogo, guardado uma vez antes do jogo quando a seção "Forma no último jogo" é aberta. Odds estimadas pela chance, então o lucro é aproximado. Quem não entra em quadra é devolução.</p> : odd50 ? <p className="mt-4 text-xs text-muted-foreground">Odd ~50: a primeira múltipla do dia (principais jogadores repetindo o último jogo), guardada antes dos jogos. Odds estimadas pela chance (a 99play não mostra odd de jogador para o app), então o lucro é aproximado. Perna de quem não jogou é anulada e sai da odd.</p> : combinadas ? <p className="mt-4 text-xs text-muted-foreground">Combinadas: a primeira múltipla combinada do dia (em cada jogo, jogador + pontos do time ou total), guardada antes dos jogos. Perna de quem não jogou é anulada; a múltipla bate se todas as outras baterem.</p> : multiplas ? <p className="mt-4 text-xs text-muted-foreground">Múltiplas: a primeira múltipla do dia (3 ou 4 jogadores com 80% ou mais, um por jogo), guardada antes dos jogos. Perna de quem não jogou é anulada, como a casa costuma fazer; a múltipla bate se todas as outras pernas baterem.</p> : jogadores ? <p className="mt-4 text-xs text-muted-foreground">Jogadores: mercados de {LIMITE_JOGADOR_NBA}% ou mais guardados uma vez, antes do início, quando os mercados do jogo são abertos. Quem não entra em quadra é devolução e não conta na taxa; vários jogadores do mesmo jogo não são palpites independentes.</p> : <p className="mt-4 text-xs text-muted-foreground">Variações: recomendações de 70% ou mais registradas antes do início, a partir de agora. Devoluções não entram na taxa; várias linhas do mesmo jogo não são jogos independentes.</p>}
       </>}
     </main>
   );
@@ -184,6 +186,25 @@ function ResumoOdd50({ lista }: { lista: Parameters<typeof resumoOdd50>[0] }) {
       <p className="mt-2 text-foreground">Lucro apostando 1 unidade em cada: <strong className={r.lucro > 0 ? "text-primary" : r.lucro < 0 ? "text-destructive" : ""}>{r.lucro > 0 ? "+" : ""}{String(r.lucro).replace(".", ",")} un.</strong> · ROI <strong>{r.roi === null ? "—" : `${r.roi > 0 ? "+" : ""}${String(r.roi).replace(".", ",")}%`}</strong>{r.pendentes ? <span className="text-xs text-muted-foreground"> · {r.pendentes} aguardando</span> : null}{r.anuladas ? <span className="text-xs text-muted-foreground"> · {r.anuladas} anulada{r.anuladas === 1 ? "" : "s"}</span> : null}</p>
       {r.porSelo.some((x) => x.pernas > 0) && <p className="mt-1 text-xs text-muted-foreground">Pernas por selo: {r.porSelo.filter((x) => x.pernas > 0).map((x) => `${selo[x.avaliacao]} ${x.acertos}/${x.pernas} (${pctBR(x.taxa)})`).join(" · ")}</p>}
       <p className="mt-1 text-xs text-muted-foreground">Com odd ~50, a chance de cada múltipla é de ~2%: dá para passar muitos dias sem acertar. {r.multiplas < 50 ? "Com menos de 50 múltiplas, o lucro ainda é mais sorte do que método." : ""}</p>
+    </>}
+  </section>;
+}
+
+/** Estatísticas da "Forma no último jogo": acerto × chance, lucro pela odd estimada e acerto por faixa de destaque. */
+function ResumoForma({ lista }: { lista: Parameters<typeof resumoFormaNBA>[0] }) {
+  const r = resumoFormaNBA(lista);
+  return <section className="mb-4 rounded-xl border-2 border-primary/50 bg-primary/5 p-4 text-sm">
+    <h2 className="font-semibold text-foreground">Estatísticas · 🔥 Forma no último jogo</h2>
+    {r.palpites === 0 ? <p className="mt-1 text-muted-foreground">Nenhum palpite conferido ainda{r.pendentes ? ` (${r.pendentes} aguardando)` : ""}.</p> : <>
+      <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[420px] text-left">
+        <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3"></th><th className="pr-3 text-right">Palpites</th><th className="pr-3 text-right">Acerto</th><th className="pr-3 text-right">Chance prometida</th><th className="text-right">Odd média</th></tr></thead>
+        <tbody>
+          <tr className="border-t border-border text-foreground"><td className="py-1.5 pr-3 font-medium">Todos</td><td className="pr-3 text-right">{r.acertos}/{r.palpites}</td><td className={`pr-3 text-right font-semibold ${r.taxa !== null && r.chanceMedia !== null && r.taxa >= r.chanceMedia - 3 ? "text-primary" : "text-destructive"}`}>{pctBR(r.taxa)}</td><td className="pr-3 text-right">{pctBR(r.chanceMedia)}</td><td className="text-right">{r.oddMedia === null ? "—" : `~${String(r.oddMedia).replace(".", ",")}`}</td></tr>
+          {r.porFaixa.filter((f) => f.palpites > 0).map((f) => <tr key={f.nome} className="border-t border-border text-foreground"><td className="py-1.5 pr-3 text-muted-foreground">Último jogo {f.nome} da média</td><td className="pr-3 text-right">{f.acertos}/{f.palpites}</td><td className="pr-3 text-right font-semibold">{pctBR(f.taxa)}</td><td className="pr-3 text-right">—</td><td className="text-right">—</td></tr>)}
+        </tbody>
+      </table></div>
+      <p className="mt-2 text-foreground">Lucro apostando 1 unidade em cada (odd estimada): <strong className={r.lucro > 0 ? "text-primary" : r.lucro < 0 ? "text-destructive" : ""}>{r.lucro > 0 ? "+" : ""}{String(r.lucro).replace(".", ",")} un.</strong> · ROI <strong>{r.roi === null ? "—" : `${r.roi > 0 ? "+" : ""}${String(r.roi).replace(".", ",")}%`}</strong>{r.pendentes ? <span className="text-xs text-muted-foreground"> · {r.pendentes} aguardando</span> : null}{r.devolucoes ? <span className="text-xs text-muted-foreground"> · {r.devolucoes} não jogaram</span> : null}</p>
+      <p className="mt-1 text-xs text-muted-foreground">Acerto em verde = perto do que o app prometeu (ou mais). {r.palpites < 60 ? "Com menos de 60 palpites conferidos, ainda pode ser sorte." : ""}</p>
     </>}
   </section>;
 }
