@@ -115,3 +115,22 @@ export async function totaisFinaisNBA(data: string): Promise<Record<string, numb
   }
   return out;
 }
+
+/** Os 30 times da NBA (ESPN, 24 h). */
+async function timesNBA(): Promise<{ id: string; nome: string; sigla: string; logo?: string }[]> {
+  type R = { sports?: { leagues?: { teams?: { team?: { id?: string; displayName?: string; abbreviation?: string; logos?: { href?: string }[] } }[] }[] }[] };
+  const j = await ler<R>("teams", 24 * 3600_000);
+  return (j.sports?.[0]?.leagues?.[0]?.teams ?? []).flatMap(({ team: t }) => t?.id ? [{ id: t.id, nome: t.displayName ?? t.id, sigla: t.abbreviation ?? "", ...(t.logos?.[0]?.href ? { logo: t.logos[0].href } : {}) }] : []);
+}
+
+/** Aba "Pontuação": menor e maior pontuação de cada time na temporada atual (regular + playoffs). */
+export async function pontuacaoTimesNBA(): Promise<import("./nba-pontuacao").PontuacaoTimeNBA[]> {
+  const { pontuacaoDoTime, temporadaNBA } = await import("./nba-pontuacao");
+  const agora = new Date().toISOString(), temporada = temporadaNBA(agora);
+  const times = await timesNBA();
+  const lista = await Promise.all(times.map(async (t) => {
+    const listas = await Promise.all([2, 3].map((tipo) => ler<{ events?: EventoESPN[] }>(`teams/${t.id}/schedule?season=${temporada}&seasontype=${tipo}`, 30 * 60_000).catch(() => ({ events: [] }))));
+    return { ...t, ...pontuacaoDoTime(partidasConcluidasNBA(listas.flatMap((l) => l.events ?? []), t.id, agora)) };
+  }));
+  return lista.sort((a, b) => (b.maior?.pontos ?? 0) - (a.maior?.pontos ?? 0) || a.nome.localeCompare(b.nome));
+}

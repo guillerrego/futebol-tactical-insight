@@ -94,3 +94,9 @@ export const destaquesDoisJogosNBA = createServerFn({ method: "POST" })
     const { destaquesDoisJogos } = await import("./nba-jogadores.server");
     return destaquesDoisJogos(data.data, data.n ?? 1);
   });
+
+/** Aba "Pontuação": menor e maior pontuação de cada time na temporada. */
+export const pontuacaoTimesNBA = createServerFn({ method: "GET" }).handler(async () => {
+  const { pontuacaoTimesNBA: ler } = await import("./nba.server");
+  return ler();
+});
