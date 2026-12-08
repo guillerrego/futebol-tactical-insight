@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { pontuacaoTimesNBA } from "@/lib/nba.functions";
-import type { JogoMarca, PontuacaoTimeNBA } from "@/lib/nba-pontuacao";
+import { projecaoJogoNBA, type JogoMarca, type PontuacaoTimeNBA } from "@/lib/nba-pontuacao";
+import { Prob } from "@/components/Prob";
 
 const num = (n: number) => String(n).replace(".", ",");
 const dia = (h: string) => new Date(h).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
@@ -22,7 +23,9 @@ export function PontuacaoNBA() {
   const valor = (t: PontuacaoTimeNBA) => ordem === "maior" ? -(t.maior?.pontos ?? 0) : ordem === "menor" ? (t.menor?.pontos ?? 999) : ordem === "media" ? -t.media : ordem === "ritmo" ? -(t.estilo?.posses ?? 0) : 0;
   const lista = [...(q.data ?? [])].sort((a, b) => valor(a) - valor(b) || a.nome.localeCompare(b.nome));
 
-  return <section className="rounded-xl border border-border bg-card p-4" aria-label="Pontuação dos times">
+  return <div className="space-y-4">
+  {q.data && q.data.length > 0 && <Calculadora times={q.data} />}
+  <section className="rounded-xl border border-border bg-card p-4" aria-label="Pontuação dos times">
     <h2 className="font-semibold text-foreground">Menor e maior pontuação de cada time</h2>
     <p className="text-xs text-muted-foreground">Pontos marcados por cada time nos jogos encerrados desta temporada (regular + playoffs). Embaixo de cada time, o jeito de jogar: ritmo (posses de bola por jogo; rápido = terço mais acelerado da liga, lento = o mais cadenciado), pontos a cada 100 posses e quanto arremessa de 3. Dados da ESPN.</p>
     <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">Ordenar por:
@@ -42,5 +45,40 @@ export function PontuacaoNBA() {
           <td className="py-2 text-right font-semibold">{t.jogos ? num(t.media) : "—"}</td>
         </tr>)}</tbody>
       </table></div>}
+  </section>
+  </div>;
+}
+
+/** Calculadora: total esperado pelo ritmo e pela eficiência dos dois times e a chance de cada linha (curva normal). */
+function Calculadora({ times }: { times: PontuacaoTimeNBA[] }) {
+  const [casaId, setCasa] = useState(""), [foraId, setFora] = useState(""), [linha, setLinha] = useState("");
+  const ordenados = [...times].sort((a, b) => a.nome.localeCompare(b.nome));
+  const casa = times.find((t) => t.id === casaId), fora = times.find((t) => t.id === foraId);
+  const l = Number.parseFloat(linha.replace(",", "."));
+  const p = casa && fora && casa.id !== fora.id ? projecaoJogoNBA(casa, fora, times, Number.isFinite(l) ? l : undefined) : null;
+  const sel = "w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground";
+  return <section className="rounded-xl border-2 border-primary/50 bg-card p-4" aria-label="Calculadora de pontos da partida">
+    <h2 className="font-semibold text-foreground">🧮 Calculadora de pontos da partida</h2>
+    <p className="text-xs text-muted-foreground">Escolha os dois times e, se quiser, a linha da casa. O app calcula as posses pelo ritmo dos dois, os pontos de cada um pelo ataque contra a defesa do outro, e a chance de cada linha.</p>
+    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <label className="text-xs text-muted-foreground">Mandante<select value={casaId} onChange={(e) => setCasa(e.target.value)} className={sel}><option value="">Selecione…</option>{ordenados.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></label>
+      <label className="text-xs text-muted-foreground">Visitante<select value={foraId} onChange={(e) => setFora(e.target.value)} className={sel}><option value="">Selecione…</option>{ordenados.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></label>
+      <label className="text-xs text-muted-foreground">Linha da casa (opcional)<input inputMode="decimal" placeholder="ex.: 228,5" value={linha} onChange={(e) => setLinha(e.target.value)} className={sel} /></label>
+    </div>
+    {casa && fora && casa.id === fora.id && <p className="mt-2 text-sm text-destructive">Escolha dois times diferentes.</p>}
+    {casa && fora && casa.id !== fora.id && !p && <p className="mt-2 text-sm text-muted-foreground">Faltam os dados de ritmo de um dos times agora.</p>}
+    {p && casa && fora && <div className="mt-3 space-y-2 text-sm">
+      <p className="text-foreground">Posses esperadas: <strong>{num(p.posses)}</strong> <span className="text-xs text-muted-foreground">(ritmo {num(casa.estilo!.posses)} e {num(fora.estilo!.posses)})</span></p>
+      <p className="text-foreground">{casa.nome} <strong>{num(p.pontosCasa)}</strong> × <strong>{num(p.pontosFora)}</strong> {fora.nome}</p>
+      <p className="text-lg font-semibold text-primary">Total esperado: {num(p.total)} pontos</p>
+      <p className="text-xs text-muted-foreground">Variação usada: ±{num(p.desvio)} pontos (média de maior − menor total ÷ 4 = {num(p.desvioFaixa)} e da variação real dos jogos = {num(p.desvioReal)}).</p>
+      <div className="overflow-x-auto"><table className="w-full min-w-[320px] text-left text-sm">
+        <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3">Linha</th><th className="pr-3 text-right">Mais de</th><th className="text-right">Menos de</th></tr></thead>
+        <tbody>{p.linhas.map((x) => <tr key={x.linha} className={`border-t border-border ${Number.isFinite(l) && x.linha === l ? "bg-primary/10 font-semibold" : ""}`}>
+          <td className="py-1.5 pr-3 text-foreground">{num(x.linha)}{Number.isFinite(l) && x.linha === l ? " · da casa" : ""}</td>
+          <td className="pr-3 text-right"><Prob prob={x.mais} /></td><td className="text-right"><Prob prob={x.menos} /></td></tr>)}</tbody>
+      </table></div>
+      <p className="text-[11px] text-muted-foreground">Conta com a temporada inteira e não vê desfalques, jogo em dias seguidos nem risco de lavada — o total da aba "Jogos e pontos" ajusta isso. Use as duas juntas: quando concordam, o palpite é mais firme.</p>
+    </div>}
   </section>;
 }

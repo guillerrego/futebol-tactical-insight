@@ -33,3 +33,29 @@ describe("jeito de jogar (ritmo)", () => {
     expect(lerStatsTimeNBA({})).toBeNull();
   });
 });
+
+import { projecaoJogoNBA, chanceMaisNBA, type PontuacaoTimeNBA } from "./nba-pontuacao";
+describe("calculadora de pontos da partida", () => {
+  const time = (id: string, posses: number, pontos100: number, sofridos: number, menor = 200, maior = 270, desvio = 18): PontuacaoTimeNBA => ({
+    id, nome: id, sigla: id, jogos: 20, media: 0, menor: null, maior: null, sofridos,
+    estilo: { posses, ritmo: "médio", pontos100, eficiencia: "médio", tres: 40, chuteDe3: "médio" }, totais: { media: 0, menor, maior, desvio } });
+  it("ritmo e eficiência dão o total esperado", () => {
+    const a = time("a", 102, 116, 114), b = time("b", 98, 112, 110);
+    const p = projecaoJogoNBA(a, b, [a, b], 225.5)!;
+    expect(p.posses).toBe(100);
+    expect(p.total).toBeGreaterThan(220);
+    expect(p.total).toBeLessThan(235);
+    expect(p.pontosCasa).toBeGreaterThan(p.pontosFora);
+    expect(p.desvioFaixa).toBe(17.5);
+    expect(p.linhas.some((l) => l.linha === 225.5)).toBe(true);
+    const l = p.linhas.find((x) => x.linha === 225.5)!;
+    expect(l.mais + l.menos).toBeCloseTo(100, 0);
+  });
+  it("probabilidade pela curva normal", () => {
+    expect(chanceMaisNBA(228, 18, 215.5)).toBeCloseTo(75.6, 0);
+    expect(chanceMaisNBA(228, 18, 228.5)).toBeCloseTo(48.9, 0);
+  });
+  it("sem dados de ritmo não calcula", () => {
+    expect(projecaoJogoNBA({ ...time("a", 100, 110, 110), estilo: undefined } as PontuacaoTimeNBA, time("b", 100, 110, 110), [])).toBeNull();
+  });
+});
