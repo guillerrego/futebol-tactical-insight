@@ -18,3 +18,18 @@ describe("menor e maior pontuação da temporada", () => {
     expect(temporadaNBA("2026-12-07T00:00:00Z")).toBe(2027);
   });
 });
+
+import { estiloTimesNBA, lerStatsTimeNBA } from "./nba-pontuacao";
+describe("jeito de jogar (ritmo)", () => {
+  it("lê as médias da ESPN e compara com a liga", () => {
+    const st = lerStatsTimeNBA({ results: { stats: { categories: [{ stats: [{ name: "avgFieldGoalsAttempted", value: 87.8 }, { name: "avgFreeThrowsAttempted", value: 23.2 }, { name: "avgPoints", value: 115.5 }] }, { stats: [{ name: "avgOffensiveRebounds", value: 13.5 }, { name: "avgTurnovers", value: 13.9 }, { name: "avgThreePointFieldGoalsAttempted", value: 35 }] }] } } });
+    expect(st).toMatchObject({ fga: 87.8, tpa: 35 });
+    const s = (fga: number) => ({ fga, fta: 20, oreb: 10, tov: 14, pts: 112, tpa: 35 });
+    const e = estiloTimesNBA(new Map([["a", s(95)], ["b", s(88)], ["c", s(82)]]));
+    expect(e.get("a")!.ritmo).toBe("alto");
+    expect(e.get("b")!.ritmo).toBe("médio");
+    expect(e.get("c")!.ritmo).toBe("baixo");
+    expect(e.get("a")!.posses).toBe(107.8);
+    expect(lerStatsTimeNBA({})).toBeNull();
+  });
+});

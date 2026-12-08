@@ -128,9 +128,17 @@ export async function pontuacaoTimesNBA(): Promise<import("./nba-pontuacao").Pon
   const { pontuacaoDoTime, temporadaNBA } = await import("./nba-pontuacao");
   const agora = new Date().toISOString(), temporada = temporadaNBA(agora);
   const times = await timesNBA();
-  const lista = await Promise.all(times.map(async (t) => {
-    const listas = await Promise.all([2, 3].map((tipo) => ler<{ events?: EventoESPN[] }>(`teams/${t.id}/schedule?season=${temporada}&seasontype=${tipo}`, 30 * 60_000).catch(() => ({ events: [] }))));
+  const { estiloTimesNBA, lerStatsTimeNBA } = await import("./nba-pontuacao");
+  const stats = new Map<string, import("./nba-pontuacao").StatsTimeNBA>();
+  const base = await Promise.all(times.map(async (t) => {
+    const [listas, st] = await Promise.all([
+      Promise.all([2, 3].map((tipo) => ler<{ events?: EventoESPN[] }>(`teams/${t.id}/schedule?season=${temporada}&seasontype=${tipo}`, 30 * 60_000).catch(() => ({ events: [] })))),
+      ler<Parameters<typeof lerStatsTimeNBA>[0]>(`teams/${t.id}/statistics`, 6 * 3600_000).then(lerStatsTimeNBA).catch(() => null),
+    ]);
+    if (st) stats.set(t.id, st);
     return { ...t, ...pontuacaoDoTime(partidasConcluidasNBA(listas.flatMap((l) => l.events ?? []), t.id, agora)) };
   }));
+  const estilos = estiloTimesNBA(stats);
+  const lista = base.map((t) => { const e = estilos.get(t.id); return e ? { ...t, estilo: e } : t; });
   return lista.sort((a, b) => (b.maior?.pontos ?? 0) - (a.maior?.pontos ?? 0) || a.nome.localeCompare(b.nome));
 }
