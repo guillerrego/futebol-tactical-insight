@@ -115,3 +115,20 @@ export async function totaisFinaisNBA(data: string): Promise<Record<string, numb
   }
   return out;
 }
+
+/** Os 30 times da NBA (ESPN, 24 h). */
+export async function timesNBA(): Promise<import("./nba-times").TimeListaNBA[]> {
+  type R = { sports?: { leagues?: { teams?: { team?: { id?: string; displayName?: string; abbreviation?: string; logos?: { href?: string }[] } }[] }[] }[] };
+  const j = await ler<R>("teams", 24 * 3600_000);
+  return (j.sports?.[0]?.leagues?.[0]?.teams ?? []).flatMap(({ team: t }) => t?.id ? [{ id: t.id, nome: t.displayName ?? t.id, sigla: t.abbreviation ?? "", ...(t.logos?.[0]?.href ? { logo: t.logos[0].href } : {}) }] : [])
+    .sort((a, b) => a.nome.localeCompare(b.nome));
+}
+
+/** Todos os jogos encerrados da temporada atual do time (temporada regular + playoffs), mais recente primeiro. */
+export async function jogosDoTimeNBA(timeId: string) {
+  const { temporadaNBA, resumoTimeNBA } = await import("./nba-times");
+  const agora = new Date().toISOString();
+  const listas = await Promise.all([2, 3].map((tipo) => ler<{ events?: EventoESPN[] }>(`teams/${timeId}/schedule?season=${temporadaNBA(agora)}&seasontype=${tipo}`, 10 * 60_000).catch(() => ({ events: [] }))));
+  const partidas = partidasConcluidasNBA(listas.flatMap((l) => l.events ?? []), timeId, agora).map(({ participantes: _p, ...x }) => x);
+  return { partidas, resumo: resumoTimeNBA(partidas) };
+}

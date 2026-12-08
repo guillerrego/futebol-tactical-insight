@@ -94,3 +94,17 @@ export const destaquesDoisJogosNBA = createServerFn({ method: "POST" })
     const { destaquesDoisJogos } = await import("./nba-jogadores.server");
     return destaquesDoisJogos(data.data, data.n ?? 1);
   });
+
+/** Aba "Times": lista dos 30 times. */
+export const listaTimesNBA = createServerFn({ method: "GET" }).handler(async () => {
+  const { timesNBA } = await import("./nba.server");
+  return timesNBA();
+});
+
+/** Aba "Times": todos os jogos da temporada do time, com os pontos e o resumo. */
+export const jogosTimeNBA = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ timeId: z.string().regex(/^\d{1,4}$/) }).parse(d))
+  .handler(async ({ data }) => {
+    const { jogosDoTimeNBA } = await import("./nba.server");
+    return jogosDoTimeNBA(data.timeId);
+  });
