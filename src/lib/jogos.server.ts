@@ -5,7 +5,7 @@ import { oddsMercados } from "./odds";
 import { mercadosPrincipais, previsaoGols } from "./principais";
 import { IDS as LIGAS, salvarResultados, buscarUltimos, ultimosDosTimes } from "./ultimos.server";
 import { ligaCoberta, PAIS_PT, primeiraSulAmericana } from "./ligas-sulamericanas";
-import { ajusteElo, ajusteXg, type EloTime } from "./forca-futebol";
+import { ajusteElo, ajusteXg, ELO_JOGOS_MIN, XG_JOGOS_MIN, type EloTime } from "./forca-futebol";
 import { eloFutebol, xgDosTimes } from "./forca-futebol.server";
 import { programacaoValida, dataPermitidaNaFonte } from "./cache-programacao";
 import { ErroFonte, mensagemErroFonte, emLotes, naoComecou, dadosIncompletos } from "./fonte-futebol";
@@ -109,7 +109,7 @@ export async function handleJogos(request: Request, forcar = false) {
   const pendentes = jogos.filter((f) => naoComecou(f.fixture.status.short, f.fixture.date, agora));
   const [eloTimes, xgTimes] = pendentes.length ? await Promise.all([
     eloFutebol(supabaseAdmin).catch((e) => { console.error("Elo", e); return new Map<number, EloTime>(); }),
-    xgDosTimes(supabaseAdmin, pendentes.flatMap((f) => [f.teams.home.id, f.teams.away.id]), 24).catch((e) => { console.error("xG", e); return new Map<number, { pro: number; contra: number; jogos: number }>(); }),
+    xgDosTimes(supabaseAdmin, pendentes.flatMap((f) => [f.teams.home.id, f.teams.away.id]), 40).catch((e) => { console.error("xG", e); return new Map<number, { pro: number; contra: number; jogos: number }>(); }),
   ]) : [new Map<number, EloTime>(), new Map<number, { pro: number; contra: number; jogos: number }>()];
   const out = await emLotes(jogos, 5, async (f) => {
       const g90 = golsNoventa(f);
@@ -156,7 +156,13 @@ export async function handleJogos(request: Request, forcar = false) {
         const x = ajusteXg(xgTimes.get(f.teams.home.id) ?? null, xgTimes.get(f.teams.away.id) ?? null, lc0, lf0, f.teams.home.name, f.teams.away.name);
         const lim = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
         if (e) { pilares.push(e.pilar); ajuste.vitoria = Math.round(lim(ajuste.vitoria + e.vitoria, -8, 8) * 10) / 10; }
+        else {
+          // Sem dados suficientes o ponto aparece do mesmo jeito, dizendo o que falta (pedido do usuário: 7 pontos em todos).
+          const jc = eloTimes.get(f.teams.home.id)?.jogos ?? 0, jf = eloTimes.get(f.teams.away.id)?.jogos ?? 0;
+          pilares.push({ nome: "Força (Elo)", texto: `Ainda poucos jogos na base para o Elo: ${f.teams.home.name} ${jc} e ${f.teams.away.name} ${jf} (precisa de ${ELO_JOGOS_MIN} de cada). A base cresce a cada rodada.`, efeito: "neutro: sem dados suficientes" });
+        }
         if (x) pilares.push(x.pilar);
+        else pilares.push({ nome: "Gols esperados (xG)", texto: `Sem xG suficiente: a liga pode não ter xG na API-Football, ou o app ainda está juntando os últimos jogos (precisa de ${XG_JOGOS_MIN} com xG de cada time; vai sendo completado a cada atualização da lista).`, efeito: "neutro: sem dados suficientes" });
         ajuste.fatorCasa = lim(ajuste.fatorCasa * (e?.fatorCasa ?? 1) * (x?.fatorCasa ?? 1), 0.85, 1.15);
         ajuste.fatorFora = lim(ajuste.fatorFora * (e?.fatorFora ?? 1) * (x?.fatorFora ?? 1), 0.85, 1.15);
       }
