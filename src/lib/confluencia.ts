@@ -24,3 +24,43 @@ export function palpitesRepetidos(fontes: [FonteConfluencia, ItemConfluencia[]][
     .map((p) => ({ ...p, fontes: p.fontes.filter((f) => !(f === "Card 75%+" && p.fontes.includes("Card 85%+"))) }))
     .sort((a, b) => lugares(b) - lugares(a) || (b.chance ?? 0) - (a.chance ?? 0));
 }
+
+/** Palpite que se repetiu, guardado antes do jogo para as estatísticas. */
+export type RepetidoGuardado = { fixture: number; jogo: string; mercado: string; hora: string; chance: number; odd?: number; ev?: number; fontes: string[]; lugares: number };
+export const lugaresDe = (fontes: string[]) => new Set(fontes.map((f) => (f.startsWith("Card") ? "Card" : f))).size;
+
+/** Junta o que já estava guardado no dia com o que chegou: o primeiro valor vale; antes do jogo, novos lugares somam. */
+export function juntarRepetidos(antes: RepetidoGuardado[], novos: RepetidoGuardado[], agora = Date.now()): RepetidoGuardado[] {
+  const mapa = new Map(antes.map((x) => [`${x.fixture}|${x.mercado}`, { ...x, fontes: [...x.fontes] }]));
+  for (const n of novos) {
+    const k = `${n.fixture}|${n.mercado}`, a = mapa.get(k);
+    if (!a) { if (Date.parse(n.hora) > agora) mapa.set(k, { ...n, lugares: lugaresDe(n.fontes) }); continue; }
+    if (!(Date.parse(a.hora) > agora)) continue;
+    for (const f of n.fontes) if (!a.fontes.includes(f)) a.fontes.push(f);
+    a.lugares = lugaresDe(a.fontes);
+  }
+  return [...mapa.values()];
+}
+
+type Conferido = { chance: number; odd?: number; lugares: number; fontes: string[]; resultado: "ganhou" | "perdeu" | "anulada" | null };
+export type LinhaResumoRepetidos = { nome: string; resolvidos: number; acertos: number; acerto: number | null; chanceMedia: number | null; comOdd: number; lucro: number; roi: number | null };
+
+/** Estatísticas: geral, por quantidade de lugares (2, 3, 4+) e por lugar onde apareceu; lucro só com odd da 99play. */
+export function resumoRepetidos(itens: Conferido[]): { geral: LinhaResumoRepetidos; porLugares: LinhaResumoRepetidos[]; porFonte: LinhaResumoRepetidos[]; pendentes: number } {
+  const linha = (nome: string, xs: Conferido[]): LinhaResumoRepetidos => {
+    const r = xs.filter((x) => x.resultado === "ganhou" || x.resultado === "perdeu");
+    const acertos = r.filter((x) => x.resultado === "ganhou").length;
+    const comOdd = r.filter((x) => x.odd && x.odd > 1);
+    const lucro = Math.round(comOdd.reduce((s, x) => s + (x.resultado === "ganhou" ? x.odd! - 1 : -1), 0) * 100) / 100;
+    return { nome, resolvidos: r.length, acertos, acerto: r.length ? Math.round(acertos / r.length * 1000) / 10 : null,
+      chanceMedia: r.length ? Math.round(r.reduce((s, x) => s + x.chance, 0) / r.length * 10) / 10 : null,
+      comOdd: comOdd.length, lucro, roi: comOdd.length ? Math.round(lucro / comOdd.length * 1000) / 10 : null };
+  };
+  const fontes = [...new Set(itens.flatMap((x) => x.fontes))].sort();
+  return {
+    geral: linha("Todos", itens),
+    porLugares: [["2 lugares", (n: number) => n === 2], ["3 lugares", (n: number) => n === 3], ["4 ou mais", (n: number) => n >= 4]].map(([nome, f]) => linha(nome as string, itens.filter((x) => (f as (n: number) => boolean)(x.lugares)))).filter((l) => l.resolvidos > 0),
+    porFonte: fontes.map((f) => linha(f, itens.filter((x) => x.fontes.includes(f)))).filter((l) => l.resolvidos > 0),
+    pendentes: itens.filter((x) => x.resultado === null).length,
+  };
+}

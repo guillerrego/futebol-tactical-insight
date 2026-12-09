@@ -468,3 +468,61 @@ export const confluenciaFutebol = createServerFn({ method: "POST" })
     const m3a5 = multiplaNaFaixa(todos.filter((x) => { const k = `${x.fixture}|${x.mercado}`; if (vistos.has(k)) return false; vistos.add(k); return x.ev > 0 && x.chance >= 55 && x.odd >= 1.15 && x.odd <= 2.6; }));
     return { certeiras, oddsAltas: altas, tresACinco: m3a5?.pernas ?? [], lidoEm: new Date().toISOString() };
   });
+
+const ItemRepetido = z.object({ fixture: z.number().int().positive(), jogo: z.string().max(160), mercado: z.string().min(1).max(120), hora: z.string().max(40),
+  chance: z.number().min(0).max(100), odd: z.number().min(1).max(100).optional(), ev: z.number().min(-100).max(1000).optional(), fontes: z.array(z.string().max(40)).min(2).max(8) });
+
+/**
+ * Guarda os "Palpites que se repetem" do dia (`rep:{data}`) para as estatísticas: só jogos que existem nas previsões
+ * e ainda não começaram, com o mercado entre os do jogo; o primeiro valor vale e, antes do jogo, novos lugares somam.
+ */
+export const salvarRepetidos = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), itens: z.array(ItemRepetido).max(80) }))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { juntarRepetidos, lugaresDe } = await import("./confluencia");
+    const ids = [...new Set(data.itens.map((x) => x.fixture))];
+    if (!ids.length) return { ok: true, guardados: 0 };
+    const { data: rows } = await supabaseAdmin.from("previsoes").select("fixture_id, hora, casa, fora, payload").in("fixture_id", ids);
+    const jogos = new Map((rows ?? []).map((r) => [r.fixture_id, r]));
+    const validos = data.itens.flatMap((x) => {
+      const j = jogos.get(x.fixture);
+      if (!j || !(Date.parse(j.hora) > Date.now()) || lugaresDe(x.fontes) < 2) return [];
+      const pl = j.payload as { mercados?: { nome: string }[]; mercadosTodos?: { nome: string }[]; principais?: { nome: string }[] } | null;
+      const nomes = new Set([...(pl?.mercados ?? []), ...(pl?.mercadosTodos ?? []), ...(pl?.principais ?? [])].map((m) => m.nome));
+      const conhecido = nomes.has(x.mercado) || [`Vitória ${j.casa}`, `Vitória ${j.fora}`, "Empate", `${j.casa} ou empate`, `${j.fora} ou empate`].includes(x.mercado)
+        || /^Escanteios: (Mais|Menos) de \d+(\.\d+)?$/.test(x.mercado) || /^(.+): (Mais|Menos) de \d+(\.\d+)? gols$/.test(x.mercado) || / marca( 2\+)?$| não marca$/.test(x.mercado);
+      return conhecido ? [{ ...x, jogo: `${j.casa} × ${j.fora}`, hora: j.hora, lugares: lugaresDe(x.fontes) }] : [];
+    });
+    if (!validos.length) return { ok: true, guardados: 0 };
+    const chave = `rep:${data.data}`;
+    const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
+    const antes = ((c?.resposta as unknown as { itens?: import("./confluencia").RepetidoGuardado[] } | null)?.itens) ?? [];
+    const itens = juntarRepetidos(antes, validos);
+    await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: { itens } as unknown as Json, atualizado_em: new Date().toISOString() });
+    return { ok: true, guardados: itens.length };
+  });
+
+/** Histórico dos "Palpites que se repetem" (até 120 dias), conferidos como as Certeiras do dia; 5 minutos de cache. */
+export const historicoRepetidos = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    type Item = import("./confluencia").RepetidoGuardado & { resultado: ResultadoDia };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const CHAVE = "rep-historico-v1";
+    const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
+    if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: Item[] }[] };
+    const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "rep:%").order("chave", { ascending: false }).limit(120);
+    const dias: { data: string; itens: Item[] }[] = [];
+    for (const r of rows ?? []) {
+      const itens = (r.resposta as unknown as { itens?: import("./confluencia").RepetidoGuardado[] } | null)?.itens ?? [];
+      if (!itens.length) continue;
+      const conf = await conferir(itens.map((x) => ({ tipo: "simples" as const, odd: x.odd ?? 0, chance: x.chance,
+        pernas: [{ esporte: "futebol" as const, fixture: x.fixture, jogo: x.jogo, hora: x.hora, mercado: x.mercado, chance: x.chance, odd: x.odd ?? 0, ev: x.ev ?? 0 }] })), supabaseAdmin);
+      dias.push({ data: r.chave.slice(4), itens: itens.map((x, i) => ({ ...x, resultado: conf[i]?.resultado ?? null })) });
+    }
+    const out = { dias };
+    await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
+    return out;
+  });

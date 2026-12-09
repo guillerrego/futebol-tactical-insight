@@ -1,8 +1,10 @@
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Prob } from "@/components/Prob";
 import { BotaoCupom } from "@/components/BotaoCupom";
-import { confluenciaFutebol } from "@/lib/palpites-dia.functions";
+import { confluenciaFutebol, salvarRepetidos } from "@/lib/palpites-dia.functions";
 import { candidatos99, linkEvento99, oportunidadesEV, type OportunidadeEV } from "@/lib/odds-99play";
 import { cotacoesDupla, cotacoesSimples } from "@/lib/cotacoes";
 import { palpitesRepetidos, type ItemConfluencia } from "@/lib/confluencia";
@@ -34,8 +36,20 @@ export function PalpitesRepetidos({ data, jogos, lista99, corrigir }: { data: st
     ["Card 85%+", card(85, 101)],
     ["Card 75%+", card(75, 85)],
   ]);
+  // Guarda os palpites antes dos jogos para as estatísticas (só quando a lista muda e depois de ler o servidor).
+  const salvar = useServerFn(salvarRepetidos);
+  const ultimo = useRef("");
+  const assinatura = q.isSuccess ? lista.map((p) => `${p.fixture}|${p.mercado}|${p.fontes.join(",")}`).join(";") : "";
+  useEffect(() => {
+    if (!assinatura || assinatura === ultimo.current) return;
+    ultimo.current = assinatura;
+    const itens = lista.filter((p) => p.hora && p.chance !== undefined).slice(0, 80).map((p) => ({ fixture: p.fixture, jogo: p.jogo, mercado: p.mercado, hora: p.hora!, chance: Math.round(p.chance! * 10) / 10,
+      ...(p.odd ? { odd: p.odd } : {}), ...(p.ev !== undefined ? { ev: p.ev } : {}), fontes: p.fontes }));
+    if (itens.length) void salvar({ data: { data, itens } }).catch(() => { ultimo.current = ""; });
+  }, [assinatura]); // eslint-disable-line react-hooks/exhaustive-deps
   return <section className="mb-6 rounded-xl border-2 border-primary/60 bg-card p-4" aria-label="Palpites que se repetem">
-    <h2 className="font-semibold text-foreground">🔁 Palpites que se repetem</h2>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold text-foreground">🔁 Palpites que se repetem</h2>
+      <Link to="/repetidos-estatisticas" className="text-xs text-accent underline">Estatísticas →</Link></div>
     <p className="text-xs text-muted-foreground">O mesmo palpite aparecendo em mais de um lugar do app (lista EV+, Cotações, Certeiras do dia, Odds 1,80–2,20, Múltipla 3 a 5 e mercados de 75%+ do card). Quanto mais lugares, mais o app confia. Só jogos que ainda não começaram.</p>
     {q.isLoading && <p className="mt-2 animate-pulse text-xs text-muted-foreground">Juntando os palpites de todos os lugares…</p>}
     {lista.length === 0 ? (!q.isLoading && <p className="mt-2 text-sm text-muted-foreground">Nenhum palpite aparece em mais de um lugar agora.</p>)

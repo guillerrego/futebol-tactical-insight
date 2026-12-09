@@ -18,3 +18,27 @@ describe("palpites que se repetem", () => {
     expect(palpitesRepetidos([["Card 85%+", [{ fixture: 1, jogo: "", mercado: "m" }]], ["Card 75%+", [{ fixture: 1, jogo: "", mercado: "m" }]]])).toEqual([]);
   });
 });
+
+import { juntarRepetidos, resumoRepetidos } from "./confluencia";
+describe("estatísticas dos palpites que se repetem", () => {
+  const item = (mercado: string, fontes: string[], hora = "2099-01-01T00:00:00Z") => ({ fixture: 1, jogo: "A × B", mercado, hora, chance: 80, odd: 1.4, fontes, lugares: 0 });
+  it("primeiro valor vale; antes do jogo, novos lugares somam; depois, nada muda", () => {
+    const a = juntarRepetidos([], [item("m", ["Lista EV+", "Card 85%+"])]);
+    expect(a[0]!.lugares).toBe(2);
+    const b = juntarRepetidos(a, [{ ...item("m", ["Certeiras do dia", "Lista EV+"]), chance: 50 }]);
+    expect(b[0]).toMatchObject({ chance: 80, lugares: 3 });
+    expect(juntarRepetidos([], [item("x", ["Lista EV+", "Cotações"], "2000-01-01T00:00:00Z")])).toEqual([]);
+  });
+  it("resumo geral, por lugares e por fonte", () => {
+    const r = resumoRepetidos([
+      { chance: 80, odd: 1.5, lugares: 2, fontes: ["Lista EV+", "Card 75%+"], resultado: "ganhou" },
+      { chance: 80, odd: 1.5, lugares: 3, fontes: ["Lista EV+", "Cotações", "Card 85%+"], resultado: "perdeu" },
+      { chance: 70, lugares: 2, fontes: ["Card 85%+", "Certeiras do dia"], resultado: "ganhou" },
+      { chance: 70, lugares: 2, fontes: ["Card 85%+", "Certeiras do dia"], resultado: null },
+    ]);
+    expect(r.geral).toMatchObject({ resolvidos: 3, acertos: 2, comOdd: 2, lucro: -0.5 });
+    expect(r.porLugares.map((l) => l.nome)).toEqual(["2 lugares", "3 lugares"]);
+    expect(r.porFonte.find((l) => l.nome === "Lista EV+")).toMatchObject({ resolvidos: 2, acertos: 1 });
+    expect(r.pendentes).toBe(1);
+  });
+});
