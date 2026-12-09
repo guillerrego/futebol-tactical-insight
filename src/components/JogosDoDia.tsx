@@ -299,9 +299,9 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   {j.confrontos && j.confrontos.length > 0 && (() => { const cs = j.confrontos; const v = cs.filter((x) => x.gc > x.gf).length, e = cs.filter((x) => x.gc === x.gf).length;
                     return <p className="mt-1 text-xs text-muted-foreground">Confrontos diretos ({cs.length}): {j.casa} {v} V · {e} E · {cs.length - v - e} D · {(cs.reduce((s, x) => s + x.gc + x.gf, 0) / cs.length).toFixed(1).replace(".", ",")} gols por jogo · ambos marcaram em {cs.filter((x) => x.gc > 0 && x.gf > 0).length} · último {cs[0]!.gc} × {cs[0]!.gf}</p>; })()}
                   {j.pilares && j.pilares.length > 0 && <details className="mt-2 rounded-lg border border-border bg-background/40 p-2">
-                    <summary className="cursor-pointer text-xs font-semibold text-accent">Análise em 5 pontos{j.ajustePilares && Math.abs(j.ajustePilares.vitoria) >= 0.5 ? ` · favorece ${j.ajustePilares.vitoria > 0 ? j.casa : j.fora}` : ""}</summary>
+                    <summary className="cursor-pointer text-xs font-semibold text-accent">Análise em {j.pilares.length} pontos{j.ajustePilares && Math.abs(j.ajustePilares.vitoria) >= 0.5 ? ` · favorece ${j.ajustePilares.vitoria > 0 ? j.casa : j.fora}` : ""}</summary>
                     <ol className="mt-2 space-y-1.5 text-xs">{j.pilares.map((x, i) => <li key={x.nome}><p className="font-semibold text-foreground">{i + 1}. {x.nome}</p><p className="text-muted-foreground">{x.texto}</p><p className={x.efeito === "neutro" ? "text-muted-foreground" : "text-primary"}>→ {x.efeito}</p></li>)}</ol>
-                    <p className="mt-2 text-[11px] text-muted-foreground">Esses 5 pontos já estão nas porcentagens deste jogo (ajustes pequenos e limitados sobre a previsão da fonte).</p>
+                    <p className="mt-2 text-[11px] text-muted-foreground">Esses pontos já estão nas porcentagens deste jogo (ajustes pequenos e limitados sobre a previsão da fonte). Os gols usam Dixon-Coles, que corrige a chance de 0×0, 1×0, 0×1 e 1×1.</p>
                   </details>}
                   {!["FT", "AET", "PEN"].includes(j.status ?? "") && <AoVivoFutebol fixture={j.id} hora={j.hora} />}
                   {!j.placar && <EscanteiosJogo fixture={j.id} evento99={oddsDoJogo(lista99, j.casa, j.fora)?.eventoId} />}

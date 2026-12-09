@@ -9,6 +9,29 @@ function poisson(l: number, k: number) {
   return (Math.exp(-l) * l ** k) / f;
 }
 
+/**
+ * Dixon-Coles (1997): o Poisson independente erra os placares baixos — no futebol, 0×0 e 1×1 saem mais do que ele
+ * prevê, e 1×0/0×1 um pouco menos. O fator τ corrige só esses quatro placares; ρ = −0,10 é o valor típico das ligas
+ * europeias nos estudos (entre −0,05 e −0,15).
+ */
+export const RHO_DIXON_COLES = -0.1;
+export function tauDixonColes(i: number, j: number, lc: number, lf: number, rho = RHO_DIXON_COLES) {
+  if (i === 0 && j === 0) return 1 - lc * lf * rho;
+  if (i === 0 && j === 1) return 1 + lc * rho;
+  if (i === 1 && j === 0) return 1 + lf * rho;
+  if (i === 1 && j === 1) return 1 - rho;
+  return 1;
+}
+
+/** Matriz de placares (0 a 10 gols cada) com a correção de Dixon-Coles, somando 1. */
+export function matrizPlacares(lc: number, lf: number, rho = RHO_DIXON_COLES): number[][] {
+  // ρ limitado para o fator nunca ficar negativo com médias altas.
+  const r = Math.max(rho, -1 / Math.max(lc, lf, 1e-9), -1 / Math.max(lc * lf, 1e-9) + 1e-9);
+  const m = Array.from({ length: 11 }, (_, i) => Array.from({ length: 11 }, (_, j) => poisson(lc, i) * poisson(lf, j) * tauDixonColes(i, j, lc, lf, r)));
+  const soma = m.flat().reduce((s, x) => s + x, 0);
+  return m.map((l) => l.map((x) => x / soma));
+}
+
 /** Calcula probabilidades por mercado a partir da resposta de "predictions" da API-Football. */
 export type AjusteMercados = { vitoria: number; fatorCasa: number; fatorFora: number; porMercado?: (nome: string, prob: number) => number };
 
@@ -32,16 +55,17 @@ export function calcularMercados(p: any, casa: string, fora: string, limite = LI
     { nome: `${casa} ou ${fora} (sem empate)`, prob: pc + pf },
   ];
   if (lc > 0 || lf > 0) {
-    const t = lc + lf;
-    const ate = (k: number) => Array.from({ length: k + 1 }, (_, i) => poisson(t, i)).reduce((s, x) => s + x, 0);
-    const ambos = (1 - Math.exp(-lc)) * (1 - Math.exp(-lf));
+    // Placares pela matriz de Dixon-Coles (gols do jogo, ambos marcam, cada time marca e handicaps).
+    const m = matrizPlacares(lc, lf);
+    const soma = (f: (i: number, j: number) => boolean) => m.reduce((s, l, i) => s + l.reduce((t, x, j) => (f(i, j) ? t + x : t), 0), 0);
     for (const linha of [0.5, 1.5, 2.5, 3.5]) {
-      const under = ate(Math.floor(linha));
+      const under = soma((i, j) => i + j <= Math.floor(linha));
       out.push({ nome: `Mais de ${linha} gols`, prob: (1 - under) * 100 });
       out.push({ nome: `Menos de ${linha} gols`, prob: under * 100 });
     }
+    const ambos = soma((i, j) => i > 0 && j > 0);
     out.push({ nome: "Ambos marcam: sim", prob: ambos * 100 }, { nome: "Ambos marcam: não", prob: (1 - ambos) * 100 });
-    out.push({ nome: `${casa} marca`, prob: (1 - Math.exp(-lc)) * 100 }, { nome: `${fora} marca`, prob: (1 - Math.exp(-lf)) * 100 });
+    out.push({ nome: `${casa} marca`, prob: soma((i) => i > 0) * 100 }, { nome: `${fora} marca`, prob: soma((_, j) => j > 0) * 100 });
     out.push(...handicaps(lc, lf, casa, fora));
   }
   return out
@@ -50,10 +74,11 @@ export function calcularMercados(p: any, casa: string, fora: string, limite = LI
     .sort((x, y) => y.prob - x.prob);
 }
 
-/** Handicap de linhas inteiras e meia (±1.5, ±2.5), sem devolução, pela diferença de gols de Poisson. */
+/** Handicap de linhas meia (±1.5, ±2.5), sem devolução, pela diferença de gols da matriz de Dixon-Coles. */
 export function handicaps(lc: number, lf: number, casa: string, fora: string): Mercado[] {
   const dif: Record<number, number> = {};
-  for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) dif[i - j] = (dif[i - j] ?? 0) + poisson(lc, i) * poisson(lf, j);
+  const m = matrizPlacares(lc, lf);
+  for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) dif[i - j] = (dif[i - j] ?? 0) + m[i]![j]!;
   const p = (f: (d: number) => boolean) => Object.entries(dif).reduce((s, [d, v]) => (f(Number(d)) ? s + v : s), 0) * 100;
   return [1.5, 2.5].flatMap((l) => [
     { nome: `Handicap ${casa} -${l}`, prob: p((d) => d > l) },

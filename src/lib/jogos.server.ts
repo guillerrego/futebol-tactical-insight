@@ -1,10 +1,12 @@
 import { calcularMercados } from "./mercados";
-import { ajustarMercadoPorConfronto, pilaresFutebol } from "./pilares-futebol";
+import { ajustarMercadoPorConfronto, pilaresFutebol, type AjustePilares, type Pilar } from "./pilares-futebol";
 import { golsNoventa, FOI_PRORROGACAO, type FixtureGols } from "./gols-90";
 import { oddsMercados } from "./odds";
 import { mercadosPrincipais, previsaoGols } from "./principais";
 import { IDS as LIGAS, salvarResultados, buscarUltimos, ultimosDosTimes } from "./ultimos.server";
 import { ligaCoberta, PAIS_PT, primeiraSulAmericana } from "./ligas-sulamericanas";
+import { ajusteElo, ajusteXg, type EloTime } from "./forca-futebol";
+import { eloFutebol, xgDosTimes } from "./forca-futebol.server";
 import { programacaoValida, dataPermitidaNaFonte } from "./cache-programacao";
 import { ErroFonte, mensagemErroFonte, emLotes, naoComecou, dadosIncompletos } from "./fonte-futebol";
 
@@ -103,6 +105,12 @@ export async function handleJogos(request: Request, forcar = false) {
     falhas.add(e instanceof ErroFonte ? e.message : "Falha ao consultar a API-Football.");
     return null;
   });
+  // Força (Elo) e gols esperados (xG) dos times dos jogos que ainda não começaram (pedido do usuário).
+  const pendentes = jogos.filter((f) => naoComecou(f.fixture.status.short, f.fixture.date, agora));
+  const [eloTimes, xgTimes] = pendentes.length ? await Promise.all([
+    eloFutebol(supabaseAdmin).catch((e) => { console.error("Elo", e); return new Map<number, EloTime>(); }),
+    xgDosTimes(supabaseAdmin, pendentes.flatMap((f) => [f.teams.home.id, f.teams.away.id]), 24).catch((e) => { console.error("xG", e); return new Map<number, { pro: number; contra: number; jogos: number }>(); }),
+  ]) : [new Map<number, EloTime>(), new Map<number, { pro: number; contra: number; jogos: number }>()];
   const out = await emLotes(jogos, 5, async (f) => {
       const g90 = golsNoventa(f);
       const atual = { id: f.fixture.id, hora: f.fixture.date, status: f.fixture.status.short,
@@ -139,8 +147,19 @@ export async function handleJogos(request: Request, forcar = false) {
       // Os 5 pontos: escalações e desfalques, fase, poder ofensivo/defensivo, confronto direto e duelo tático.
       const desfalques = inj === null && anterior?.desfalques ? anterior.desfalques : { casa: desf(f.teams.home.id), fora: desf(f.teams.away.id) };
       const confrontos = confrontosFutebol(raw?.h2h, f.teams.home.id, f.fixture.date);
-      const { pilares, ajuste } = raw ? pilaresFutebol(raw, f.teams.home.name, f.teams.away.name, { casa: desfalques.casa?.length ?? 0, fora: desfalques.fora?.length ?? 0 }, confrontos, escalacao, lc0, lf0)
+      const { pilares, ajuste }: { pilares: Pilar[]; ajuste: AjustePilares } = raw ? pilaresFutebol(raw, f.teams.home.name, f.teams.away.name, { casa: desfalques.casa?.length ?? 0, fora: desfalques.fora?.length ?? 0 }, confrontos, escalacao, lc0, lf0)
         : { pilares: [], ajuste: { vitoria: 0, fatorCasa: 1, fatorFora: 1 } };
+      // Elo (força pelo histórico de resultados) e xG (qualidade das chances) somam-se aos 5 pontos.
+      if (raw) {
+        const pctFonte = { casa: pct(p?.percent?.home), empate: pct(p?.percent?.draw), fora: pct(p?.percent?.away) };
+        const e = ajusteElo(eloTimes.get(f.teams.home.id), eloTimes.get(f.teams.away.id), pctFonte, f.teams.home.name, f.teams.away.name);
+        const x = ajusteXg(xgTimes.get(f.teams.home.id) ?? null, xgTimes.get(f.teams.away.id) ?? null, lc0, lf0, f.teams.home.name, f.teams.away.name);
+        const lim = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+        if (e) { pilares.push(e.pilar); ajuste.vitoria = Math.round(lim(ajuste.vitoria + e.vitoria, -8, 8) * 10) / 10; }
+        if (x) pilares.push(x.pilar);
+        ajuste.fatorCasa = lim(ajuste.fatorCasa * (e?.fatorCasa ?? 1) * (x?.fatorCasa ?? 1), 0.85, 1.15);
+        ajuste.fatorFora = lim(ajuste.fatorFora * (e?.fatorFora ?? 1) * (x?.fatorFora ?? 1), 0.85, 1.15);
+      }
       const lc = lc0 * ajuste.fatorCasa, lf = lf0 * ajuste.fatorFora;
       const pc0 = pct(p?.percent?.home), pf0 = pct(p?.percent?.away);
       const percent = pc0 + pf0 > 0 ? { casa: Math.max(1, Math.round(pc0 + ajuste.vitoria)), empate: pct(p?.percent?.draw), fora: Math.max(1, Math.round(pf0 - ajuste.vitoria)) }

@@ -1,4 +1,4 @@
-import type { Mercado } from "./mercados";
+import { matrizPlacares, type Mercado } from "./mercados";
 import type { Ultimos } from "./ultimos";
 
 export const LIMITE_PRINCIPAIS = 85;
@@ -31,15 +31,18 @@ export function golsEsperados(e: Entrada) {
 export function mercadosPrincipais(e: Entrada, limite = LIMITE_PRINCIPAIS): Mercado[] {
   const { gc, gf } = golsEsperados(e);
   if (gc <= 0 && gf <= 0) return [];
-  const t = gc + gf;
+  // Placares pela matriz de Dixon-Coles (corrige 0×0, 1×0, 0×1 e 1×1 do Poisson independente).
+  const m = matrizPlacares(gc, gf);
+  const soma = (f: (i: number, j: number) => boolean) => m.reduce((s, l, i) => s + l.reduce((t, x, j) => (f(i, j) ? t + x : t), 0), 0);
   const out: Mercado[] = [];
-  for (const [nome, l] of [[e.casa, gc], [e.fora, gf]] as const) {
-    out.push({ nome: `${nome} marca`, prob: (1 - ate(l, 0)) * 100 });
-    out.push({ nome: `${nome} marca 2+`, prob: (1 - ate(l, 1)) * 100 });
-    out.push({ nome: `${nome} não marca`, prob: ate(l, 0) * 100 });
+  for (const [nome, lado] of [[e.casa, 0], [e.fora, 1]] as const) {
+    const gols = (i: number, j: number) => (lado === 0 ? i : j);
+    out.push({ nome: `${nome} marca`, prob: soma((i, j) => gols(i, j) > 0) * 100 });
+    out.push({ nome: `${nome} marca 2+`, prob: soma((i, j) => gols(i, j) > 1) * 100 });
+    out.push({ nome: `${nome} não marca`, prob: soma((i, j) => gols(i, j) === 0) * 100 });
   }
   for (const linha of LINHAS) {
-    const u = ate(t, Math.floor(linha));
+    const u = soma((i, j) => i + j <= Math.floor(linha));
     out.push({ nome: `Mais de ${linha} gols`, prob: (1 - u) * 100 }, { nome: `Menos de ${linha} gols`, prob: u * 100 });
   }
   return out.map((m) => ({ ...m, prob: Math.round(Math.min(m.prob, 99)) })).filter((m) => m.prob >= limite).sort((a, b) => b.prob - a.prob);
