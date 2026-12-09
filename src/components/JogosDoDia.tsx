@@ -15,6 +15,7 @@ import { useCalibracao } from "@/lib/use-calibracao";
 import { EscanteiosJogo } from "@/components/EscanteiosJogo";
 import { AoVivoFutebol } from "@/components/AoVivoFutebol";
 import { OddsAltas } from "@/components/OddsAltas";
+import { MultiplaOdd3a5 } from "@/components/MultiplaOdd3a5";
 import { situacoesDoDia } from "@/lib/must-win.functions";
 import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { jogoVisivel } from "@/lib/jogos-visiveis";
@@ -206,6 +207,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
             </li>)}</ul></article>)}</div> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
           </section>); })()}
         <OddsAltas esporte="futebol" data={data} />
+        <MultiplaOdd3a5 data={data} />
         {userId && agora !== null && <CotacoesFutebol carregando={odds99.isPending} candidatos={jogos ? candidatos99(jogos.filter((j) => !j.placar && Date.parse(j.hora) > agora), lista99, corrigirFut) : []} />}
         {erro &&<p role="alert" className="text-center text-destructive">{erro}</p>}
         {consulta.data?.aviso && <p role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-center text-sm text-amber-200">{consulta.data.aviso}</p>}

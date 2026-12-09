@@ -90,7 +90,7 @@ async function montar(data: string, existentes: PalpiteDia[]): Promise<PalpiteDi
 }
 
 /** Todos os mercados com odd real da 99play dos jogos que ainda não começaram (futebol + NBA), com a chance do app. */
-async function candidatosDoDia(data: string, probMin: number, oddsAltas: boolean): Promise<import("./palpites-dia").CandidatoDia[]> {
+async function candidatosDoDia(data: string, probMin: number, oddsAltas: boolean, soFutebol = false): Promise<import("./palpites-dia").CandidatoDia[]> {
   const agora = Date.now() + 10 * 60_000; // só jogos que começam daqui a 10 minutos ou mais
   const [{ handleJogos }, { carregarOdds99 }, { carregarNBA }, { carregarTotaisNBA99 }, { carregarTabelasCalibracao }, { chanceCorrigida }, lib] = await Promise.all([
     import("./jogos.server"), import("./odds-99play.functions"), import("./nba.server"), import("./odds-99play-nba.functions"),
@@ -109,7 +109,7 @@ async function candidatosDoDia(data: string, probMin: number, oddsAltas: boolean
       return lib.candidatosFutebolDia(comEspeciais, o.odds, (p) => chanceCorrigida(p, tabelas?.futebol), agora, probMin, oddsAltas);
     })().catch((e) => { console.error("4 do dia futebol", e); return []; }),
     (async () => {
-      if (oddsAltas) return []; // "Odds acima de 2" é só futebol
+      if (oddsAltas || soFutebol) return []; // "Odds acima de 2" e a múltipla 3 a 5 são só futebol
       const jogos = (await carregarNBA(data)).filter((x) => !x.encerrado && Date.parse(x.hora) > agora);
       if (!jogos.length) return [];
       const t = await carregarTotaisNBA99();
@@ -412,3 +412,36 @@ async function atualizarPlacaresFut(palpites: PalpiteDia[], rows: { fixture_id: 
     }
   }
 }
+
+const cache3a5 = new Map<string, { expira: number; valor: Promise<import("./palpites-dia").CandidatoDia[]> }>();
+
+/**
+ * Futebol "Múltipla odd 3 a 5" (pedido do usuário): junta os palpites de todos os lugares do app com odd real da
+ * 99play — os mercados do app (base da lista EV+, Cotações e Certeiras do dia) e os da seção "Odds de 1,80 a 2,20"
+ * (escanteios pelo campeonato, 1x2 e dupla chance) — só EV+ e chance de 55%+, e monta a múltipla de odd 3,00 a 5,00
+ * com a maior chance de acertar tudo, um palpite por jogo.
+ */
+export const multiplaOdd3a5 = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
+  .handler(async ({ data }) => {
+    const { multiplaNaFaixa, mercadoOddsAltas } = await import("./palpites-dia");
+    const c = cache3a5.get(data);
+    let base = c && c.expira > Date.now() ? c.valor : null;
+    if (!base) {
+      base = candidatosDoDia(data, 55, false, true);
+      cache3a5.set(data, { expira: Date.now() + 5 * 60_000, valor: base });
+      base.catch(() => cache3a5.delete(data));
+    }
+    const [normais, altas] = await Promise.all([base.catch(() => []), candidatosOddsAltas(data).catch(() => [])]);
+    const vistos = new Set<string>();
+    const todos = [
+      ...normais.filter((x) => x.esporte === "futebol").map((x) => ({ ...x, origem: "Mercados do app" })),
+      ...altas.filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x)).map((x) => ({ ...x, origem: "Odds 1,80–2,20" })),
+    ].filter((x) => { const k = `${x.fixture}|${x.mercado}`; if (vistos.has(k)) return false; vistos.add(k); return true; })
+      .filter((x) => x.ev > 0 && x.chance >= 55 && x.odd >= 1.15 && x.odd <= 2.6);
+    if (!todos.length) return { erro: "Nenhum palpite de futebol com valor (EV+) e odd da 99play agora." };
+    const m = multiplaNaFaixa(todos);
+    if (!m) return { erro: "Não deu para chegar numa odd de 3,00 a 5,00 com os palpites de hoje." };
+    return { multipla: m, candidatos: todos.length, lidoEm: new Date().toISOString() };
+  });

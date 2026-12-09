@@ -348,3 +348,31 @@ export function lerCoberturasIA(texto: string, n: number, cobre: (id: number) =>
   }
   return out.length ? out : null;
 }
+
+/** Faixa da "Múltipla odd 3 a 5" do futebol (pedido do usuário). */
+export const ODD_MIN_3A5 = 3, ODD_MAX_3A5 = 5;
+
+/**
+ * Múltipla com odd total na faixa e a maior chance de acertar tudo (busca em feixe, um palpite por jogo, até 6
+ * pernas). Sem combinação na faixa, devolve null.
+ */
+export function multiplaNaFaixa<T extends Pick<CandidatoDia, "fixture" | "odd" | "chance">>(cands: T[], min = ODD_MIN_3A5, max = ODD_MAX_3A5, maxPernas = 6) {
+  const lista = [...cands].sort((a, b) => b.chance - a.chance);
+  type E = { pernas: T[]; odd: number; chance: number; ultimo: number };
+  let feixe: E[] = [{ pernas: [], odd: 1, chance: 1, ultimo: -1 }];
+  let melhor: E | null = null;
+  for (let n = 0; n < maxPernas && feixe.length; n++) {
+    const prox: E[] = [];
+    for (const e of feixe) for (let i = e.ultimo + 1; i < lista.length; i++) {
+      const c = lista[i]!;
+      if (e.pernas.some((p) => p.fixture === c.fixture)) continue;
+      const novo = { pernas: [...e.pernas, c], odd: e.odd * c.odd, chance: e.chance * c.chance / 100, ultimo: i };
+      const oddR = Math.round(novo.odd * 100) / 100;
+      if (oddR > max) continue;
+      if (oddR >= min) { if (novo.pernas.length >= 2 && (!melhor || novo.chance > melhor.chance + 1e-12)) melhor = novo; continue; }
+      prox.push(novo);
+    }
+    feixe = prox.sort((a, b) => b.chance * Math.log(b.odd) - a.chance * Math.log(a.odd)).slice(0, 400);
+  }
+  return melhor ? { pernas: melhor.pernas, odd: Math.round(melhor.odd * 100) / 100, chance: Math.round(melhor.chance * 1000) / 10 } : null;
+}

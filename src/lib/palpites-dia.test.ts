@@ -184,3 +184,18 @@ describe("cobertura da múltipla (odds de 1,80 a 2,20)", () => {
     expect(r).toEqual([{ pernas: [1, 4], motivo: "a" }, { pernas: [2, 3], motivo: "b" }]);
   });
 });
+
+import { multiplaNaFaixa } from "./palpites-dia";
+describe("múltipla odd 3 a 5", () => {
+  it("odd entre 3 e 5, um palpite por jogo, maior chance", () => {
+    const c = (fixture: number, odd: number, chance: number) => ({ fixture, odd, chance });
+    const m = multiplaNaFaixa([c(1, 1.5, 75), c(1, 1.9, 60), c(2, 1.6, 72), c(3, 1.45, 78), c(4, 2.1, 55), c(5, 1.3, 85)])!;
+    expect(m.odd).toBeGreaterThanOrEqual(3);
+    expect(m.odd).toBeLessThanOrEqual(5);
+    expect(new Set(m.pernas.map((p) => p.fixture)).size).toBe(m.pernas.length);
+    expect(m.chance).toBeCloseTo(m.pernas.reduce((s, p) => s * p.chance / 100, 1) * 100, 0);
+  });
+  it("sem combinação na faixa", () => {
+    expect(multiplaNaFaixa([{ fixture: 1, odd: 1.2, chance: 90 }, { fixture: 2, odd: 1.2, chance: 90 }])).toBeNull();
+  });
+});
