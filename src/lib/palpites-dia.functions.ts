@@ -414,6 +414,15 @@ async function atualizarPlacaresFut(palpites: PalpiteDia[], rows: { fixture_id: 
 }
 
 const cache3a5 = new Map<string, { expira: number; valor: Promise<import("./palpites-dia").CandidatoDia[]> }>();
+/** Mercados do app com odd da 99play (chance ≥55%), só futebol, 5 minutos em memória. */
+function baseFutebol3a5(data: string) {
+  const c = cache3a5.get(data);
+  if (c && c.expira > Date.now()) return c.valor;
+  const valor = candidatosDoDia(data, 55, false, true);
+  cache3a5.set(data, { expira: Date.now() + 5 * 60_000, valor });
+  valor.catch(() => cache3a5.delete(data));
+  return valor;
+}
 
 /**
  * Futebol "Múltipla odd 3 a 5" (pedido do usuário): junta os palpites de todos os lugares do app com odd real da
@@ -426,14 +435,7 @@ export const multiplaOdd3a5 = createServerFn({ method: "POST" })
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
   .handler(async ({ data }) => {
     const { multiplaNaFaixa, mercadoOddsAltas } = await import("./palpites-dia");
-    const c = cache3a5.get(data);
-    let base = c && c.expira > Date.now() ? c.valor : null;
-    if (!base) {
-      base = candidatosDoDia(data, 55, false, true);
-      cache3a5.set(data, { expira: Date.now() + 5 * 60_000, valor: base });
-      base.catch(() => cache3a5.delete(data));
-    }
-    const [normais, altas] = await Promise.all([base.catch(() => []), candidatosOddsAltas(data).catch(() => [])]);
+    const [normais, altas] = await Promise.all([baseFutebol3a5(data.data).catch(() => []), candidatosOddsAltas(data.data).catch(() => [])]);
     const vistos = new Set<string>();
     const todos = [
       ...normais.filter((x) => x.esporte === "futebol").map((x) => ({ ...x, origem: "Mercados do app" })),
@@ -444,4 +446,25 @@ export const multiplaOdd3a5 = createServerFn({ method: "POST" })
     const m = multiplaNaFaixa(todos);
     if (!m) return { erro: "Não deu para chegar numa odd de 3,00 a 5,00 com os palpites de hoje." };
     return { multipla: m, candidatos: todos.length, lidoEm: new Date().toISOString() };
+  });
+
+/**
+ * Futebol "Palpites que se repetem" (pedido do usuário): a parte do servidor — palpites de futebol das Certeiras do
+ * dia guardadas, da lista "Odds de 1,80 a 2,20" (EV+) e da "Múltipla odd 3 a 5". O resto (lista EV+, Cotações e
+ * mercados de 75%+/85%+ do card) é cruzado no navegador com os dados que a tela já tem.
+ */
+export const confluenciaFutebol = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { multiplaNaFaixa, mercadoOddsAltas } = await import("./palpites-dia");
+    const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", `dia4:${data.data}`).maybeSingle();
+    const certeiras = ((c?.resposta as unknown as { palpites?: PalpiteDia[] } | undefined)?.palpites ?? []).flatMap((p) => p.pernas).filter((x) => x.esporte === "futebol");
+    const altas = (await listaOddsAltas(data.data).catch(() => [])).filter((x) => x.esporte === "futebol" && x.ev > 0);
+    const normais = (await baseFutebol3a5(data.data).catch(() => [])).filter((x) => x.esporte === "futebol");
+    const todos = [...normais, ...(await candidatosOddsAltas(data.data).catch(() => [])).filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x))];
+    const vistos = new Set<string>();
+    const m3a5 = multiplaNaFaixa(todos.filter((x) => { const k = `${x.fixture}|${x.mercado}`; if (vistos.has(k)) return false; vistos.add(k); return x.ev > 0 && x.chance >= 55 && x.odd >= 1.15 && x.odd <= 2.6; }));
+    return { certeiras, oddsAltas: altas, tresACinco: m3a5?.pernas ?? [], lidoEm: new Date().toISOString() };
   });
