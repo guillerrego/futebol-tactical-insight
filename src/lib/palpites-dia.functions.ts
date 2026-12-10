@@ -461,12 +461,17 @@ export const confluenciaFutebol = createServerFn({ method: "POST" })
     const { multiplaNaFaixa, mercadoOddsAltas } = await import("./palpites-dia");
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", `dia4:${data.data}`).maybeSingle();
     const certeiras = ((c?.resposta as unknown as { palpites?: PalpiteDia[] } | undefined)?.palpites ?? []).flatMap((p) => p.pernas).filter((x) => x.esporte === "futebol");
-    const altas = (await listaOddsAltas(data.data).catch(() => [])).filter((x) => x.esporte === "futebol" && x.ev > 0);
-    const normais = (await baseFutebol3a5(data.data).catch(() => [])).filter((x) => x.esporte === "futebol");
-    const todos = [...normais, ...(await candidatosOddsAltas(data.data).catch(() => [])).filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x))];
+    // As fontes pesadas rodam juntas e com prazo de 20 s cada: o que não ficar pronto entra na próxima leitura
+    // (o cálculo continua e fica guardado), em vez de a seção inteira falhar e nada ser guardado para as estatísticas.
+    const comPrazo = <T,>(p: Promise<T[]>) => Promise.race([p.catch(() => [] as T[]), new Promise<T[]>((ok) => setTimeout(() => ok([]), 20_000))]);
+    const [altasTodas, normaisTodos, candAltas] = await Promise.all([comPrazo(listaOddsAltas(data.data)), comPrazo(baseFutebol3a5(data.data)), comPrazo(candidatosOddsAltas(data.data))]);
+    const altas = altasTodas.filter((x) => x.esporte === "futebol" && x.ev > 0);
+    const normais = normaisTodos.filter((x) => x.esporte === "futebol");
+    const todos = [...normais, ...candAltas.filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x))];
     const vistos = new Set<string>();
     const m3a5 = multiplaNaFaixa(todos.filter((x) => { const k = `${x.fixture}|${x.mercado}`; if (vistos.has(k)) return false; vistos.add(k); return x.ev > 0 && x.chance >= 55 && x.odd >= 1.15 && x.odd <= 2.6; }));
-    return { certeiras, oddsAltas: altas, tresACinco: m3a5?.pernas ?? [], lidoEm: new Date().toISOString() };
+    const completo = altasTodas.length > 0 || normaisTodos.length > 0;
+    return { certeiras, oddsAltas: altas, tresACinco: m3a5?.pernas ?? [], completo, lidoEm: new Date().toISOString() };
   });
 
 const ItemRepetido = z.object({ fixture: z.number().int().positive(), jogo: z.string().max(160), mercado: z.string().min(1).max(120), hora: z.string().max(40),

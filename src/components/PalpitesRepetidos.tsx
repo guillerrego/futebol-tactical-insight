@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,7 +17,9 @@ type JogoTela = Parameters<typeof candidatos99>[0][number] & { hora: string; pri
 /** Futebol: palpites que aparecem em mais de um lugar do app (onde o app tem mais confiança). */
 export function PalpitesRepetidos({ data, jogos, lista99, corrigir }: { data: string; jogos: JogoTela[]; lista99: Parameters<typeof candidatos99>[1]; corrigir: (p: number) => number }) {
   const ler = useServerFn(confluenciaFutebol);
-  const q = useQuery({ queryKey: ["confluencia", data], queryFn: () => ler({ data: { data } }), staleTime: 5 * 60_000, refetchInterval: 5 * 60_000 });
+  // Enquanto o servidor ainda está calculando (completo = false), pergunta de novo em 1 minuto.
+  const q = useQuery({ queryKey: ["confluencia", data], queryFn: () => ler({ data: { data } }), staleTime: 60_000,
+    refetchInterval: (qq) => (qq.state.data && !qq.state.data.completo ? 60_000 : 5 * 60_000), retry: 1 });
   const abertos = jogos.filter((j) => !j.placar && Date.parse(j.hora) > Date.now());
   const horaDe = new Map(abertos.map((j) => [j.id, j.hora]));
   const deEV = (o: OportunidadeEV): ItemConfluencia => ({ fixture: o.id, jogo: o.jogo, mercado: o.resultado, chance: o.prob, odd: o.odd, ev: o.ev, evento99: o.eventoId, ...(horaDe.get(o.id) ? { hora: horaDe.get(o.id)! } : {}) });
@@ -39,17 +41,22 @@ export function PalpitesRepetidos({ data, jogos, lista99, corrigir }: { data: st
   // Guarda os palpites antes dos jogos para as estatísticas (só quando a lista muda e depois de ler o servidor).
   const salvar = useServerFn(salvarRepetidos);
   const ultimo = useRef("");
-  const assinatura = q.isSuccess ? lista.map((p) => `${p.fixture}|${p.mercado}|${p.fontes.join(",")}`).join(";") : "";
+  // Guarda já com o que o navegador tem (EV+, Cotações, card) e de novo quando chegam as fontes do servidor.
+  const assinatura = q.isFetching && !q.data ? "" : lista.map((p) => `${p.fixture}|${p.mercado}|${p.fontes.join(",")}`).join(";");
+  const [guardados, setGuardados] = useState<number | null>(null);
   useEffect(() => {
     if (!assinatura || assinatura === ultimo.current) return;
     ultimo.current = assinatura;
     const itens = lista.filter((p) => p.hora && p.chance !== undefined).slice(0, 80).map((p) => ({ fixture: p.fixture, jogo: p.jogo, mercado: p.mercado, hora: p.hora!, chance: Math.round(p.chance! * 10) / 10,
       ...(p.odd ? { odd: p.odd } : {}), ...(p.ev !== undefined ? { ev: p.ev } : {}), fontes: p.fontes }));
-    if (itens.length) void salvar({ data: { data, itens } }).catch(() => { ultimo.current = ""; });
+    if (itens.length) void salvar({ data: { data, itens } }).then((r) => setGuardados(r.guardados)).catch(() => { ultimo.current = ""; });
   }, [assinatura]); // eslint-disable-line react-hooks/exhaustive-deps
   return <section className="mb-6 rounded-xl border-2 border-primary/60 bg-card p-4" aria-label="Palpites que se repetem">
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold text-foreground">🔁 Palpites que se repetem</h2>
       <Link to="/repetidos-estatisticas" className="text-xs text-accent underline">Estatísticas →</Link></div>
+    {guardados !== null && guardados > 0 && <p className="text-[11px] text-primary">✓ {guardados} palpite{guardados === 1 ? "" : "s"} de hoje guardado{guardados === 1 ? "" : "s"} para as estatísticas</p>}
+    {q.data && !q.data.completo && <p className="text-[11px] text-muted-foreground">Algumas fontes ainda estão sendo calculadas; a lista se completa sozinha em instantes.</p>}
+    {q.isError && <p className="text-[11px] text-muted-foreground">Não foi possível ler as Certeiras e as odds altas agora; a lista usa as outras fontes.</p>}
     <p className="text-xs text-muted-foreground">O mesmo palpite aparecendo em mais de um lugar do app (lista EV+, Cotações, Certeiras do dia, Odds 1,80–2,20, Múltipla 3 a 5 e mercados de 75%+ do card). Quanto mais lugares, mais o app confia. Só jogos que ainda não começaram.</p>
     {q.isLoading && <p className="mt-2 animate-pulse text-xs text-muted-foreground">Juntando os palpites de todos os lugares…</p>}
     {lista.length === 0 ? (!q.isLoading && <p className="mt-2 text-sm text-muted-foreground">Nenhum palpite aparece em mais de um lugar agora.</p>)
