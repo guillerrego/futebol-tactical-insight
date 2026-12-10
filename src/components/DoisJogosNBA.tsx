@@ -19,7 +19,6 @@ export function DoisJogosNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
   const [lista, setLista] = useState<Destaque2J[] | null>(null);
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const [erro, setErro] = useState("");
-  const [todos, setTodos] = useState(false);
   const [n, setN] = useState<JanelaNJ>(1);
   const abertos = jogos.filter((j) => j.casa.id && j.fora.id && !j.encerrado && j.casa.placar === undefined && Date.parse(j.hora) > Date.now());
 
@@ -39,7 +38,9 @@ export function DoisJogosNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
     finally { setProgresso(null); }
   }
 
-  const mostrar = (lista ?? []).slice(0, todos ? 60 : 12);
+  const porJogo = [...(lista ?? []).reduce((m, d) => m.set(d.eventoId, [...(m.get(d.eventoId) ?? []), d]), new Map<string, Destaque2J[]>())]
+    .map(([id, itens]) => ({ id, jogo: itens[0]!.jogo, hora: itens[0]!.hora, itens: [...itens].sort((a, b) => b.prob - a.prob) }))
+    .sort((a, b) => a.hora.localeCompare(b.hora));
   return <section className="mb-6 rounded-xl border border-border bg-card p-4" aria-label="Forma nos 2 últimos jogos">
     <h2 className="font-semibold text-foreground">🔥 Forma {n === 1 ? "no último jogo" : `nos últimos ${n} jogos`}</h2>
     <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">Usar os últimos
@@ -51,16 +52,18 @@ export function DoisJogosNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
         : <div className="mt-3 space-y-2"><Button onClick={() => void buscar()}>Ver os destaques</Button>{erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}</div>)
       : lista.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogador em alta (10%+ acima da média) com chance de 55% ou mais hoje.</p>
       : <>
-        <ul className="mt-2 divide-y divide-border">{mostrar.map((d) => <li key={`${d.eventoId}-${d.jogadorId}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+        {/* Separado por jogo (pedido do usuário), em ordem de horário; dentro do jogo, maior chance primeiro. */}
+        <div className="mt-2 space-y-3">{porJogo.map((g) => <div key={g.id} className="rounded-lg border border-border">
+          <p className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-1.5 text-sm"><strong className="text-foreground">{g.jogo}</strong><span className="text-xs text-muted-foreground">{hora(g.hora)} · {g.itens.length} jogador{g.itens.length === 1 ? "" : "es"}</span></p>
+          <ul className="divide-y divide-border px-3">{g.itens.map((d) => <li key={`${d.eventoId}-${d.jogadorId}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
           <div className="min-w-0">
             <p className="text-foreground"><strong>{d.jogador}</strong> <span className="text-xs text-muted-foreground">({d.time})</span> · <strong className="text-primary">{d.mercado}</strong></p>
             <p className="text-xs text-muted-foreground">{d.ultimos.length === 1 ? <>Último jogo: <strong className="text-foreground">{d.ultimos[0]}</strong></> : <>Últimos {d.ultimos.length}: <strong className="text-foreground">{d.ultimos.join(" · ")}</strong> (bateu {d.bateu} de {d.ultimos.length}, média {num(d.mediaUltimos)})</>} · média nesse mercado {num(d.mediaTemporada)} ({pct(d.destaque)}) · odd estimada {odd(d.oddEstimada)}</p>
             {d.temporada && <p className="text-[11px] text-foreground">Média na temporada ({d.temporada.jogos} jogos): <strong>{num(d.temporada.pts)}</strong> pts · <strong>{num(d.temporada.reb)}</strong> reb · <strong>{num(d.temporada.ast)}</strong> ast · <strong>{num(d.temporada.tres)}</strong> de 3 · {num(d.temporada.min)} min</p>}
-            <p className="text-[11px] text-muted-foreground">{d.jogo} · {hora(d.hora)}</p>
           </div>
           <span className="flex items-center gap-2"><Prob prob={d.prob} /><BotaoCupom sel={{ fixture_id: Number(d.eventoId), jogo: d.jogo, mercado: `${d.jogador} · ${d.mercado}`, probabilidade: Math.round(d.prob) }} /></span>
         </li>)}</ul>
-        {lista.length > 12 && <Button size="sm" variant="ghost" className="mt-1" onClick={() => setTodos(!todos)}>{todos ? "Mostrar menos" : `Ver todos (${lista.length})`}</Button>}
+        </div>)}</div>
         <p className="mt-2 text-xs text-muted-foreground">Poucos jogos é pouca amostra: boa fase pode ser sorte ou adversário fraco. Por isso a chance usa a temporada inteira e os últimos 10 jogos, não só os 2. Odds estimadas pela chance; confira a linha e a odd reais na 99play.</p>
         <Button size="sm" variant="outline" className="mt-2" onClick={() => void buscar()}>Atualizar</Button>
       </>}
