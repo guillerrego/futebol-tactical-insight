@@ -518,6 +518,7 @@ export const historicoRepetidos = createServerFn({ method: "GET" })
     const CHAVE = "rep-historico-v1";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
     if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: Item[] }[] };
+    await reconstruirRepetidos(supabaseAdmin).catch((e) => console.error("Reconstruir repetidos", e));
     const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "rep:%").order("chave", { ascending: false }).limit(120);
     const dias: { data: string; itens: Item[] }[] = [];
     for (const r of rows ?? []) {
@@ -531,3 +532,56 @@ export const historicoRepetidos = createServerFn({ method: "GET" })
     await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
     return out;
   });
+
+/** Primeiro dia dos "Palpites que se repetem". */
+const INICIO_REPETIDOS = "2026-12-09";
+
+/**
+ * Dias que já passaram são completados uma vez com o que ficou guardado ANTES dos jogos (pedido do usuário: o dia
+ * 09/12 ficou sem estatística porque a seção não chegou a guardar): palpites da lista EV+ (`ev-palpite:*`), pernas
+ * de futebol das Certeiras (`dia4:{dia}`) e mercados de 75%+/85%+ do card (análise pré-jogo nas `previsoes`).
+ * O que já estava guardado continua; só somam palpites e lugares que faltavam. Fica marcado `reconstruido`.
+ */
+async function reconstruirRepetidos(admin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]) {
+  const { palpitesRepetidos, lugaresDe } = await import("./confluencia");
+  const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  const dias: string[] = [];
+  for (let d = INICIO_REPETIDOS; d < hoje && dias.length < 60; d = new Date(Date.parse(`${d}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)) dias.push(d);
+  if (!dias.length) return;
+  const { data: guardados } = await admin.from("analises_futebol_cache").select("chave, resposta").in("chave", dias.map((d) => `rep:${d}`));
+  const existentes = new Map((guardados ?? []).map((r) => [r.chave.slice(4), r.resposta as unknown as { itens?: import("./confluencia").RepetidoGuardado[]; reconstruido?: boolean }]));
+  const faltam = dias.filter((d) => !existentes.get(d)?.reconstruido);
+  if (!faltam.length) return;
+  // Palpites EV+ guardados antes dos jogos (em páginas de 1000).
+  const ev: { id: number; data: string; hora: string; casa: string; fora: string; nome: string; prob: number; odd: number; ev: number }[] = [];
+  for (let inicio = 0; inicio < 100_000; inicio += 1000) {
+    const { data } = await admin.from("analises_futebol_cache").select("resposta").like("chave", "ev-palpite:%").order("chave").range(inicio, inicio + 999);
+    ev.push(...(data ?? []).map((r) => r.resposta as unknown as (typeof ev)[number]));
+    if (!data || data.length < 1000) break;
+  }
+  for (const dia of faltam) {
+    const { data: prev } = await admin.from("previsoes").select("fixture_id, hora, casa, fora, payload").eq("data", dia);
+    const jogos = (prev ?? []).filter((p) => p.hora);
+    const card = (min: number, max: number) => jogos.flatMap((j) => {
+      const pl = j.payload as { mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[] } | null;
+      return [...(pl?.principais ?? []), ...(pl?.mercados ?? [])].filter((m) => m.prob >= min && m.prob < max)
+        .map((m) => ({ fixture: j.fixture_id, jogo: `${j.casa} × ${j.fora}`, mercado: m.nome, hora: j.hora!, chance: m.prob }));
+    });
+    const { data: d4 } = await admin.from("analises_futebol_cache").select("resposta").eq("chave", `dia4:${dia}`).maybeSingle();
+    const certeiras = ((d4?.resposta as unknown as { palpites?: PalpiteDia[] } | null)?.palpites ?? []).flatMap((p) => p.pernas).filter((x) => x.esporte === "futebol")
+      .map((x) => ({ fixture: x.fixture, jogo: x.jogo, mercado: x.mercado, hora: x.hora, chance: x.chance, odd: x.odd, ev: x.ev }));
+    const listaEV = ev.filter((x) => x.data === dia).map((x) => ({ fixture: x.id, jogo: `${x.casa} × ${x.fora}`, mercado: x.nome, hora: x.hora, chance: x.prob, odd: x.odd, ev: x.ev }));
+    const novos = palpitesRepetidos([["Lista EV+", listaEV], ["Certeiras do dia", certeiras], ["Card 85%+", card(85, 101)], ["Card 75%+", card(75, 85)]])
+      .filter((p) => p.hora && p.chance !== undefined)
+      .map((p) => ({ fixture: p.fixture, jogo: p.jogo, mercado: p.mercado, hora: p.hora!, chance: Math.round(p.chance! * 10) / 10, ...(p.odd ? { odd: p.odd } : {}), ...(p.ev !== undefined ? { ev: p.ev } : {}), fontes: p.fontes as string[], lugares: lugaresDe(p.fontes) }));
+    // Junta com o que já estava guardado: o valor guardado vale; lugares novos somam.
+    const mapa = new Map((existentes.get(dia)?.itens ?? []).map((x) => [`${x.fixture}|${x.mercado}`, { ...x, fontes: [...x.fontes] }]));
+    for (const n of novos) {
+      const a = mapa.get(`${n.fixture}|${n.mercado}`);
+      if (!a) { mapa.set(`${n.fixture}|${n.mercado}`, n); continue; }
+      for (const f of n.fontes) if (!a.fontes.includes(f)) a.fontes.push(f);
+      a.lugares = lugaresDe(a.fontes);
+    }
+    await admin.from("analises_futebol_cache").upsert({ chave: `rep:${dia}`, resposta: { itens: [...mapa.values()], reconstruido: true } as unknown as Json, atualizado_em: new Date().toISOString() });
+  }
+}
