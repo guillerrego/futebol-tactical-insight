@@ -48,6 +48,7 @@ export async function carregarHistoricoCalculadora(): Promise<PalpiteCalculadora
   const [{ supabaseAdmin }, { totaisFinaisNBA }, { datasPlacarNBA }, { conferirCalculadora }] = await Promise.all([
     import("@/integrations/supabase/client.server"), import("./nba.server"), import("./nba-historico"), import("./nba-pontuacao"),
   ]);
+  await reconstruirCalculadoraNBA().catch((e) => console.error("Reconstruir calculadora", e));
   const lista: PalpiteCalculadoraNBA[] = [];
   for (let inicio = 0; inicio < 50_000; inicio += 1000) {
     const { data, error } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").like("chave", "nba-calc:%").order("chave").range(inicio, inicio + 999);
@@ -59,4 +60,46 @@ export async function carregarHistoricoCalculadora(): Promise<PalpiteCalculadora
   const totais: Record<string, number> = {};
   for (const d of datas) Object.assign(totais, await totaisFinaisNBA(d).catch(() => ({})));
   return lista.map((p) => (totais[p.id] === undefined ? p : conferirCalculadora(p, totais[p.id]!))).sort((a, b) => b.hora.localeCompare(a.hora));
+}
+
+/**
+ * Puxa para as estatísticas os jogos dos 2 dias anteriores que ficaram sem palpite guardado (pedido do usuário):
+ * refaz a calculadora com os placares de ANTES do jogo (mínimo, máximo, sofridos e variação) e a última linha da
+ * 99play lida antes do início (`fecha99-nba:{espnId}`, a mesma do CLV). O ritmo e a eficiência vêm das médias da
+ * temporada da ESPN, que já incluem esse jogo — por isso esses palpites ficam marcados `reconstruido`. Cada data
+ * é refeita uma vez (`nba-calc-reconstruido:{data}`).
+ */
+async function reconstruirCalculadoraNBA() {
+  const [{ supabaseAdmin }, { carregarNBA, pontuacaoTimesNBA }, { projecaoJogoNBA, palpiteCalculadora }] = await Promise.all([
+    import("@/integrations/supabase/client.server"), import("./nba.server"), import("./nba-pontuacao"),
+  ]);
+  const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  const dias = [1, 2].map((n) => new Date(Date.parse(`${hoje}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10));
+  for (const dia of dias) {
+    const marca = `nba-calc-reconstruido:${dia}`;
+    const { data: feito } = await supabaseAdmin.from("analises_futebol_cache").select("chave").eq("chave", marca).maybeSingle();
+    if (feito) continue;
+    const jogos = (await carregarNBA(dia)).filter((j) => j.encerrado && j.casa.id && j.fora.id);
+    if (!jogos.length) continue;
+    const chaves = jogos.map((j) => `nba-calc:${j.id}`);
+    const { data: existentes } = await supabaseAdmin.from("analises_futebol_cache").select("chave").in("chave", chaves);
+    const ja = new Set((existentes ?? []).map((r) => r.chave));
+    const faltam = jogos.filter((j) => !ja.has(`nba-calc:${j.id}`));
+    if (faltam.length) {
+      const inicio = faltam.map((j) => j.hora).sort()[0]!;
+      const times = await pontuacaoTimesNBA(inicio);
+      const { data: linhas } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", faltam.map((j) => `fecha99-nba:${j.id}`));
+      const linhaDe = new Map((linhas ?? []).map((r) => [r.chave.slice(12), (r.resposta as unknown as { total?: import("./odds-99play-nba").TotalNBA99 } | null)?.total]));
+      for (const j of faltam) {
+        const casa = times.find((x) => x.id === j.casa.id), fora = times.find((x) => x.id === j.fora.id);
+        const proj = casa && fora ? projecaoJogoNBA(casa, fora, times) : null;
+        if (!proj) continue;
+        const t = linhaDe.get(j.id);
+        const p = palpiteCalculadora({ id: j.id, data: dia, hora: j.hora, jogo: `${j.fora.nome} @ ${j.casa.nome}`, esperado: proj.total, desvio: proj.desvio },
+          t ? { linha: t.linha, mais: t.mais, menos: t.menos } : undefined, t?.variacoes ?? []);
+        await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: `nba-calc:${j.id}`, resposta: { ...p, reconstruido: true } as unknown as Json, atualizado_em: new Date().toISOString() });
+      }
+    }
+    await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: marca, resposta: { feito: true } as unknown as Json, atualizado_em: new Date().toISOString() });
+  }
 }
