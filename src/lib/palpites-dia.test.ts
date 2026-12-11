@@ -199,3 +199,12 @@ describe("múltipla odd 3 a 5", () => {
     expect(multiplaNaFaixa([{ fixture: 1, odd: 1.2, chance: 90 }, { fixture: 2, odd: 1.2, chance: 90 }])).toBeNull();
   });
 });
+
+import { lerEscolhaIA } from "./palpites-dia";
+describe("palpites da IA do dia", () => {
+  it("lê os ids válidos, sem repetir, no máximo 10", () => {
+    const r = lerEscolhaIA('ok {"palpites":[{"id":2,"confianca":"alta","motivo":"a"},{"id":2},{"id":99},{"id":3,"confianca":"x"}],"resumo":"r"}', 5)!;
+    expect(r.palpites).toEqual([{ id: 2, confianca: "alta", motivo: "a" }, { id: 3, confianca: "media", motivo: "" }]);
+    expect(lerEscolhaIA("nada", 5)).toBeNull();
+  });
+});

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Prob } from "@/components/Prob";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
+import { PalpitesIADia } from "@/components/PalpitesIADia";
 import { useCupom } from "@/lib/cupom";
 import { historicoPalpitesDia, palpitesDoDia, type PalpiteDiaConferido, type ResultadoDia } from "@/lib/palpites-dia.functions";
 import { resumoPalpitesDia } from "@/lib/palpites-dia";
@@ -43,6 +44,7 @@ export function PalpitesDoDia({ dataInicial }: { dataInicial?: string | undefine
       <label className="text-xs text-muted-foreground">Data <Input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} className="inline-block w-auto" /></label>
       {data !== hojeBRT() && <Button size="sm" variant="outline" onClick={() => setData(hojeBRT())}>Hoje</Button>}
     </div>
+    {userId && <PalpitesIADia data={data} />}
     {!userId ? <div className="space-y-2 text-center"><p className="text-sm text-muted-foreground">Entre na sua conta para ver as Certeiras do dia (usa as odds da 99play).</p><EntrarApostas /></div>
       : q.isLoading ? <p className="animate-pulse text-center text-sm text-muted-foreground">Cruzando futebol, NBA, confrontos diretos e odds da 99play… na primeira vez do dia pode levar até um minuto.</p>
       : q.isError ? <p className="text-center text-sm text-destructive">Não foi possível montar os palpites agora. Tente de novo em alguns minutos.</p>

@@ -377,3 +377,19 @@ export function multiplaNaFaixa<T extends Pick<CandidatoDia, "fixture" | "odd" |
   }
   return melhor ? { pernas: melhor.pernas, odd: Math.round(melhor.odd * 100) / 100, chance: Math.round(melhor.chance * 1000) / 10 } : null;
 }
+
+/** Lê a escolha da IA (palpites do dia): ids válidos, sem repetir, no máximo `max`. */
+export function lerEscolhaIA(texto: string, n: number, max = 10): { palpites: { id: number; confianca: "alta" | "media"; motivo: string }[]; resumo: string } | null {
+  const ini = texto.indexOf("{"), fim = texto.lastIndexOf("}");
+  if (ini < 0 || fim <= ini) return null;
+  let j: { palpites?: unknown; resumo?: unknown };
+  try { j = JSON.parse(texto.slice(ini, fim + 1)); } catch { return null; }
+  const vistos = new Set<number>();
+  const palpites = (Array.isArray(j.palpites) ? j.palpites as { id?: unknown; confianca?: unknown; motivo?: unknown }[] : []).flatMap((x) => {
+    const id = Number(x?.id);
+    if (!Number.isInteger(id) || id < 1 || id > n || vistos.has(id)) return [];
+    vistos.add(id);
+    return [{ id, confianca: x.confianca === "alta" ? "alta" as const : "media" as const, motivo: String(x.motivo ?? "").slice(0, 220) }];
+  }).slice(0, max);
+  return palpites.length ? { palpites, resumo: String(j.resumo ?? "").slice(0, 400) } : null;
+}
