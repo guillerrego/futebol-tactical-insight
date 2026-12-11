@@ -11,9 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcertosRouteImport } from './routes/acertos'
+import { Route as ApostasRouteImport } from './routes/apostas'
+import { Route as DesempenhoRouteImport } from './routes/desempenho'
+import { Route as DiaEstatisticasRouteImport } from './routes/dia-estatisticas'
 import { Route as JogosRouteImport } from './routes/jogos'
 import { Route as NbaRouteImport } from './routes/nba'
 import { Route as NbaAcertosRouteImport } from './routes/nba-acertos'
+import { Route as RepetidosEstatisticasRouteImport } from './routes/repetidos-estatisticas'
 import { Route as ApiAcertosRouteImport } from './routes/api/acertos'
 import { Route as ApiJogosRouteImport } from './routes/api/jogos'
 import { Route as ApiPublicJobsAtualizarJogosRouteImport } from './routes/api/public/jobs/atualizar-jogos'
@@ -26,6 +30,21 @@ const IndexRoute = IndexRouteImport.update({
 const AcertosRoute = AcertosRouteImport.update({
   id: '/acertos',
   path: '/acertos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApostasRoute = ApostasRouteImport.update({
+  id: '/apostas',
+  path: '/apostas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesempenhoRoute = DesempenhoRouteImport.update({
+  id: '/desempenho',
+  path: '/desempenho',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiaEstatisticasRoute = DiaEstatisticasRouteImport.update({
+  id: '/dia-estatisticas',
+  path: '/dia-estatisticas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JogosRoute = JogosRouteImport.update({
@@ -41,6 +60,11 @@ const NbaRoute = NbaRouteImport.update({
 const NbaAcertosRoute = NbaAcertosRouteImport.update({
   id: '/nba-acertos',
   path: '/nba-acertos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RepetidosEstatisticasRoute = RepetidosEstatisticasRouteImport.update({
+  id: '/repetidos-estatisticas',
+  path: '/repetidos-estatisticas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAcertosRoute = ApiAcertosRouteImport.update({
@@ -63,9 +87,13 @@ const ApiPublicJobsAtualizarJogosRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/acertos': typeof AcertosRoute
+  '/apostas': typeof ApostasRoute
+  '/desempenho': typeof DesempenhoRoute
+  '/dia-estatisticas': typeof DiaEstatisticasRoute
   '/jogos': typeof JogosRoute
   '/nba': typeof NbaRoute
   '/nba-acertos': typeof NbaAcertosRoute
+  '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
@@ -73,9 +101,13 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/acertos': typeof AcertosRoute
+  '/apostas': typeof ApostasRoute
+  '/desempenho': typeof DesempenhoRoute
+  '/dia-estatisticas': typeof DiaEstatisticasRoute
   '/jogos': typeof JogosRoute
   '/nba': typeof NbaRoute
   '/nba-acertos': typeof NbaAcertosRoute
+  '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
@@ -84,9 +116,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/acertos': typeof AcertosRoute
+  '/apostas': typeof ApostasRoute
+  '/desempenho': typeof DesempenhoRoute
+  '/dia-estatisticas': typeof DiaEstatisticasRoute
   '/jogos': typeof JogosRoute
   '/nba': typeof NbaRoute
   '/nba-acertos': typeof NbaAcertosRoute
+  '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
@@ -96,9 +132,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/acertos'
+    | '/apostas'
+    | '/desempenho'
+    | '/dia-estatisticas'
     | '/jogos'
     | '/nba'
     | '/nba-acertos'
+    | '/repetidos-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
@@ -106,9 +146,13 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/acertos'
+    | '/apostas'
+    | '/desempenho'
+    | '/dia-estatisticas'
     | '/jogos'
     | '/nba'
     | '/nba-acertos'
+    | '/repetidos-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
@@ -116,9 +160,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/acertos'
+    | '/apostas'
+    | '/desempenho'
+    | '/dia-estatisticas'
     | '/jogos'
     | '/nba'
     | '/nba-acertos'
+    | '/repetidos-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
@@ -127,9 +175,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcertosRoute: typeof AcertosRoute
+  ApostasRoute: typeof ApostasRoute
+  DesempenhoRoute: typeof DesempenhoRoute
+  DiaEstatisticasRoute: typeof DiaEstatisticasRoute
   JogosRoute: typeof JogosRoute
   NbaRoute: typeof NbaRoute
   NbaAcertosRoute: typeof NbaAcertosRoute
+  RepetidosEstatisticasRoute: typeof RepetidosEstatisticasRoute
   ApiAcertosRoute: typeof ApiAcertosRoute
   ApiJogosRoute: typeof ApiJogosRoute
   ApiPublicJobsAtualizarJogosRoute: typeof ApiPublicJobsAtualizarJogosRoute
@@ -151,6 +203,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AcertosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/apostas': {
+      id: '/apostas'
+      path: '/apostas'
+      fullPath: '/apostas'
+      preLoaderRoute: typeof ApostasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/desempenho': {
+      id: '/desempenho'
+      path: '/desempenho'
+      fullPath: '/desempenho'
+      preLoaderRoute: typeof DesempenhoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dia-estatisticas': {
+      id: '/dia-estatisticas'
+      path: '/dia-estatisticas'
+      fullPath: '/dia-estatisticas'
+      preLoaderRoute: typeof DiaEstatisticasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/jogos': {
       id: '/jogos'
       path: '/jogos'
@@ -170,6 +243,13 @@ declare module '@tanstack/react-router' {
       path: '/nba-acertos'
       fullPath: '/nba-acertos'
       preLoaderRoute: typeof NbaAcertosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/repetidos-estatisticas': {
+      id: '/repetidos-estatisticas'
+      path: '/repetidos-estatisticas'
+      fullPath: '/repetidos-estatisticas'
+      preLoaderRoute: typeof RepetidosEstatisticasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/acertos': {
@@ -199,9 +279,13 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcertosRoute: AcertosRoute,
+  ApostasRoute: ApostasRoute,
+  DesempenhoRoute: DesempenhoRoute,
+  DiaEstatisticasRoute: DiaEstatisticasRoute,
   JogosRoute: JogosRoute,
   NbaRoute: NbaRoute,
   NbaAcertosRoute: NbaAcertosRoute,
+  RepetidosEstatisticasRoute: RepetidosEstatisticasRoute,
   ApiAcertosRoute: ApiAcertosRoute,
   ApiJogosRoute: ApiJogosRoute,
   ApiPublicJobsAtualizarJogosRoute: ApiPublicJobsAtualizarJogosRoute,
