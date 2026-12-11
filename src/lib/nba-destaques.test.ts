@@ -11,7 +11,7 @@ const mercado = (jogadorId: string, estat: MercadoJogadorNBA["estat"], prob: num
   jogadorId, jogador: `J${jogadorId}`, time: "Time", estat, linha: 20, nome: `20+ ${estat === "pts" ? "pontos" : "rebotes"}`, prob,
   temporada: { acertos: 9, jogos: 10 }, ultimos: { acertos: 9, jogos: 10 }, media: 25, duvida: false, ajustes: [], setenta: {} as MercadoJogadorNBA["setenta"], ...extra,
 });
-const ctx = (over: Partial<ContextoTimeNBA> = {}): Record<string, ContextoTimeNBA> => ({ "1": { fator: { pts: 1.06, reb: 0.95, ast: 1, tres: 1 }, b2b: false, lavada: false, margem: 3, ...over } });
+const ctx = (over: Partial<ContextoTimeNBA> = {}): Record<string, ContextoTimeNBA> => ({ "1": { fator: { pts: 1.06, reb: 0.95, ast: 1, tres: 1, pr: 1, pa: 1, ra: 1, pra: 1 }, b2b: false, lavada: false, margem: 3, ...over } });
 const todos = Array.from({ length: 10 }, (_, i) => linha(i));
 
 describe("destaques dos jogadores da NBA", () => {

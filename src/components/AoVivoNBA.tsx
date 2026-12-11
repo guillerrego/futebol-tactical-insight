@@ -6,7 +6,7 @@ import { Prob } from "@/components/Prob";
 import { BotaoCupom } from "@/components/BotaoCupom";
 import { aoVivoNBA } from "@/lib/nba.functions";
 import { pontosPrevistos, type JogoNBA } from "@/lib/nba";
-import { chanceMaisAoVivo, melhoresLinhasAoVivo, oportunidadesAoVivoNBA, projecaoAoVivoNBA } from "@/lib/nba-intervalo";
+import { chanceMaisAoVivo, melhoresLinhasAoVivo, oportunidadesAoVivoNBA, projecaoAoVivoNBA, type JogoAoVivoNBA } from "@/lib/nba-intervalo";
 import { useServerFn } from "@tanstack/react-start";
 import { buscarTotaisNBA99, linhasAoVivoNBA99 } from "@/lib/odds-99play-nba.functions";
 import { linkEvento99, mesmoTime } from "@/lib/odds-99play";
@@ -15,6 +15,7 @@ import { oddMinimaNBA } from "@/lib/nba-valor";
 
 const d1 = (n: number) => n.toFixed(1).replace(".", ",");
 const numero = (v: string) => Number(v.replace(",", "."));
+const sucessoAoVivo = (r: unknown): r is JogoAoVivoNBA => typeof r === "object" && r !== null && "casa" in r && "fora" in r && "minutos" in r && "periodo" in r;
 
 /** Análise ao vivo / intervalo de um jogo em andamento: ritmo, aproveitamento, projeção e melhores linhas. */
 export function AoVivoNBA({ j }: { j: JogoNBA }) {
@@ -33,7 +34,7 @@ export function AoVivoNBA({ j }: { j: JogoNBA }) {
   if (j.encerrado || j.casa.placar === undefined) return null;
   if (!aberto) return <div className="mt-3 border-t border-border pt-3 text-center"><Button size="sm" variant="outline" onClick={() => setAberto(true)}>Análise ao vivo / intervalo</Button></div>;
   const r = q.data;
-  const ao = r && !("erro" in r) ? r : null;
+  const ao = sucessoAoVivo(r) ? r : null;
   const p = ao ? projecaoAoVivoNBA(ao, { casa: pontosPrevistos(j, "casa"), fora: pontosPrevistos(j, "fora") }) : null;
   const jogo = `${j.fora.nome} @ ${j.casa.nome}`;
   const melhores = p ? melhoresLinhasAoVivo(p) : [];

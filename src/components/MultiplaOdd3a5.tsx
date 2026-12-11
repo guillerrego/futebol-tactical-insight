@@ -18,7 +18,7 @@ export function MultiplaOdd3a5({ data }: { data: string }) {
   const m = useMutation({ mutationFn: () => montar({ data: { data } }) });
   const cupom = useCupom();
   const navegar = useNavigate();
-  const r = m.data && "multipla" in m.data ? m.data : null;
+  const r = m.data && "multipla" in m.data && m.data.multipla ? { multipla: m.data.multipla, candidatos: m.data.candidatos } : null;
   return <section className="mb-6 rounded-xl border-2 border-accent/50 bg-card p-4" aria-label="Múltipla odd 3 a 5">
     <h2 className="font-semibold text-foreground">🎯 Múltipla odd 3 a 5</h2>
     <p className="text-xs text-muted-foreground">Junta os palpites de todos os lugares do app (mercados do jogo, lista EV+, Cotações, Certeiras e Odds 1,80–2,20, com escanteios pelo campeonato), só os com valor (EV+) e chance de 55% ou mais, e monta a múltipla de odd total entre 3,00 e 5,00 com a maior chance de acertar tudo, um palpite por jogo.</p>

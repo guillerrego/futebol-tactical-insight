@@ -16,7 +16,7 @@ export type PernaMultiplaNBA = {
 };
 export type MultiplaNBA = { data: string; criadaEm: string; pernas: PernaMultiplaNBA[]; chance: number; oddJusta: number; oddEstimada: number };
 export type PernaConferidaNBA = PernaMultiplaNBA & { valor?: number; ok?: boolean; devolucao?: boolean };
-export type MultiplaConferidaNBA = MultiplaNBA & { pernas: PernaConferidaNBA[]; id: string; ok?: boolean; devolucao?: boolean };
+export type MultiplaConferidaNBA = Omit<MultiplaNBA, "pernas"> & { pernas: PernaConferidaNBA[]; id: string; ok?: boolean; devolucao?: boolean };
 
 const duas = (n: number) => Math.round(n * 100) / 100;
 export const oddJustaNBA = (prob: number) => duas(100 / prob);

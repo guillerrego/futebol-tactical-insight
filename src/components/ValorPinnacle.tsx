@@ -17,6 +17,7 @@ export function ValorPinnacle({ esporte, data }: { esporte: "futebol" | "nba"; d
   const q = useQuery({ queryKey: ["valor-pinnacle", data], queryFn: () => ler({ data: { data } }), enabled: !!userId, staleTime: 10 * 60_000, refetchInterval: 15 * 60_000 });
   const r = q.data && "lista" in q.data ? q.data : null;
   const lista = (r?.lista ?? []).filter((x) => x.esporte === esporte);
+  const avisos = r?.avisos ?? [];
   return <section className="mb-6 rounded-xl border-2 border-primary bg-card p-4" aria-label="Valor pela Pinnacle">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="font-semibold text-foreground">💎 Valor pela Pinnacle</h2>
@@ -28,7 +29,7 @@ export function ValorPinnacle({ esporte, data }: { esporte: "futebol" | "nba"; d
       : q.isError ? <p role="alert" className="mt-2 text-sm text-destructive">Não foi possível comparar agora. Tente de novo mais tarde.</p>
       : q.data && "semChave" in q.data ? <p className="mt-2 text-sm text-muted-foreground">Falta a chave da The Odds API: crie a conta grátis em the-odds-api.com e guarde a chave nos Secrets do Lovable com o nome <strong>ODDS_API_KEY</strong>.</p>
       : r && <>
-        {r.avisos.length > 0 && <p className="mt-2 text-xs text-amber-500">{r.avisos.join(" ")}</p>}
+        {avisos.length > 0 && <p className="mt-2 text-xs text-amber-500">{avisos.join(" ")}</p>}
         {lista.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhuma odd da 99play 5%+ acima da Pinnacle agora ({r.comparados} mercados comparados nos dois esportes).</p>
           : <ul className="mt-2 divide-y divide-border">{lista.map((x) => <li key={`${x.fixture}-${x.mercado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <div className="min-w-0">

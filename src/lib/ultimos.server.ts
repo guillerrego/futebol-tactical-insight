@@ -17,11 +17,15 @@ type Api = (path: string) => Promise<{ response: any[] }>;
 export async function salvarResultados(admin: Admin, fixtures: any[], todasLigas = false) {
   const rows = fixtures
     .filter((f) => (todasLigas || ligaCoberta(IDS, f.league)) && ["FT", "AET", "PEN"].includes(f.fixture.status.short) && f.goals.home !== null)
-    .map((f) => ({
-      fixture_id: f.fixture.id, data: String(f.fixture.date).slice(0, 10), liga: f.league.name,
-      casa_id: f.teams.home.id, casa: f.teams.home.name, fora_id: f.teams.away.id, fora: f.teams.away.name,
-      gols_casa: golsNoventa(f).home, gols_fora: golsNoventa(f).away,
-    }));
+    .flatMap((f) => {
+      const gols = golsNoventa(f);
+      if (gols.home === null || gols.away === null) return [];
+      return [{
+        fixture_id: f.fixture.id, data: String(f.fixture.date).slice(0, 10), liga: f.league.name,
+        casa_id: f.teams.home.id, casa: f.teams.home.name, fora_id: f.teams.away.id, fora: f.teams.away.name,
+        gols_casa: gols.home, gols_fora: gols.away,
+      }];
+    });
   if (rows.length) {
     const { error } = await admin.from("resultados").upsert(rows);
     if (error) console.error("Erro ao salvar resultados", error.message);

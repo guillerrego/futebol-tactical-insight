@@ -169,7 +169,7 @@ describe("contexto do jogo", () => {
     const boxes: BoxscoreCompactoNBA[] = jogos.map((l) => ({ id: l.jogo, hora: l.hora, times: { "1": [{ id: "10", nome: "T", linha: l }] } }));
     const js = jogadoresDoTime(boxes, "1", "Hawks");
     const ult = { "1": ["12", "11", "10", "9", "8"] };
-    const fator = { pts: 1.06, reb: 1, ast: 1, tres: 1 };
+    const fator = { pts: 1.06, reb: 1, ast: 1, tres: 1, pr: 1, pa: 1, ra: 1, pra: 1 };
     const com = mercadosJogadoresNBA(js, [], ult, { "1": { fator, b2b: false, lavada: false, margem: 0 } }).find((m) => m.estat === "pts");
     expect(com?.linha).toBe(20);
     expect(com?.ajustes.some((a) => a.includes("adversário cede +6%"))).toBe(true);

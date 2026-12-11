@@ -6,7 +6,7 @@ import type { Json } from "@/integrations/supabase/types";
 import type { PalpiteDia } from "./palpites-dia";
 
 export type ResultadoDia = "ganhou" | "perdeu" | "anulada" | null;
-export type PalpiteDiaConferido = PalpiteDia & { resultado: ResultadoDia; pernas: (PalpiteDia["pernas"][number] & { resultado: ResultadoDia })[] };
+export type PalpiteDiaConferido = Omit<PalpiteDia, "pernas"> & { resultado: ResultadoDia; pernas: (PalpiteDia["pernas"][number] & { resultado: ResultadoDia })[] };
 
 const hojeBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
@@ -497,12 +497,16 @@ export const salvarRepetidos = createServerFn({ method: "POST" })
     const jogos = new Map((rows ?? []).map((r) => [r.fixture_id, r]));
     const validos = data.itens.flatMap((x) => {
       const j = jogos.get(x.fixture);
-      if (!j || !(Date.parse(j.hora) > Date.now()) || lugaresDe(x.fontes) < 2) return [];
+      if (!j?.hora || !(Date.parse(j.hora) > Date.now()) || lugaresDe(x.fontes) < 2) return [];
       const pl = j.payload as { mercados?: { nome: string }[]; mercadosTodos?: { nome: string }[]; principais?: { nome: string }[] } | null;
       const nomes = new Set([...(pl?.mercados ?? []), ...(pl?.mercadosTodos ?? []), ...(pl?.principais ?? [])].map((m) => m.nome));
       const conhecido = nomes.has(x.mercado) || [`Vitória ${j.casa}`, `Vitória ${j.fora}`, "Empate", `${j.casa} ou empate`, `${j.fora} ou empate`].includes(x.mercado)
         || /^Escanteios: (Mais|Menos) de \d+(\.\d+)?$/.test(x.mercado) || /^(.+): (Mais|Menos) de \d+(\.\d+)? gols$/.test(x.mercado) || / marca( 2\+)?$| não marca$/.test(x.mercado);
-      return conhecido ? [{ ...x, jogo: `${j.casa} × ${j.fora}`, hora: j.hora, lugares: lugaresDe(x.fontes) }] : [];
+      return conhecido ? [{
+        fixture: x.fixture, jogo: `${j.casa} × ${j.fora}`, mercado: x.mercado, hora: j.hora, chance: x.chance,
+        ...(x.odd === undefined ? {} : { odd: x.odd }), ...(x.ev === undefined ? {} : { ev: x.ev }),
+        fontes: x.fontes, lugares: lugaresDe(x.fontes),
+      }] : [];
     });
     if (!validos.length) return { ok: true, guardados: 0 };
     const chave = `rep:${data.data}`;

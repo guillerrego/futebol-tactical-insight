@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ajusteDeRisco, alertasJogoNBA, oddMinimaNBA, valorNBA } from "./nba-valor";
 
-const fator = { pts: 1, reb: 1, ast: 1, tres: 1 };
+const fator = { pts: 1, reb: 1, ast: 1, tres: 1, pr: 1, pa: 1, ra: 1, pra: 1 };
 
 describe("valor da NBA", () => {
   it("mistura a chance do app com a da casa e calcula o EV", () => {

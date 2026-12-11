@@ -56,6 +56,8 @@ describe("calculadora de pontos da partida", () => {
     expect(chanceMaisNBA(228, 18, 228.5)).toBeCloseTo(48.9, 0);
   });
   it("sem dados de ritmo não calcula", () => {
-    expect(projecaoJogoNBA({ ...time("a", 100, 110, 110), estilo: undefined } as PontuacaoTimeNBA, time("b", 100, 110, 110), [])).toBeNull();
+    const semEstilo = time("a", 100, 110, 110);
+    delete semEstilo.estilo;
+    expect(projecaoJogoNBA(semEstilo, time("b", 100, 110, 110), [])).toBeNull();
   });
 });
