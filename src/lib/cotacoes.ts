@@ -1,5 +1,6 @@
 // Cotações do futebol numa faixa de odd (1,45 a 1,65): aposta num jogo só e dupla com dois jogos.
 // Usa os mercados do app com odd real da 99play e a chance já ajustada pela odd da casa.
+import { temValor } from "./ev-minimo";
 import type { OportunidadeEV } from "./odds-99play";
 
 export const ODD_MIN_COTACAO = 1.45;
@@ -13,7 +14,7 @@ const naFaixa = (odd: number) => odd >= ODD_MIN_COTACAO - 1e-9 && odd <= ODD_MAX
 /** Jogo único: seleções com odd na faixa, chance alta, uma por jogo, da maior chance para a menor. */
 export function cotacoesSimples(cands: OportunidadeEV[], limite = 3): OportunidadeEV[] {
   const vistos = new Set<number>();
-  return cands.filter((c) => naFaixa(c.odd) && c.prob >= PROB_MIN_COTACAO && c.ev > 0)
+  return cands.filter((c) => naFaixa(c.odd) && c.prob >= PROB_MIN_COTACAO && temValor(c.ev))
     .sort((a, b) => b.prob - a.prob || b.ev - a.ev)
     .filter((c) => !vistos.has(c.id) && (vistos.add(c.id), true))
     .slice(0, limite);
@@ -33,7 +34,7 @@ export function cotacoesDupla(cands: OportunidadeEV[], limite = 2): DuplaCotacao
     if (!naFaixa(odd)) continue;
     const prob = Math.round(a.prob * b.prob / 10) / 10;
     const ev = Math.round((prob / 100 * odd - 1) * 100);
-    if (ev <= 0) continue; // só EV+ (pedido do usuário)
+    if (!temValor(ev)) continue; // só com valor (EV ≥ 5%, pedido do usuário)
     duplas.push({ pernas: [a, b], odd, prob, ev });
   }
   // As melhores duplas sem repetir jogo entre elas.

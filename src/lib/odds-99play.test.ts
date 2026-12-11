@@ -39,9 +39,15 @@ describe("EV+", () => {
     expect(r.map((x) => [x.resultado, x.ev])).toEqual([["Menos de 4.5 gols", 8], ["Vitória Benfica", 7]]);
     expect(r.every((x) => x.eventoId === 1)).toBe(true);
   });
-  it("inclui chance ajustada de 70% e descarta 69%", () => {
+  it("inclui chance ajustada de 70% e descarta 69%; exige EV de 5% ou mais", () => {
+    // Odd 1,55 para o Benfica: ~72% × 1,55 = EV +11%.
+    const l2 = [lerEvento99({ ...ev, markets: [{ name: "1x2", odds: [{ label: "Viktoria Plzen", price: 5.5 }, { label: "Empate", price: 4.5 }, { label: "Benfica", price: 1.55 }] }] })!];
     const j = (id: number, p: number) => ({ id, casa: "Plzen", fora: "Benfica", percent: { casa: 0, empate: 0, fora: p } });
-    expect(oportunidadesEV([j(1, 73), j(2, 72)], lista).map((x) => x.prob)).toEqual([70]);
+    expect(oportunidadesEV([j(1, 73), j(2, 71)], l2).every((x) => x.prob >= 70 && x.ev >= 5)).toBe(true);
+    expect(oportunidadesEV([j(1, 79)], l2).length).toBe(1);
+    expect(oportunidadesEV([j(1, 79)], l2)[0]!.ev).toBeGreaterThanOrEqual(5);
+    // Com a odd 1,45, 70% dá EV de ~1%: fica de fora.
+    expect(oportunidadesEV([j(1, 73)], lista)).toEqual([]);
   });
 });
 

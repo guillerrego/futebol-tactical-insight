@@ -1,3 +1,4 @@
+import { temValor } from "@/lib/ev-minimo";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -21,7 +22,7 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
   const { userId } = useContaApostas();
   const ler = useServerFn(oddsAltas);
   const q = useQuery({ queryKey: ["odds-altas", data, userId], queryFn: () => ler({ data: { data } }), enabled: aberto && !!userId, refetchInterval: 5 * 60_000 });
-  const lista = (q.data?.lista ?? []).filter((x) => x.esporte === esporte && (!soValor || x.ev > 0));
+  const lista = (q.data?.lista ?? []).filter((x) => x.esporte === esporte && (!soValor || temValor(x.ev)));
   const multipla = multiplaEscanteios(lista);
   const cupom = useCupom();
   const navegar = useNavigate();
@@ -42,7 +43,7 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
       : q.isLoading ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Procurando odds altas… pode levar até um minuto.</p>
       : q.isError ? <p className="mt-2 text-sm text-destructive">Não foi possível procurar agora. Tente de novo.</p>
       : <>
-        <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={soValor} onChange={(e) => { setSoValor(e.target.checked); ia.reset(); cob.reset(); }} /> Só as que têm valor (EV+)</label>
+        <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={soValor} onChange={(e) => { setSoValor(e.target.checked); ia.reset(); cob.reset(); }} /> Só as com valor (EV de 5% ou mais)</label>
         {esporte === "futebol" && lista.length > 0 && <CaixaIA pedir={() => ia.mutate()} carregando={ia.isPending} erro={ia.isError ? "Não foi possível falar com a IA agora." : ia.data && "erro" in ia.data ? ia.data.erro : null} resp={respIA} />}
         {multipla && <div className="mt-3 rounded-lg border-2 border-primary bg-primary/10 p-3">
           <h3 className="text-sm font-semibold text-foreground">Múltipla de 3 · 2 escanteios + 1 dupla chance</h3>
@@ -72,7 +73,7 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
             </div>
             <span className="flex items-center gap-2">
               <span className="flex flex-col items-end"><Prob prob={Math.round(x.chance)} /><span className="text-[11px] text-muted-foreground">precisa de {Math.round(100 / x.odd)}%</span></span>
-              <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${x.ev > 0 ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>{x.ev > 0 ? `EV +${x.ev}%` : "sem valor"}</span>
+              <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${temValor(x.ev) ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>{x.ev > 0 ? `EV +${x.ev}%` : "sem valor"}</span>
               {x.evento99 && <a href={linkEvento99(x.evento99)} target="_blank" rel="noreferrer" className="text-xs text-accent underline">99play ↗</a>}
               <BotaoCupom sel={{ fixture_id: x.fixture, jogo: x.jogo, mercado: x.mercado, probabilidade: Math.round(x.chance) }} />
             </span>

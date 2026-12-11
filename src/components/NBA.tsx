@@ -1,3 +1,4 @@
+import { temValor } from "@/lib/ev-minimo";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -75,7 +76,7 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
   const porTime = t.data && "totais" in t.data ? oportunidadesPontosTimeNBA(jogos, t.data.totais) : [];
   // Na tela só as linhas EV+ (pedido do usuário); o histórico continua guardando todas as de 70%+.
   const cal = useCalibracao();
-  const ev = <T extends { prob: number; odd: number }>(xs: T[]) => xs.filter((o) => valorNBA(cal.corrigir("nbaTotais", o.prob), o.odd).ev > 0);
+  const ev = <T extends { prob: number; odd: number }>(xs: T[]) => xs.filter((o) => temValor(valorNBA(cal.corrigir("nbaTotais", o.prob), o.odd).ev));
   const listaEV = ev(lista), porTimeEV = ev(porTime);
   const gravar = useServerFn(registrarPalpitesNBA);
   const assinatura = lista.map((o) => `${o.id}:${o.resultado}`).join("|");

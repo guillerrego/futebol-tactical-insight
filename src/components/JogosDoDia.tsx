@@ -188,7 +188,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
         {(() => { const evs = evAtuais; return (
           <section aria-label="Oportunidades EV+" className="mb-6 rounded-2xl border-2 border-primary bg-primary/10 p-4">
             <div className="flex items-center justify-between gap-2"><h2 className="font-display text-xl uppercase">Oportunidades EV+ · 99play</h2><Button size="sm" variant="outline" onClick={atualizarEV} disabled={!userId || !times99.length || atualizandoEV || odds99.isFetching}><RefreshCw className={atualizandoEV || odds99.isFetching ? "animate-spin" : ""} />Atualizar</Button></div>
-            <p className="text-xs text-muted-foreground">Todos os mercados com odd na 99play · Chance ajustada com a odd da casa, de pelo menos 70% · Chance estimada × odd da 99play acima de 1 · Sem garantia de retorno</p>
+            <p className="text-xs text-muted-foreground">Todos os mercados com odd na 99play · Chance ajustada com a odd da casa, de pelo menos 70% · EV (chance × odd − 1) de 5% ou mais · Sem garantia de retorno</p>
             {erroEV && <p role="alert" className="mt-2 text-sm text-destructive">{erroEV}</p>}
             {carregandoConta ? <p className="mt-2 text-sm text-muted-foreground">Conferindo sua conta…</p> : !userId ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para consultar as oportunidades EV+ da 99play.</p><EntrarApostas /></div> : evs.length ? <div className="mt-4 divide-y-2 divide-primary/30">{evPorJogo.map((grupo) => <article key={grupo.id} aria-label={grupo.oportunidades[0]?.jogo} className="py-4 first:pt-0 last:pb-0">
               <header className="mb-2">

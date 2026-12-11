@@ -1,3 +1,4 @@
+import { temValor } from "./ev-minimo";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -172,7 +173,7 @@ export const palpiteIAOddsAltas = createServerFn({ method: "POST" })
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { multiplaEscanteios, lerRespostaIA } = await import("./palpites-dia");
-      const completa = (await listaOddsAltas(data.data)).filter((x) => x.esporte === "futebol" && (!data.soValor || x.ev > 0));
+      const completa = (await listaOddsAltas(data.data)).filter((x) => x.esporte === "futebol" && (!data.soValor || temValor(x.ev)));
       // A múltipla é a mesma da tela (montada com a lista inteira); as pernas dela sempre vão para a IA.
       const multipla = multiplaEscanteios(completa);
       const lista = [...new Set([...(multipla?.pernas ?? []), ...completa.slice(0, 15)])];
@@ -324,7 +325,7 @@ export const coberturaIAOddsAltas = createServerFn({ method: "POST" })
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { multiplaEscanteios, mercadoOddsAltas, cobrePerna, lerCoberturasIA } = await import("./palpites-dia");
-      const completa = (await listaOddsAltas(data.data)).filter((x) => x.esporte === "futebol" && (!data.soValor || x.ev > 0));
+      const completa = (await listaOddsAltas(data.data)).filter((x) => x.esporte === "futebol" && (!data.soValor || temValor(x.ev)));
       const principal = multiplaEscanteios(completa);
       if (!principal) return { erro: "O app não montou a múltipla de 3 agora, então não há o que cobrir." };
       const nomePerna = (p: { jogo: string; mercado: string }) => `${p.mercado} (${p.jogo})`;
@@ -441,7 +442,7 @@ export const multiplaOdd3a5 = createServerFn({ method: "POST" })
       ...normais.filter((x) => x.esporte === "futebol").map((x) => ({ ...x, origem: "Mercados do app" })),
       ...altas.filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x)).map((x) => ({ ...x, origem: "Odds 1,80–2,20" })),
     ].filter((x) => { const k = `${x.fixture}|${x.mercado}`; if (vistos.has(k)) return false; vistos.add(k); return true; })
-      .filter((x) => x.ev > 0 && x.chance >= 55 && x.odd >= 1.15 && x.odd <= 2.6);
+      .filter((x) => temValor(x.ev) && x.chance >= 55 && x.odd >= 1.15 && x.odd <= 2.6);
     if (!todos.length) return { erro: "Nenhum palpite de futebol com valor (EV+) e odd da 99play agora." };
     const m = multiplaNaFaixa(todos);
     if (!m) return { erro: "Não deu para chegar numa odd de 3,00 a 5,00 com os palpites de hoje." };
@@ -465,11 +466,11 @@ export const confluenciaFutebol = createServerFn({ method: "POST" })
     // (o cálculo continua e fica guardado), em vez de a seção inteira falhar e nada ser guardado para as estatísticas.
     const comPrazo = <T,>(p: Promise<T[]>) => Promise.race([p.catch(() => [] as T[]), new Promise<T[]>((ok) => setTimeout(() => ok([]), 20_000))]);
     const [altasTodas, normaisTodos, candAltas] = await Promise.all([comPrazo(listaOddsAltas(data.data)), comPrazo(baseFutebol3a5(data.data)), comPrazo(candidatosOddsAltas(data.data))]);
-    const altas = altasTodas.filter((x) => x.esporte === "futebol" && x.ev > 0);
+    const altas = altasTodas.filter((x) => x.esporte === "futebol" && temValor(x.ev));
     const normais = normaisTodos.filter((x) => x.esporte === "futebol");
     const todos = [...normais, ...candAltas.filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x))];
     const vistos = new Set<string>();
-    const m3a5 = multiplaNaFaixa(todos.filter((x) => { const k = `${x.fixture}|${x.mercado}`; if (vistos.has(k)) return false; vistos.add(k); return x.ev > 0 && x.chance >= 55 && x.odd >= 1.15 && x.odd <= 2.6; }));
+    const m3a5 = multiplaNaFaixa(todos.filter((x) => { const k = `${x.fixture}|${x.mercado}`; if (vistos.has(k)) return false; vistos.add(k); return temValor(x.ev) && x.chance >= 55 && x.odd >= 1.15 && x.odd <= 2.6; }));
     const completo = altasTodas.length > 0 || normaisTodos.length > 0;
     return { certeiras, oddsAltas: altas, tresACinco: m3a5?.pernas ?? [], completo, lidoEm: new Date().toISOString() };
   });

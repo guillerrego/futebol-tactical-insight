@@ -1,3 +1,4 @@
+import { temValor } from "./ev-minimo";
 import { mesmoTime } from "./odds-99play";
 import type { TotalNBA99 } from "./odds-99play-nba";
 import { valorNBA } from "./nba-valor";
@@ -164,7 +165,7 @@ export function oportunidadesAoVivoNBA(p: ProjecaoAoVivoNBA, t: TotalNBA99, mini
       for (const [sentido, prob, odd] of [["mais", pm, l.mais], ["menos", Math.round((100 - pm) * 10) / 10, l.menos]] as const) {
         if (prob < minimo || !(odd > 1)) continue;
         const v = valorNBA(prob, odd);
-        if (v.ev <= 0) continue;
+        if (!temValor(v.ev)) continue; // EV ≥ 5% (pedido do usuário)
         const palavra = minusculo ? sentido : sentido === "mais" ? "Mais" : "Menos";
         out.push({ mercado: `${prefixo}${palavra} de ${l.linha} pontos`, linha: l.linha, sentido, prob, odd, ev: v.ev, chanceAjustada: v.chance });
       }

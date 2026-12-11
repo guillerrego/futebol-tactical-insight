@@ -1,4 +1,5 @@
 /** Odds lidas da 99play; não alteram recomendações nem apostas. Chaves de mercados usam {C} (mandante) e {F} (visitante). */
+import { temValor } from "./ev-minimo";
 export type Odd99 = { eventoId: number; casa: string; fora: string; um: number; empate: number; dois: number; mercados?: Record<string, number>;
   /** Mesmos mercados com a leitura rígida de escanteios/cartões/1º tempo — usada só nas "Odds acima de 2". */
   mercadosEstritos?: Record<string, number> };
@@ -131,7 +132,7 @@ export const chanceDaCasa = (odd: number) => 100 / odd / 1.05;
 export const chanceAjustada = (prob: number, odd: number) => Math.round(PESO_APP_EV * prob + (1 - PESO_APP_EV) * chanceDaCasa(odd));
 /** EV+ = chance estimada × odd da 99play − 1 acima de zero, em todos os mercados com odd na 99play. */
 export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[], corrigir?: (prob: number) => number): OportunidadeEV[] {
-  return candidatos99(jogos, lista, corrigir).filter((x) => x.prob >= PROB_MINIMA_EV && x.ev > 0).sort((a, b) => b.ev - a.ev);
+  return candidatos99(jogos, lista, corrigir).filter((x) => x.prob >= PROB_MINIMA_EV && temValor(x.ev)).sort((a, b) => b.ev - a.ev);
 }
 
 /** Todos os mercados do app com odd na 99play, já com a chance ajustada pela odd da casa (sem cortes de chance ou EV). */

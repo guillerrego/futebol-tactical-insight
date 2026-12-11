@@ -1,3 +1,4 @@
+import { temValor } from "@/lib/ev-minimo";
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ export function VariacoesNBA({ jogos, totais }: { jogos: JogoNBA[]; totais: Tota
   const comparacoes = agora ? compararVariacoesNBA(jogos, totais, agora) : [];
   const palpites = palpitesVariacoesNBA(comparacoes);
   const cal = useCalibracao();
-  const comVisiveis = comparacoes.map((c) => ({ c, linhas: c.linhas.filter((l) => l.elegivel && valorNBA(cal.corrigir("nbaTotais", l.prob), l.odd).ev > 0) })).filter((x) => x.linhas.length > 0);
+  const comVisiveis = comparacoes.map((c) => ({ c, linhas: c.linhas.filter((l) => l.elegivel && temValor(valorNBA(cal.corrigir("nbaTotais", l.prob), l.odd).ev)) })).filter((x) => x.linhas.length > 0);
   const assinatura = JSON.stringify(palpites);
   useEffect(() => {
     if (!palpites.length) return;

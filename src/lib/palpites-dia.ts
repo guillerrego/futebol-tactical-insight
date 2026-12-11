@@ -1,6 +1,7 @@
 // "4 do dia": 2 simples e 2 múltiplas (2 ou 3 pernas), odd total entre 1,45 e 1,65, futebol e NBA juntos,
 // com as maiores chances de bater. Chance = modelo do app + confrontos diretos + correção pelo histórico +
 // mistura com a chance da casa. Só mercados com odd real da 99play. Regras puras.
+import { temValor } from "./ev-minimo";
 import { acertou } from "./acertos";
 import { chanceCasa, chanceHandicap, chanceMais, chanceMaisTime, type JogoNBA } from "./nba";
 import { valorNBA } from "./nba-valor";
@@ -173,7 +174,7 @@ export function montarPalpitesDia(cands: CandidatoDia[], existentes: PalpiteDia[
   const out = [...existentes];
   const usados = new Set(out.flatMap((p) => p.pernas.map((x) => `${x.esporte}:${x.fixture}`)));
   const chave = (c: CandidatoDia) => `${c.esporte}:${c.fixture}`;
-  const simples = cands.filter((c) => naFaixa(c.odd) && c.chance >= CHANCE_SIMPLES_DIA && c.ev > 0).sort((a, b) => b.chance - a.chance);
+  const simples = cands.filter((c) => naFaixa(c.odd) && c.chance >= CHANCE_SIMPLES_DIA && temValor(c.ev)).sort((a, b) => b.chance - a.chance);
   while (out.filter((p) => p.tipo === "simples").length < 2) {
     const c = simples.find((x) => !usados.has(chave(x)));
     if (!c) break;
@@ -184,7 +185,7 @@ export function montarPalpitesDia(cands: CandidatoDia[], existentes: PalpiteDia[
     // A melhor perna de cada jogo livre (as 25 de maior chance), para não explodir as combinações.
     const porJogo = new Map<string, CandidatoDia>();
     for (const c of cands) {
-      if (usados.has(chave(c)) || c.odd < ODD_PERNA_MIN || c.odd > ODD_PERNA_MAX || c.chance < CHANCE_PERNA_DIA || c.ev <= 0) continue;
+      if (usados.has(chave(c)) || c.odd < ODD_PERNA_MIN || c.odd > ODD_PERNA_MAX || c.chance < CHANCE_PERNA_DIA || !temValor(c.ev)) continue;
       const a = porJogo.get(chave(c));
       if (!a || c.chance > a.chance) porJogo.set(chave(c), c);
     }
