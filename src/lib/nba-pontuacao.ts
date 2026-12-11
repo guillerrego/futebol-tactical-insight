@@ -4,7 +4,9 @@ import type { PartidaRecenteNBA } from "./nba-historico";
 export type JogoMarca = { pontos: number; adversario: string; casa: boolean; hora: string };
 export type PontuacaoTimeNBA = { id: string; nome: string; sigla: string; logo?: string; jogos: number; media: number; menor: JogoMarca | null; maior: JogoMarca | null; estilo?: EstiloTimeNBA;
   /** Pontos sofridos por jogo e o total dos jogos (marcados + sofridos): média, menor, maior e desvio-padrão. */
-  sofridos?: number; totais?: { media: number; menor: number; maior: number; desvio: number } };
+  sofridos?: number; totais?: { media: number; menor: number; maior: number; desvio: number };
+  /** Desvio-padrão dos pontos marcados. */
+  desvioFeitos?: number };
 
 /** Médias por jogo da ESPN usadas para o jeito de jogar. */
 export type StatsTimeNBA = { fga: number; fta: number; oreb: number; tov: number; pts: number; tpa: number };
@@ -16,13 +18,15 @@ export type NivelNBA = "alto" | "médio" | "baixo";
 export type EstiloTimeNBA = { posses: number; ritmo: NivelNBA; pontos100: number; eficiencia: NivelNBA; tres: number; chuteDe3: NivelNBA };
 
 /** Menor e maior número de pontos marcados (o jogo mais recente em caso de empate) e a média. */
-export function pontuacaoDoTime(partidas: PartidaRecenteNBA[]): Pick<PontuacaoTimeNBA, "jogos" | "media" | "menor" | "maior" | "sofridos" | "totais"> {
+export function pontuacaoDoTime(partidas: PartidaRecenteNBA[]): Pick<PontuacaoTimeNBA, "jogos" | "media" | "menor" | "maior" | "sofridos" | "totais" | "desvioFeitos"> {
   if (!partidas.length) return { jogos: 0, media: 0, menor: null, maior: null };
   const tot = partidas.map((p) => p.feitos + p.sofridos);
   const mt = tot.reduce((s, x) => s + x, 0) / tot.length;
   const desvio = tot.length > 1 ? Math.sqrt(tot.reduce((s, x) => s + (x - mt) ** 2, 0) / (tot.length - 1)) : 0;
   const r1 = (n: number) => Math.round(n * 10) / 10;
-  const extra = { sofridos: r1(partidas.reduce((s, p) => s + p.sofridos, 0) / partidas.length), totais: { media: r1(mt), menor: Math.min(...tot), maior: Math.max(...tot), desvio: r1(desvio) } };
+  const mf = partidas.reduce((s, p) => s + p.feitos, 0) / partidas.length;
+  const desvioFeitos = partidas.length > 1 ? Math.sqrt(partidas.reduce((s, p) => s + (p.feitos - mf) ** 2, 0) / (partidas.length - 1)) : 0;
+  const extra = { sofridos: r1(partidas.reduce((s, p) => s + p.sofridos, 0) / partidas.length), totais: { media: r1(mt), menor: Math.min(...tot), maior: Math.max(...tot), desvio: r1(desvio) }, desvioFeitos: r1(desvioFeitos) };
   const marca = (p: PartidaRecenteNBA): JogoMarca => ({ pontos: p.feitos, adversario: p.adversario, casa: p.casa, hora: p.hora });
   // partidas vêm do mais recente para o mais antigo: o primeiro encontrado é o mais recente.
   const menor = partidas.reduce((a, p) => (p.feitos < a.feitos ? p : a));
@@ -78,7 +82,27 @@ export type ProjecaoJogoNBA = {
   /** Desvio estimado pelo maior − menor total de cada time ÷ 4 e pelo desvio real dos totais. */
   desvioFaixa: number; desvioReal: number;
   linhas: { linha: number; mais: number; menos: number }[];
+  /** Pontos de cada time: variação usada e chance de mais/menos em linhas em volta do esperado (e a da casa). */
+  casa: PontosTimeProjecao; fora: PontosTimeProjecao;
 };
+export type PontosTimeProjecao = { pontos: number; desvio: number; linhas: { linha: number; mais: number; menos: number }[] };
+export const DESVIO_PADRAO_TIME_NBA = 12;
+
+/**
+ * Variação dos pontos de um time: média entre o desvio real dos pontos marcados e (maior − menor) ÷ 4, entre 9 e
+ * 16 (12 sem dados, o típico de um time na NBA).
+ */
+export function desvioTimeNBA(t: PontuacaoTimeNBA) {
+  const xs = [t.desvioFeitos, t.menor && t.maior && t.jogos >= 5 ? (t.maior.pontos - t.menor.pontos) / 4 : undefined].filter((x): x is number => x !== undefined && x > 0);
+  return Math.min(16, Math.max(9, xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : DESVIO_PADRAO_TIME_NBA));
+}
+
+/** Linhas de pontos de um time em volta do esperado (±6, de 3 em 3) mais a da casa, com chance de mais e menos. */
+export function linhasTimeNBA(pontos: number, desvio: number, linhaCasa?: number) {
+  const base = Math.round(pontos) + 0.5;
+  return [...new Set([-6, -3, 0, 3, 6].map((d) => base + d).concat(linhaCasa !== undefined && Number.isFinite(linhaCasa) ? [linhaCasa] : []))].sort((a, b) => a - b)
+    .map((linha) => { const mais = chanceMaisNBA(pontos, desvio, linha); return { linha, mais, menos: Number.isInteger(linha) ? Math.round(normal((linha - 0.5 - pontos) / desvio) * 1000) / 10 : Math.round((100 - mais) * 10) / 10 }; });
+}
 
 /** Chance de passar de uma linha (x,5 ou inteira; inteira: só "mais" estrito, o empate fica de fora). */
 export function chanceMaisNBA(total: number, desvio: number, linha: number) {
@@ -91,7 +115,7 @@ export function chanceMaisNBA(total: number, desvio: number, linha: number) {
  * posses × ataque dele × defesa do adversário ÷ média da liga ÷ 100 (± metade da vantagem de casa); desvio = média
  * entre (maior − menor total) ÷ 4 e o desvio real dos totais dos dois times, entre 14 e 24 (18 sem dados).
  */
-export function projecaoJogoNBA(casa: PontuacaoTimeNBA, fora: PontuacaoTimeNBA, liga: PontuacaoTimeNBA[], linhaCasa?: number): ProjecaoJogoNBA | null {
+export function projecaoJogoNBA(casa: PontuacaoTimeNBA, fora: PontuacaoTimeNBA, liga: PontuacaoTimeNBA[], linhaCasa?: number, linhaTimeCasa?: number, linhaTimeFora?: number): ProjecaoJogoNBA | null {
   const ec = casa.estilo, ef = fora.estilo;
   if (!ec || !ef || casa.sofridos === undefined || fora.sofridos === undefined) return null;
   const defesa = (t: PontuacaoTimeNBA) => (t.sofridos! / t.estilo!.posses) * 100;
@@ -110,7 +134,10 @@ export function projecaoJogoNBA(casa: PontuacaoTimeNBA, fora: PontuacaoTimeNBA, 
   const base = Math.round(total) + 0.5;
   const linhas = [...new Set([-12, -8, -4, 0, 4, 8, 12].map((d) => base + d).concat(linhaCasa !== undefined && Number.isFinite(linhaCasa) ? [linhaCasa] : []))].sort((a, b) => a - b)
     .map((linha) => { const mais = chanceMaisNBA(total, desvio, linha); return { linha, mais, menos: r1(Number.isInteger(linha) ? (normal((linha - 0.5 - total) / desvio) * 100) : 100 - mais) }; });
-  return { posses: r1(posses), pontosCasa: r1(pontosCasa), pontosFora: r1(pontosFora), total: r1(total), desvio: r1(desvio), desvioFaixa: r1(desvioFaixa), desvioReal: r1(desvioReal), linhas };
+  const dc = desvioTimeNBA(casa), df = desvioTimeNBA(fora);
+  return { posses: r1(posses), pontosCasa: r1(pontosCasa), pontosFora: r1(pontosFora), total: r1(total), desvio: r1(desvio), desvioFaixa: r1(desvioFaixa), desvioReal: r1(desvioReal), linhas,
+    casa: { pontos: r1(pontosCasa), desvio: r1(dc), linhas: linhasTimeNBA(pontosCasa, dc, linhaTimeCasa) },
+    fora: { pontos: r1(pontosFora), desvio: r1(df), linhas: linhasTimeNBA(pontosFora, df, linhaTimeFora) } };
 }
 
 // ---------- Acerto da calculadora (pedido do usuário) ----------

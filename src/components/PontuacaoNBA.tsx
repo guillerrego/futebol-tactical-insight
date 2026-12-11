@@ -57,10 +57,12 @@ export function PontuacaoNBA({ data }: { data: string }) {
 /** Calculadora: total esperado pelo ritmo e pela eficiência dos dois times e a chance de cada linha (curva normal). */
 function Calculadora({ times }: { times: PontuacaoTimeNBA[] }) {
   const [casaId, setCasa] = useState(""), [foraId, setFora] = useState(""), [linha, setLinha] = useState("");
+  const [linhaC, setLinhaC] = useState(""), [linhaF, setLinhaF] = useState("");
+  const lc = Number.parseFloat(linhaC.replace(",", ".")), lf = Number.parseFloat(linhaF.replace(",", "."));
   const ordenados = [...times].sort((a, b) => a.nome.localeCompare(b.nome));
   const casa = times.find((t) => t.id === casaId), fora = times.find((t) => t.id === foraId);
   const l = Number.parseFloat(linha.replace(",", "."));
-  const p = casa && fora && casa.id !== fora.id ? projecaoJogoNBA(casa, fora, times, Number.isFinite(l) ? l : undefined) : null;
+  const p = casa && fora && casa.id !== fora.id ? projecaoJogoNBA(casa, fora, times, Number.isFinite(l) ? l : undefined, Number.isFinite(lc) ? lc : undefined, Number.isFinite(lf) ? lf : undefined) : null;
   const sel = "w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground";
   return <section className="rounded-xl border-2 border-primary/50 bg-card p-4" aria-label="Calculadora de pontos da partida">
     <h2 className="font-semibold text-foreground">🧮 Calculadora de pontos da partida</h2>
@@ -83,6 +85,26 @@ function Calculadora({ times }: { times: PontuacaoTimeNBA[] }) {
           <td className="py-1.5 pr-3 text-foreground">{num(x.linha)}{Number.isFinite(l) && x.linha === l ? " · da casa" : ""}</td>
           <td className="pr-3 text-right"><Prob prob={x.mais} /></td><td className="text-right"><Prob prob={x.menos} /></td></tr>)}</tbody>
       </table></div>
+      <div className="mt-3 border-t border-border pt-3">
+        <h3 className="text-sm font-semibold text-foreground">Pontos de cada time</h3>
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="text-xs text-muted-foreground">Linha da casa para {casa.nome} (opcional)<input inputMode="decimal" placeholder={`ex.: ${num(Math.round(p.casa.pontos) + 0.5)}`} value={linhaC} onChange={(e) => setLinhaC(e.target.value)} className={sel} /></label>
+          <label className="text-xs text-muted-foreground">Linha da casa para {fora.nome} (opcional)<input inputMode="decimal" placeholder={`ex.: ${num(Math.round(p.fora.pontos) + 0.5)}`} value={linhaF} onChange={(e) => setLinhaF(e.target.value)} className={sel} /></label>
+        </div>
+        <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {([[casa, p.casa, lc], [fora, p.fora, lf]] as const).map(([t, x, lcasa]) => <div key={t.id} className="rounded-lg border border-border p-2">
+            <p className="text-foreground"><strong>{t.nome}</strong>: <strong className="text-primary">{num(x.pontos)}</strong> pontos esperados <span className="text-xs text-muted-foreground">(±{num(x.desvio)})</span></p>
+            {t.menor && t.maior && <p className="text-[11px] text-muted-foreground">Na temporada: menor {t.menor.pontos}, maior {t.maior.pontos}, média {num(t.media)}</p>}
+            <table className="mt-1 w-full text-left text-sm">
+              <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-2">Linha</th><th className="pr-2 text-right">Mais de</th><th className="text-right">Menos de</th></tr></thead>
+              <tbody>{x.linhas.map((y) => <tr key={y.linha} className={`border-t border-border ${Number.isFinite(lcasa) && y.linha === lcasa ? "bg-primary/10 font-semibold" : ""}`}>
+                <td className="py-1 pr-2 text-foreground">{num(y.linha)}{Number.isFinite(lcasa) && y.linha === lcasa ? " · da casa" : ""}</td>
+                <td className="pr-2 text-right"><Prob prob={y.mais} /></td><td className="text-right"><Prob prob={y.menos} /></td></tr>)}</tbody>
+            </table>
+          </div>)}
+        </div>
+        <p className="mt-1 text-[11px] text-muted-foreground">Variação de cada time = média do quanto os pontos dele costumam variar e de (maior − menor pontuação) ÷ 4, entre 9 e 16 pontos.</p>
+      </div>
       <p className="text-[11px] text-muted-foreground">Conta com a temporada inteira e não vê desfalques, jogo em dias seguidos nem risco de lavada — o total da aba "Jogos e pontos" ajusta isso. Use as duas juntas: quando concordam, o palpite é mais firme.</p>
     </div>}
   </section>;

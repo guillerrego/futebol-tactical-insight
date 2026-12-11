@@ -90,3 +90,15 @@ describe("maior chance de mais e de menos", () => {
     expect(r.melhorMais!.chance).toBeGreaterThan(65);
   });
 });
+
+import { desvioTimeNBA, linhasTimeNBA } from "./nba-pontuacao";
+describe("pontos de cada time na calculadora", () => {
+  it("variação do time entre 9 e 16 e linhas em volta do esperado", () => {
+    expect(desvioTimeNBA({ id: "a", nome: "A", sigla: "A", jogos: 0, media: 0, menor: null, maior: null })).toBe(12);
+    const l = linhasTimeNBA(114.3, 12, 110.5);
+    expect(l.map((x) => x.linha)).toEqual([108.5, 110.5, 111.5, 114.5, 117.5, 120.5]);
+    const x = l.find((y) => y.linha === 110.5)!;
+    expect(x.mais).toBeGreaterThan(60);
+    expect(x.mais + x.menos).toBeCloseTo(100, 0);
+  });
+});
