@@ -107,6 +107,10 @@ function JogosDaCalculadora({ data }: { data: string }) {
         <div className="min-w-0"><p className="text-foreground"><strong>{p.jogo}</strong></p>
           <p className="text-xs text-muted-foreground">Total esperado <strong className="text-foreground">{num(p.esperado)}</strong> (±{num(p.desvio)}){p.linha !== undefined ? <> · linha da 99play {num(p.linha)} → <strong className="text-foreground">{p.lado === "mais" ? "Mais" : "Menos"} de {num(p.linha)}</strong>{p.odd ? ` @ ${p.odd.toFixed(2).replace(".", ",")}` : ""}</> : " · sem linha da 99play ainda"}</p></div>
         {p.chance !== undefined && <Prob prob={p.chance} />}
+        {p.chanceMais !== undefined && p.chanceMenos !== undefined && <div className="w-full text-xs">
+          <p className="text-muted-foreground">Na linha {num(p.linha!)}: <span className={p.chanceMais >= p.chanceMenos ? "font-bold text-primary" : ""}>Mais {num(p.chanceMais)}%</span> · <span className={p.chanceMenos > p.chanceMais ? "font-bold text-primary" : ""}>Menos {num(p.chanceMenos)}%</span></p>
+          {(p.melhorMais || p.melhorMenos) && <p className="text-foreground">Maior chance (odd 1,40+): {p.melhorMais && <><strong>Mais de {num(p.melhorMais.linha)}</strong> {num(p.melhorMais.chance)}% @ {p.melhorMais.odd.toFixed(2).replace(".", ",")}</>}{p.melhorMais && p.melhorMenos && " · "}{p.melhorMenos && <><strong>Menos de {num(p.melhorMenos.linha)}</strong> {num(p.melhorMenos.chance)}% @ {p.melhorMenos.odd.toFixed(2).replace(".", ",")}</>}</p>}
+        </div>}
       </li>)}</ul>}
   </section>;
 }

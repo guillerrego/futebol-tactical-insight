@@ -116,15 +116,35 @@ export function projecaoJogoNBA(casa: PontuacaoTimeNBA, fora: PontuacaoTimeNBA, 
 // ---------- Acerto da calculadora (pedido do usuário) ----------
 /** Palpite da calculadora guardado antes do jogo: total esperado e o lado indicado na linha principal da 99play. */
 export type PalpiteCalculadoraNBA = { id: string; data: string; hora: string; jogo: string; esperado: number; desvio: number;
-  linha?: number; lado?: "mais" | "menos"; chance?: number; odd?: number };
+  linha?: number; lado?: "mais" | "menos"; chance?: number; odd?: number;
+  /** Chance de mais e de menos na linha principal. */
+  chanceMais?: number; chanceMenos?: number;
+  /** Entre as linhas da 99play (principal e alternativas) com odd 1,40+, a de maior chance de cada lado. */
+  melhorMais?: LinhaChance; melhorMenos?: LinhaChance };
+export type LinhaChance = { linha: number; chance: number; odd: number };
+export const ODD_MIN_MELHOR_LINHA = 1.4;
+
+/** A linha de maior chance de cada lado, só com odd 1,40 ou mais (abaixo disso a odd não paga o risco). */
+export function melhoresLinhas(esperado: number, desvio: number, linhas: { linha: number; mais: number; menos: number }[]) {
+  let melhorMais: LinhaChance | undefined, melhorMenos: LinhaChance | undefined;
+  for (const l of linhas) {
+    if (Number.isInteger(l.linha)) continue;
+    const mais = chanceMaisNBA(esperado, desvio, l.linha), menos = Math.round((100 - mais) * 10) / 10;
+    if (l.mais >= ODD_MIN_MELHOR_LINHA && (!melhorMais || mais > melhorMais.chance)) melhorMais = { linha: l.linha, chance: mais, odd: l.mais };
+    if (l.menos >= ODD_MIN_MELHOR_LINHA && (!melhorMenos || menos > melhorMenos.chance)) melhorMenos = { linha: l.linha, chance: menos, odd: l.menos };
+  }
+  return { ...(melhorMais ? { melhorMais } : {}), ...(melhorMenos ? { melhorMenos } : {}) };
+}
 export type PalpiteCalculadoraConferido = PalpiteCalculadoraNBA & { total?: number; ok?: boolean; devolucao?: boolean };
 
 /** Lado indicado: o de maior chance na linha da casa, com a odd desse lado. */
-export function palpiteCalculadora(base: Omit<PalpiteCalculadoraNBA, "linha" | "lado" | "chance" | "odd">, linha?: { linha: number; mais: number; menos: number }): PalpiteCalculadoraNBA {
+export function palpiteCalculadora(base: Omit<PalpiteCalculadoraNBA, "linha" | "lado" | "chance" | "odd" | "chanceMais" | "chanceMenos" | "melhorMais" | "melhorMenos">,
+  linha?: { linha: number; mais: number; menos: number }, variacoes: { linha: number; mais: number; menos: number }[] = []): PalpiteCalculadoraNBA {
   if (!linha) return base;
-  const mais = chanceMaisNBA(base.esperado, base.desvio, linha.linha);
+  const mais = chanceMaisNBA(base.esperado, base.desvio, linha.linha), menos = Math.round((100 - mais) * 10) / 10;
   const lado = mais >= 50 ? "mais" : "menos";
-  return { ...base, linha: linha.linha, lado, chance: lado === "mais" ? mais : Math.round((100 - mais) * 10) / 10, odd: lado === "mais" ? linha.mais : linha.menos };
+  return { ...base, linha: linha.linha, lado, chance: lado === "mais" ? mais : menos, odd: lado === "mais" ? linha.mais : linha.menos,
+    chanceMais: mais, chanceMenos: menos, ...melhoresLinhas(base.esperado, base.desvio, [linha, ...variacoes]) };
 }
 
 export function conferirCalculadora(p: PalpiteCalculadoraNBA, total: number): PalpiteCalculadoraConferido {

@@ -80,3 +80,13 @@ describe("acerto da calculadora", () => {
     expect(r.todos).toMatchObject({ palpites: 2, acertos: 1, lucro: -0.1 });
   });
 });
+
+import { melhoresLinhas } from "./nba-pontuacao";
+describe("maior chance de mais e de menos", () => {
+  it("escolhe a linha de maior chance de cada lado com odd 1,40+", () => {
+    const r = melhoresLinhas(230, 18, [{ linha: 226.5, mais: 1.9, menos: 1.9 }, { linha: 216.5, mais: 1.3, menos: 3.2 }, { linha: 220.5, mais: 1.45, menos: 2.6 }, { linha: 240.5, mais: 2.8, menos: 1.42 }]);
+    expect(r.melhorMais!.linha).toBe(220.5); // 216,5 tem mais chance, mas odd 1,30
+    expect(r.melhorMenos!.linha).toBe(240.5);
+    expect(r.melhorMais!.chance).toBeGreaterThan(65);
+  });
+});
