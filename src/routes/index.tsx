@@ -32,6 +32,7 @@ function Index() {
         <header className="mb-6 text-center">
           <p className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</p>
           <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-7xl">Jogos de hoje</h1>
+          <Link to="/desempenho" className="mt-3 inline-block rounded-md border border-primary/50 px-3 py-1 text-sm font-semibold text-primary hover:bg-primary/10">📊 O que está dando lucro →</Link>
         </header>
         <div className="mx-auto mb-8 grid max-w-2xl grid-cols-4 gap-1 rounded-xl border border-border bg-card p-1">
           <div role="tablist" aria-label="Esporte" className="col-span-3 grid grid-cols-3 gap-1">

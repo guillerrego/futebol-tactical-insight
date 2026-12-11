@@ -1,27 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { apostasDoPeriodo, balançoApostas, desempenhoPor, tipoMercado, type Aposta } from "./apostas";
-const a = (mercado: string, status: string, odd = 2) => ({ mercado, status, odd, unidades: 1, unidade_centavos: 2222, pernas: null }) as any;
-describe("desempenho", () => {
-  it("reinicia em 26/11/2026 à meia-noite de Brasília sem apagar o histórico", () => {
-    const historico = [
-      { ...a("Mais de 1.5 gols", "ganhou"), criado_em: "2026-11-26T02:59:59Z" },
-      { ...a("Mais de 1.5 gols", "perdeu"), criado_em: "2026-11-26T03:00:00Z" },
-    ] as Aposta[];
-    const periodo = apostasDoPeriodo(historico, "2026-11-26T03:00:00Z");
-    expect(periodo).toHaveLength(1);
-    expect(balançoApostas(periodo)).toMatchObject({ perdas: 2222, ganhos: 0, lucro: -2222 });
-    expect(desempenhoPor(periodo, tipoMercado)[0]).toMatchObject({ apostas: 1, ganhou: 0, perdeu: 1 });
-    expect(historico).toHaveLength(2);
-    expect(apostasDoPeriodo(historico, null)).toHaveLength(2);
-    expect(balançoApostas(apostasDoPeriodo(historico.slice(0, 1), "2026-11-26T03:00:00Z"))).toMatchObject({ apostado: 0, lucro: 0 });
+import { linhaDesempenho, ordenarDesempenho, semHistorico } from "./desempenho";
+
+const it_ = (ok: boolean | null, odd = 1.8, prob = 60) => ({ ok, odd, prob });
+describe("painel de desempenho", () => {
+  it("acerto, lucro, ROI e veredito", () => {
+    const l = linhaDesempenho("A", "futebol", [...Array.from({ length: 20 }, () => it_(true)), ...Array.from({ length: 15 }, () => it_(false)), it_(null)]);
+    expect(l).toMatchObject({ resolvidos: 35, acertos: 20, acerto: 57.1, chanceMedia: 60, lucro: 1, roi: 2.9, veredito: "lucro" });
+    expect(linhaDesempenho("B", "nba", [it_(true), it_(false)]).veredito).toBe("pouca-amostra");
+    expect(linhaDesempenho("C", "nba", Array.from({ length: 40 }, (_, i) => it_(i % 3 === 0))).veredito).toBe("prejuizo");
+    expect(linhaDesempenho("D", "futebol", Array.from({ length: 40 }, () => ({ ok: true, prob: 80 }))).veredito).toBe("sem-odd");
   });
-  it("agrupa tipos de mercado sem nomes de times", () => {
-    expect(tipoMercado(a("Mais de 1.5 gols", "ganhou"))).toBe("Mais de gols");
-    expect(tipoMercado(a("Benfica marca", "ganhou"))).toBe("Time marca / não marca");
-    expect(tipoMercado({ mercado: "x", pernas: [] } as any)).toBe("Múltipla");
-  });
-  it("soma lucro e acerto, ignorando pendentes", () => {
-    const [l] = desempenhoPor([a("Mais de 1.5 gols", "ganhou"), a("Mais de 2.5 gols", "perdeu"), a("Mais de 0.5 gols", "pendente")], tipoMercado);
-    expect(l).toMatchObject({ apostas: 2, ganhou: 1, perdeu: 1, acerto: 50, lucro: 0, roi: 0 });
+  it("ordem: lucro, pouca amostra, prejuízo, sem histórico", () => {
+    const lucro = linhaDesempenho("L", "futebol", Array.from({ length: 40 }, () => it_(true)));
+    const perde = linhaDesempenho("P", "futebol", Array.from({ length: 40 }, () => it_(false)));
+    const pouca = linhaDesempenho("X", "futebol", [it_(true)]);
+    expect(ordenarDesempenho([semHistorico("S", "futebol", ""), perde, pouca, lucro]).map((l) => l.secao)).toEqual(["L", "X", "P", "S"]);
   });
 });

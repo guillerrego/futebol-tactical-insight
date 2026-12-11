@@ -29,7 +29,7 @@ export function acertou(nome: string, casa: string, fora: string, gc: number, gf
   return null;
 }
 
-export type Palpite = { nome: string; prob: number };
+export type Palpite = { nome: string; prob: number; odd?: number };
 export type JogoAvaliado = { casa: string; fora: string; gc: number; gf: number; palpites: Palpite[]; previsto?: { min: number; max: number } | null };
 
 export function resumoAcertos(jogos: JogoAvaliado[]) {

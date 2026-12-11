@@ -1,7 +1,7 @@
 import { INICIO_ESTATISTICAS_PALPITES, palpitesDoPeriodo, resumoAcertos, type JogoAvaliado } from "./acertos";
 import { salvarResultados } from "./ultimos.server";
 
-type PalpiteEV = { id: number; data: string; hora: string; casa: string; fora: string; liga: string; nome: string; prob: number };
+type PalpiteEV = { id: number; data: string; hora: string; casa: string; fora: string; liga: string; nome: string; prob: number; odd?: number };
 
 /** Estatísticas dos palpites: somente as oportunidades EV+ da 99play registradas antes do jogo. */
 export async function handleAcertos() {
@@ -45,7 +45,7 @@ export async function handleAcertos() {
     const f = res.get(id);
     const p = lista[0]!;
     if (!f) continue;
-    jogos.push({ data: p.data, liga: p.liga, casa: p.casa, fora: p.fora, gc: f.gols_casa, gf: f.gols_fora, palpites: lista.map((x) => ({ nome: x.nome, prob: x.prob })), previsto: null });
+    jogos.push({ data: p.data, liga: p.liga, casa: p.casa, fora: p.fora, gc: f.gols_casa, gf: f.gols_fora, palpites: lista.map((x) => ({ nome: x.nome, prob: x.prob, ...(x.odd ? { odd: x.odd } : {}) })), previsto: null });
   }
   jogos.sort((a, b) => b.data.localeCompare(a.data));
   const resumo = resumoAcertos(jogos);

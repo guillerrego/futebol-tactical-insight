@@ -1,0 +1,77 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
+import type { ItemDesempenho, LinhaDesempenho } from "./desempenho";
+
+/**
+ * Painel "O que está dando lucro" (pedido do usuário): lê o histórico conferido de cada seção do app e devolve uma
+ * linha por seção (acerto × prometido, lucro e ROI com 1 unidade em cada). 10 minutos de cache. Seções que não
+ * guardam histórico aparecem como "sem histórico".
+ */
+export const painelDesempenho = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async (): Promise<{ linhas: LinhaDesempenho[]; geradoEm: string }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const CHAVE = "painel-desempenho-v1";
+    const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
+    if (c && Date.now() - Date.parse(c.atualizado_em) < 10 * 60_000) return c.resposta as unknown as { linhas: LinhaDesempenho[]; geradoEm: string };
+    const { linhaDesempenho, semHistorico, ordenarDesempenho } = await import("./desempenho");
+    const { oddEstimadaNBA } = await import("./nba-multipla");
+    const res = (r: string | null | undefined): boolean | null => (r === "ganhou" ? true : r === "perdeu" ? false : null);
+    const falhou = (secao: string, esporte: "futebol" | "nba") => (e: unknown) => { console.error("Painel", secao, e); return [semHistorico(secao, esporte, "Não foi possível ler o histórico agora.")]; };
+
+    const tarefas: Promise<LinhaDesempenho[]>[] = [
+      // Futebol: lista EV+ (palpites guardados antes do jogo, com a odd da 99play).
+      (async () => {
+        const { handleAcertos } = await import("./acertos.server");
+        const j = await (await handleAcertos()).json() as { detalhes?: { itens?: { prob: number; ok: boolean; odd?: number }[] }[] };
+        const itens: ItemDesempenho[] = (j.detalhes ?? []).flatMap((d) => d.itens ?? []).map((x) => ({ prob: x.prob, ok: x.ok, odd: x.odd ?? null }));
+        return [linhaDesempenho("Lista EV+ (futebol)", "futebol", itens)];
+      })().catch(falhou("Lista EV+ (futebol)", "futebol")),
+      // Certeiras do dia (futebol + NBA): simples e múltiplas.
+      (async () => {
+        const { carregarHistoricoDia } = await import("./palpites-dia.functions");
+        const ps = (await carregarHistoricoDia()).dias.flatMap((d) => d.palpites);
+        const it = (tipo: string) => ps.filter((p) => p.tipo === tipo).map((p) => ({ prob: p.chance, ok: res(p.resultado), odd: p.odd }));
+        return [linhaDesempenho("Certeiras do dia · simples", "futebol", it("simples")), linhaDesempenho("Certeiras do dia · múltiplas", "futebol", it("multipla"))];
+      })().catch(falhou("Certeiras do dia", "futebol")),
+      // Palpites que se repetem: todos e só os de 3+ lugares.
+      (async () => {
+        const { carregarHistoricoRepetidos } = await import("./palpites-dia.functions");
+        const xs = (await carregarHistoricoRepetidos()).dias.flatMap((d) => d.itens);
+        const it = (min: number) => xs.filter((x) => x.lugares >= min).map((x) => ({ prob: x.chance, ok: res(x.resultado), odd: x.odd ?? null }));
+        return [linhaDesempenho("Palpites que se repetem", "futebol", it(2)), linhaDesempenho("Palpites que se repetem · 3+ lugares", "futebol", it(3))];
+      })().catch(falhou("Palpites que se repetem", "futebol")),
+      // NBA: totais (principal e variação), com a odd real da 99play.
+      (async () => {
+        const { carregarHistoricoPalpitesNBA } = await import("./nba-palpites.functions");
+        const ps = await carregarHistoricoPalpitesNBA();
+        const it = (tipo: "principal" | "variacao") => ps.filter((p) => (p.tipo ?? "principal") === tipo).map((p) => ({ prob: p.prob, ok: p.devolucao ? null : p.ok ?? null, odd: p.odd }));
+        return [linhaDesempenho("NBA · total de pontos (linha principal)", "nba", it("principal")), linhaDesempenho("NBA · total de pontos (variação)", "nba", it("variacao"))];
+      })().catch(falhou("NBA · totais", "nba")),
+      // NBA: jogadores, Forma, múltiplas (odds de jogador estimadas pela chance).
+      (async () => {
+        const { historicoJogadoresNBA, historicoMultiplasNBA } = await import("./nba-jogadores.server");
+        const [jog, forma, mult, odd50] = await Promise.all([historicoJogadoresNBA(), historicoJogadoresNBA("nba-forma:"), historicoMultiplasNBA(), historicoMultiplasNBA("nba-odd50:")]);
+        const pj = (xs: typeof jog) => xs.map((p) => ({ prob: p.prob, ok: p.devolucao ? null : p.ok ?? null, odd: (p as { oddEstimada?: number }).oddEstimada ?? oddEstimadaNBA(p.prob) }));
+        const pm = (xs: typeof mult) => xs.map((m) => ({ prob: m.chance, ok: m.devolucao ? null : m.ok ?? null, odd: m.oddEstimada }));
+        return [linhaDesempenho("NBA · mercados de jogadores", "nba", pj(jog), true), linhaDesempenho("NBA · Forma no último jogo", "nba", pj(forma), true),
+          linhaDesempenho("NBA · Múltipla do dia (jogadores)", "nba", pm(mult), true), linhaDesempenho("NBA · Múltipla odd ~50", "nba", pm(odd50), true)];
+      })().catch(falhou("NBA · jogadores", "nba")),
+      (async () => {
+        const { historicoCombinadasNBA } = await import("./nba-combinada.server");
+        const ms = await historicoCombinadasNBA();
+        return [linhaDesempenho("NBA · Múltipla combinada", "nba", ms.map((m) => ({ prob: m.chance, ok: m.devolucao ? null : m.ok ?? null, odd: m.odd })), true)];
+      })().catch(falhou("NBA · Múltipla combinada", "nba")),
+    ];
+    const linhas = (await Promise.all(tarefas)).flat();
+    linhas.push(
+      semHistorico("Cotações 1,45–1,65", "futebol", "Não guarda histórico (só a melhor do momento)."),
+      semHistorico("Odds de 1,80 a 2,20", "futebol", "Não guarda histórico."),
+      semHistorico("Múltipla odd 3 a 5", "futebol", "Não guarda histórico."),
+      semHistorico("NBA · Cruzamento dos jogadores", "nba", "Não guarda histórico."),
+    );
+    const out = { linhas: ordenarDesempenho(linhas), geradoEm: new Date().toISOString() };
+    await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
+    return out;
+  });

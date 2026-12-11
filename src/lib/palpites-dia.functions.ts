@@ -51,7 +51,10 @@ export const palpitesDoDia = createServerFn({ method: "GET" })
  */
 export const historicoPalpitesDia = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async (): Promise<{ dias: { data: string; palpites: PalpiteDiaConferido[] }[] }> => {
+  .handler(async (): Promise<{ dias: { data: string; palpites: PalpiteDiaConferido[] }[] }> => carregarHistoricoDia());
+
+/** Histórico das Certeiras do dia conferido (5 minutos de cache), usado pela página e pelo painel de desempenho. */
+export async function carregarHistoricoDia(): Promise<{ dias: { data: string; palpites: PalpiteDiaConferido[] }[] }> {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const CHAVE = "dia4-historico-v1";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
@@ -65,7 +68,7 @@ export const historicoPalpitesDia = createServerFn({ method: "GET" })
     const out = { dias };
     await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
     return out;
-  });
+}
 
 /** Palpites guardados antes do botão da 99play não têm o id do jogo na casa: procura pelos nomes dos times (listas em cache). */
 async function completarEvento99(palpites: PalpiteDia[]): Promise<PalpiteDia[]> {
@@ -513,7 +516,10 @@ export const salvarRepetidos = createServerFn({ method: "POST" })
 /** Histórico dos "Palpites que se repetem" (até 120 dias), conferidos como as Certeiras do dia; 5 minutos de cache. */
 export const historicoRepetidos = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async () => carregarHistoricoRepetidos());
+
+/** Histórico dos "Palpites que se repetem" conferido (5 minutos de cache), usado pela página e pelo painel. */
+export async function carregarHistoricoRepetidos() {
     type Item = import("./confluencia").RepetidoGuardado & { resultado: ResultadoDia };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const CHAVE = "rep-historico-v1";
@@ -532,7 +538,7 @@ export const historicoRepetidos = createServerFn({ method: "GET" })
     const out = { dias };
     await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
     return out;
-  });
+}
 
 /** Primeiro dia dos "Palpites que se repetem". */
 const INICIO_REPETIDOS = "2026-12-09";
