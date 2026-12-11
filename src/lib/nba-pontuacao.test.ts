@@ -61,3 +61,22 @@ describe("calculadora de pontos da partida", () => {
     expect(projecaoJogoNBA(semEstilo, time("b", 100, 110, 110), [])).toBeNull();
   });
 });
+
+import { conferirCalculadora, palpiteCalculadora, resumoCalculadora } from "./nba-pontuacao";
+describe("acerto da calculadora", () => {
+  const base = { id: "1", data: "2026-12-10", hora: "2026-12-11T00:00:00Z", jogo: "A @ B", esperado: 230, desvio: 18 };
+  it("indica o lado de maior chance na linha da casa e confere", () => {
+    const p = palpiteCalculadora(base, { linha: 222.5, mais: 1.9, menos: 1.9 });
+    expect(p).toMatchObject({ lado: "mais", odd: 1.9 });
+    expect(p.chance!).toBeGreaterThan(60);
+    expect(conferirCalculadora(p, 240)).toMatchObject({ ok: true, total: 240 });
+    expect(conferirCalculadora(p, 210).ok).toBe(false);
+    expect(palpiteCalculadora(base).lado).toBeUndefined();
+  });
+  it("resume erro, faixa e lucro", () => {
+    const p = palpiteCalculadora(base, { linha: 222.5, mais: 1.9, menos: 1.9 });
+    const r = resumoCalculadora([conferirCalculadora(p, 240), conferirCalculadora(p, 210), { ...p }]);
+    expect(r).toMatchObject({ jogos: 2, erroMedio: 15, dentroDesvio: 50, pendentes: 1 });
+    expect(r.todos).toMatchObject({ palpites: 2, acertos: 1, lucro: -0.1 });
+  });
+});

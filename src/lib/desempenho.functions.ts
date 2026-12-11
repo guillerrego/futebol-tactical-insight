@@ -70,6 +70,11 @@ export const painelDesempenho = createServerFn({ method: "GET" })
       const it = (e: "futebol" | "nba") => xs.filter((x) => x.esporte === e).map((x) => ({ prob: x.chance, ok: res(x.resultado), odd: x.odd }));
       return [linhaDesempenho("Valor pela Pinnacle (futebol)", "futebol", it("futebol")), linhaDesempenho("Valor pela Pinnacle (NBA)", "nba", it("nba"))];
     })().catch(falhou("Valor pela Pinnacle", "futebol")));
+    tarefas.push((async () => {
+      const { carregarHistoricoCalculadora } = await import("./nba-calculadora.functions");
+      const xs = await carregarHistoricoCalculadora();
+      return [linhaDesempenho("NBA · Calculadora (lado na linha da 99play)", "nba", xs.filter((p) => p.linha !== undefined).map((p) => ({ prob: p.chance ?? 50, ok: p.devolucao ? null : p.ok ?? null, odd: p.odd ?? null })))];
+    })().catch(falhou("NBA · Calculadora", "nba")));
     const linhas = (await Promise.all(tarefas)).flat();
     linhas.push(
       semHistorico("Cotações 1,45–1,65", "futebol", "Não guarda histórico (só a melhor do momento)."),

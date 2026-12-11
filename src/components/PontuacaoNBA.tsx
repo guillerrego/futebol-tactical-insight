@@ -3,6 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { pontuacaoTimesNBA } from "@/lib/nba.functions";
 import { projecaoJogoNBA, type JogoMarca, type PontuacaoTimeNBA } from "@/lib/nba-pontuacao";
 import { Prob } from "@/components/Prob";
+import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useContaApostas } from "@/components/ContaApostas";
+import { calculadoraDoDiaNBA } from "@/lib/nba-calculadora.functions";
 
 const num = (n: number) => String(n).replace(".", ",");
 const dia = (h: string) => new Date(h).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
@@ -17,7 +21,7 @@ function Marca({ m }: { m: JogoMarca | null }) {
 }
 
 /** Aba "Pontuação": menor e maior pontuação de cada time da NBA na temporada. */
-export function PontuacaoNBA() {
+export function PontuacaoNBA({ data }: { data: string }) {
   const q = useQuery({ queryKey: ["nba", "pontuacao-times"], queryFn: () => pontuacaoTimesNBA(), staleTime: 10 * 60_000 });
   const [ordem, setOrdem] = useState<Ordem>("maior");
   const valor = (t: PontuacaoTimeNBA) => ordem === "maior" ? -(t.maior?.pontos ?? 0) : ordem === "menor" ? (t.menor?.pontos ?? 999) : ordem === "media" ? -t.media : ordem === "ritmo" ? -(t.estilo?.posses ?? 0) : 0;
@@ -25,6 +29,7 @@ export function PontuacaoNBA() {
 
   return <div className="space-y-4">
   {q.data && q.data.length > 0 && <Calculadora times={q.data} />}
+  <JogosDaCalculadora data={data} />
   <section className="rounded-xl border border-border bg-card p-4" aria-label="Pontuação dos times">
     <h2 className="font-semibold text-foreground">Menor e maior pontuação de cada time</h2>
     <p className="text-xs text-muted-foreground">Pontos marcados por cada time nos jogos encerrados desta temporada (regular + playoffs). Embaixo de cada time, o jeito de jogar: ritmo (posses de bola por jogo; rápido = terço mais acelerado da liga, lento = o mais cadenciado), pontos a cada 100 posses e quanto arremessa de 3. Dados da ESPN.</p>
@@ -80,5 +85,28 @@ function Calculadora({ times }: { times: PontuacaoTimeNBA[] }) {
       </table></div>
       <p className="text-[11px] text-muted-foreground">Conta com a temporada inteira e não vê desfalques, jogo em dias seguidos nem risco de lavada — o total da aba "Jogos e pontos" ajusta isso. Use as duas juntas: quando concordam, o palpite é mais firme.</p>
     </div>}
+  </section>;
+}
+
+/** Os jogos do dia pela calculadora: total esperado e o lado indicado na linha da 99play (guardados para o acerto). */
+function JogosDaCalculadora({ data }: { data: string }) {
+  const { userId } = useContaApostas();
+  const ler = useServerFn(calculadoraDoDiaNBA);
+  const q = useQuery({ queryKey: ["nba", "calculadora-dia", data], queryFn: () => ler({ data: { data } }), enabled: !!userId, staleTime: 10 * 60_000, refetchInterval: 15 * 60_000 });
+  if (!userId) return null;
+  return <section className="rounded-xl border border-border bg-card p-4" aria-label="Jogos do dia pela calculadora">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="font-semibold text-foreground">Jogos do dia pela calculadora</h2>
+      <Link to="/nba-acertos" search={{ aba: "calculadora" }} className="text-xs text-accent underline">Acerto da calculadora →</Link>
+    </div>
+    <p className="text-xs text-muted-foreground">Total esperado de cada jogo e o lado indicado na linha principal da 99play. Ficam guardados antes do jogo para medir o acerto.</p>
+    {q.isLoading ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Calculando os jogos…</p>
+      : q.isError ? <p role="alert" className="mt-2 text-sm text-destructive">Não foi possível calcular agora.</p>
+      : !q.data?.palpites.length ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo ainda por começar nesta data.</p>
+      : <ul className="mt-2 divide-y divide-border">{q.data.palpites.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+        <div className="min-w-0"><p className="text-foreground"><strong>{p.jogo}</strong></p>
+          <p className="text-xs text-muted-foreground">Total esperado <strong className="text-foreground">{num(p.esperado)}</strong> (±{num(p.desvio)}){p.linha !== undefined ? <> · linha da 99play {num(p.linha)} → <strong className="text-foreground">{p.lado === "mais" ? "Mais" : "Menos"} de {num(p.linha)}</strong>{p.odd ? ` @ ${p.odd.toFixed(2).replace(".", ",")}` : ""}</> : " · sem linha da 99play ainda"}</p></div>
+        {p.chance !== undefined && <Prob prob={p.chance} />}
+      </li>)}</ul>}
   </section>;
 }

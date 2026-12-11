@@ -112,3 +112,44 @@ export function projecaoJogoNBA(casa: PontuacaoTimeNBA, fora: PontuacaoTimeNBA, 
     .map((linha) => { const mais = chanceMaisNBA(total, desvio, linha); return { linha, mais, menos: r1(Number.isInteger(linha) ? (normal((linha - 0.5 - total) / desvio) * 100) : 100 - mais) }; });
   return { posses: r1(posses), pontosCasa: r1(pontosCasa), pontosFora: r1(pontosFora), total: r1(total), desvio: r1(desvio), desvioFaixa: r1(desvioFaixa), desvioReal: r1(desvioReal), linhas };
 }
+
+// ---------- Acerto da calculadora (pedido do usuário) ----------
+/** Palpite da calculadora guardado antes do jogo: total esperado e o lado indicado na linha principal da 99play. */
+export type PalpiteCalculadoraNBA = { id: string; data: string; hora: string; jogo: string; esperado: number; desvio: number;
+  linha?: number; lado?: "mais" | "menos"; chance?: number; odd?: number };
+export type PalpiteCalculadoraConferido = PalpiteCalculadoraNBA & { total?: number; ok?: boolean; devolucao?: boolean };
+
+/** Lado indicado: o de maior chance na linha da casa, com a odd desse lado. */
+export function palpiteCalculadora(base: Omit<PalpiteCalculadoraNBA, "linha" | "lado" | "chance" | "odd">, linha?: { linha: number; mais: number; menos: number }): PalpiteCalculadoraNBA {
+  if (!linha) return base;
+  const mais = chanceMaisNBA(base.esperado, base.desvio, linha.linha);
+  const lado = mais >= 50 ? "mais" : "menos";
+  return { ...base, linha: linha.linha, lado, chance: lado === "mais" ? mais : Math.round((100 - mais) * 10) / 10, odd: lado === "mais" ? linha.mais : linha.menos };
+}
+
+export function conferirCalculadora(p: PalpiteCalculadoraNBA, total: number): PalpiteCalculadoraConferido {
+  if (p.linha === undefined || !p.lado) return { ...p, total };
+  if (total === p.linha) return { ...p, total, devolucao: true };
+  return { ...p, total, ok: p.lado === "mais" ? total > p.linha : total < p.linha };
+}
+
+/**
+ * Estatísticas da calculadora: erro médio do total esperado (pontos), quantos jogos ficaram dentro de ±1 desvio,
+ * e o lado indicado na linha da casa — acerto × chance prometida, lucro/ROI com 1 unidade, e só os de chance 60%+.
+ */
+export function resumoCalculadora(lista: PalpiteCalculadoraConferido[]) {
+  const comTotal = lista.filter((p) => p.total !== undefined);
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const erro = comTotal.length ? r1(comTotal.reduce((s, p) => s + Math.abs(p.total! - p.esperado), 0) / comTotal.length) : null;
+  const dentro = comTotal.filter((p) => Math.abs(p.total! - p.esperado) <= p.desvio).length;
+  const lado = (min: number) => {
+    const xs = comTotal.filter((p) => p.ok !== undefined && (p.chance ?? 0) >= min);
+    const acertos = xs.filter((p) => p.ok).length;
+    const comOdd = xs.filter((p) => p.odd && p.odd > 1);
+    const lucro = Math.round(comOdd.reduce((s, p) => s + (p.ok ? p.odd! - 1 : -1), 0) * 100) / 100;
+    return { palpites: xs.length, acertos, acerto: xs.length ? r1(acertos / xs.length * 100) : null, chanceMedia: xs.length ? r1(xs.reduce((s, p) => s + p.chance!, 0) / xs.length) : null,
+      lucro, roi: comOdd.length ? r1(lucro / comOdd.length * 100) : null };
+  };
+  return { jogos: comTotal.length, erroMedio: erro, dentroDesvio: comTotal.length ? r1(dentro / comTotal.length * 100) : null,
+    todos: lado(0), chance60: lado(60), pendentes: lista.length - comTotal.length };
+}
