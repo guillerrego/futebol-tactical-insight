@@ -17,6 +17,7 @@ import { AoVivoFutebol } from "@/components/AoVivoFutebol";
 import { OddsAltas } from "@/components/OddsAltas";
 import { ValorPinnacle } from "@/components/ValorPinnacle";
 import { MultiplaOdd3a5 } from "@/components/MultiplaOdd3a5";
+import { GolsPorTime } from "@/components/GolsPorTime";
 import { PalpitesRepetidos } from "@/components/PalpitesRepetidos";
 import { situacoesDoDia } from "@/lib/must-win.functions";
 import { EntrarApostas, useContaApostas } from "./ContaApostas";
@@ -211,6 +212,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
         <ValorPinnacle esporte="futebol" data={data} />
         <OddsAltas esporte="futebol" data={data} />
         <MultiplaOdd3a5 data={data} />
+        {jogos && <GolsPorTime jogos={jogos} />}
         {userId && jogos && <PalpitesRepetidos data={data} jogos={jogos} lista99={lista99} corrigir={corrigirFut} />}
         {userId && agora !== null && <CotacoesFutebol carregando={odds99.isPending} candidatos={jogos ? candidatos99(jogos.filter((j) => !j.placar && Date.parse(j.hora) > agora), lista99, corrigirFut) : []} />}
         {erro &&<p role="alert" className="text-center text-destructive">{erro}</p>}
