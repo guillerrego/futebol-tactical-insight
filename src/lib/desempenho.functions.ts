@@ -64,6 +64,12 @@ export const painelDesempenho = createServerFn({ method: "GET" })
         return [linhaDesempenho("NBA · Múltipla combinada", "nba", ms.map((m) => ({ prob: m.chance, ok: m.devolucao ? null : m.ok ?? null, odd: m.odd })), true)];
       })().catch(falhou("NBA · Múltipla combinada", "nba")),
     ];
+    tarefas.push((async () => {
+      const { carregarHistoricoPinnacle } = await import("./palpites-dia.functions");
+      const xs = (await carregarHistoricoPinnacle()).dias.flatMap((d) => d.itens);
+      const it = (e: "futebol" | "nba") => xs.filter((x) => x.esporte === e).map((x) => ({ prob: x.chance, ok: res(x.resultado), odd: x.odd }));
+      return [linhaDesempenho("Valor pela Pinnacle (futebol)", "futebol", it("futebol")), linhaDesempenho("Valor pela Pinnacle (NBA)", "nba", it("nba"))];
+    })().catch(falhou("Valor pela Pinnacle", "futebol")));
     const linhas = (await Promise.all(tarefas)).flat();
     linhas.push(
       semHistorico("Cotações 1,45–1,65", "futebol", "Não guarda histórico (só a melhor do momento)."),

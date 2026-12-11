@@ -592,3 +592,115 @@ async function reconstruirRepetidos(admin: Awaited<typeof import("@/integrations
     await admin.from("analises_futebol_cache").upsert({ chave: `rep:${dia}`, resposta: { itens: [...mapa.values()], reconstruido: true } as unknown as Json, atualizado_em: new Date().toISOString() });
   }
 }
+
+// ---------- Valor pela Pinnacle (The Odds API) ----------
+const COTA_MINIMA_ODDS_API = 15;
+
+/**
+ * Odds da Pinnacle de um esporte na The Odds API (`ODDS_API_KEY` nos Secrets), mercados h2h e totals (2 créditos
+ * por consulta), guardadas 12 horas (`pinnacle:{esporte}`) para caber no plano grátis (500 créditos por mês). Com a
+ * cota abaixo de 15, não consulta mais e usa o que estiver guardado.
+ */
+async function oddsPinnacle(admin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"], esporte: string): Promise<import("./pinnacle").EventoOddsApi[]> {
+  const chave = `pinnacle:${esporte}`;
+  const { data: c } = await admin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", chave).maybeSingle();
+  const guardado = (c?.resposta as unknown as { eventos?: import("./pinnacle").EventoOddsApi[] } | null)?.eventos ?? [];
+  if (c && Date.now() - Date.parse(c.atualizado_em) < 12 * 3600_000) return guardado;
+  const key = process.env["ODDS_API_KEY"];
+  if (!key) return guardado;
+  const { data: cota } = await admin.from("analises_futebol_cache").select("resposta").eq("chave", "pinnacle-cota").maybeSingle();
+  const restante = (cota?.resposta as unknown as { restante?: number } | null)?.restante;
+  if (restante !== undefined && restante < COTA_MINIMA_ODDS_API) return guardado;
+  const ate = new Date(Date.now() + 36 * 3600_000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const url = `https://api.the-odds-api.com/v4/sports/${esporte}/odds?apiKey=${encodeURIComponent(key)}&bookmakers=pinnacle&markets=h2h,totals&oddsFormat=decimal&dateFormat=iso&commenceTimeTo=${ate}`;
+  const r = await fetch(url).catch(() => null);
+  if (!r) return guardado;
+  const rest = Number(r.headers.get("x-requests-remaining"));
+  if (Number.isFinite(rest)) await admin.from("analises_futebol_cache").upsert({ chave: "pinnacle-cota", resposta: { restante: rest, usados: Number(r.headers.get("x-requests-used")) || null } as unknown as Json, atualizado_em: new Date().toISOString() });
+  if (!r.ok) { console.error("The Odds API", esporte, r.status); return guardado; }
+  const eventos = (await r.json().catch(() => [])) as import("./pinnacle").EventoOddsApi[];
+  if (!Array.isArray(eventos)) return guardado;
+  await admin.from("analises_futebol_cache").upsert({ chave, resposta: { eventos } as unknown as Json, atualizado_em: new Date().toISOString() });
+  return eventos;
+}
+
+/**
+ * "Valor pela Pinnacle" (pedido do usuário): para os jogos do dia que ainda não começaram, compara a odd da 99play
+ * com a odd justa da Pinnacle (sem a margem dela) em 1x2, dupla chance e total de gols (futebol, ligas com chave na
+ * The Odds API) e vencedor e total de pontos (NBA). Mostra o que paga EV de 5%+ e guarda a primeira vez de cada
+ * palpite antes do jogo (`pin:{data}`) para as estatísticas.
+ */
+export const valorPinnacle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
+  .handler(async ({ data }) => {
+    if (!process.env["ODDS_API_KEY"]) return { semChave: true as const };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ handleJogos }, { carregarOdds99 }, { carregarNBA }, { carregarTotaisNBA99 }, pin, { oddsDoJogo, mesmoTime }] = await Promise.all([
+      import("./jogos.server"), import("./odds-99play.functions"), import("./nba.server"), import("./odds-99play-nba.functions"), import("./pinnacle"), import("./odds-99play"),
+    ]);
+    const agora = Date.now() + 5 * 60_000;
+    const valores: import("./pinnacle").ValorPinnacle[] = [];
+    const avisos: string[] = [];
+    await Promise.all([
+      (async () => {
+        const r = await handleJogos(new Request(`https://craque.local/api/jogos?data=${data.data}`));
+        const j = (await r.json().catch(() => null)) as { jogos?: { id: number; casa: string; fora: string; hora: string; placar?: string | null; ligaId?: number }[] } | null;
+        const jogos = (j?.jogos ?? []).filter((x) => !x.placar && Date.parse(x.hora) > agora && x.ligaId && pin.LIGAS_ODDS_API[x.ligaId]);
+        if (!jogos.length) return;
+        const o = await carregarOdds99({ jogos: jogos.map((x) => ({ casa: x.casa, fora: x.fora, fixture: x.id })) });
+        if (!("odds" in o)) { avisos.push("Odds da 99play indisponíveis agora."); return; }
+        const esportes = [...new Set(jogos.map((x) => pin.LIGAS_ODDS_API[x.ligaId!]!))];
+        const eventos = new Map(await Promise.all(esportes.map(async (e) => [e, await oddsPinnacle(supabaseAdmin, e).catch(() => [])] as const)));
+        for (const jg of jogos) {
+          const o99 = oddsDoJogo(o.odds, jg.casa, jg.fora);
+          const achado = o99 ? pin.acharEvento(eventos.get(pin.LIGAS_ODDS_API[jg.ligaId!]!) ?? [], jg.casa, jg.fora, jg.hora) : null;
+          if (o99 && achado) valores.push(...pin.valoresFutebol(jg, achado.e, achado.invertido, o99));
+        }
+      })().catch((e) => { console.error("Pinnacle futebol", e); avisos.push("Não foi possível comparar o futebol agora."); }),
+      (async () => {
+        const jogos = (await carregarNBA(data.data)).filter((x) => !x.encerrado && Date.parse(x.hora) > agora);
+        if (!jogos.length) return;
+        const [t, eventos] = await Promise.all([carregarTotaisNBA99(), oddsPinnacle(supabaseAdmin, "basketball_nba").catch(() => [])]);
+        if (!("totais" in t)) { avisos.push("Linhas da NBA na 99play indisponíveis agora."); return; }
+        for (const jg of jogos) {
+          const tt = t.totais.find((o) => (mesmoTime(o.casa, jg.casa.nome) && mesmoTime(o.fora, jg.fora.nome)) || (mesmoTime(o.casa, jg.fora.nome) && mesmoTime(o.fora, jg.casa.nome)));
+          const achado = tt ? pin.acharEvento(eventos, jg.casa.nome, jg.fora.nome, jg.hora) : null;
+          if (tt && achado) valores.push(...pin.valoresNBA({ id: jg.id, casa: jg.casa.nome, fora: jg.fora.nome, hora: jg.hora }, achado.e, tt));
+        }
+      })().catch((e) => { console.error("Pinnacle NBA", e); avisos.push("Não foi possível comparar a NBA agora."); }),
+    ]);
+    const lista = pin.comValorPinnacle(valores);
+    // Guarda a primeira vez de cada palpite com valor, antes do jogo (estatísticas).
+    if (lista.length) {
+      const chave = `pin:${data.data}`;
+      const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
+      const antes = ((c?.resposta as unknown as { itens?: import("./pinnacle").ValorPinnacle[] } | null)?.itens) ?? [];
+      const vistos = new Set(antes.map((x) => `${x.esporte}|${x.fixture}|${x.mercado}`));
+      const novos = lista.filter((x) => Date.parse(x.hora) > Date.now() && !vistos.has(`${x.esporte}|${x.fixture}|${x.mercado}`));
+      if (novos.length) await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: { itens: [...antes, ...novos] } as unknown as Json, atualizado_em: new Date().toISOString() });
+    }
+    const { data: cota } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", "pinnacle-cota").maybeSingle();
+    return { lista, comparados: valores.length, cotaRestante: (cota?.resposta as unknown as { restante?: number } | null)?.restante ?? null, avisos, lidoEm: new Date().toISOString() };
+  });
+
+/** Histórico do "Valor pela Pinnacle" conferido (até 120 dias, 5 minutos de cache), para a página e o painel. */
+export async function carregarHistoricoPinnacle(): Promise<{ dias: { data: string; itens: (import("./pinnacle").ValorPinnacle & { resultado: ResultadoDia })[] }[] }> {
+  type Item = import("./pinnacle").ValorPinnacle & { resultado: ResultadoDia };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const CHAVE = "pin-historico-v1";
+  const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
+  if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: Item[] }[] };
+  const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "pin:%").order("chave", { ascending: false }).limit(120);
+  const dias: { data: string; itens: Item[] }[] = [];
+  for (const r of rows ?? []) {
+    const itens = (r.resposta as unknown as { itens?: import("./pinnacle").ValorPinnacle[] } | null)?.itens ?? [];
+    if (!itens.length) continue;
+    const conf = await conferir(itens.map((x) => ({ tipo: "simples" as const, odd: x.odd, chance: x.chance,
+      pernas: [{ esporte: x.esporte, fixture: x.fixture, jogo: x.jogo, hora: x.hora, mercado: x.mercado, chance: x.chance, odd: x.odd, ev: x.ev }] })), supabaseAdmin);
+    dias.push({ data: r.chave.slice(4), itens: itens.map((x, i) => ({ ...x, resultado: conf[i]?.resultado ?? null })) });
+  }
+  const out = { dias };
+  await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
+  return out;
+}

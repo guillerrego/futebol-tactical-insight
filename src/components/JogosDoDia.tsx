@@ -15,6 +15,7 @@ import { useCalibracao } from "@/lib/use-calibracao";
 import { EscanteiosJogo } from "@/components/EscanteiosJogo";
 import { AoVivoFutebol } from "@/components/AoVivoFutebol";
 import { OddsAltas } from "@/components/OddsAltas";
+import { ValorPinnacle } from "@/components/ValorPinnacle";
 import { MultiplaOdd3a5 } from "@/components/MultiplaOdd3a5";
 import { PalpitesRepetidos } from "@/components/PalpitesRepetidos";
 import { situacoesDoDia } from "@/lib/must-win.functions";
@@ -207,6 +208,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
               </span>
             </li>)}</ul></article>)}</div> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
           </section>); })()}
+        <ValorPinnacle esporte="futebol" data={data} />
         <OddsAltas esporte="futebol" data={data} />
         <MultiplaOdd3a5 data={data} />
         {userId && jogos && <PalpitesRepetidos data={data} jogos={jogos} lista99={lista99} corrigir={corrigirFut} />}

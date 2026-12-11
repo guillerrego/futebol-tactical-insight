@@ -20,6 +20,7 @@ import { MultiplaNBA } from "@/components/MultiplaNBA";
 import { MultiplaOdd50NBA } from "@/components/MultiplaOdd50NBA";
 import { DoisJogosNBA } from "@/components/DoisJogosNBA";
 import { PontuacaoNBA } from "@/components/PontuacaoNBA";
+import { ValorPinnacle } from "@/components/ValorPinnacle";
 import { DestaquesNBA } from "@/components/DestaquesNBA";
 import { AoVivoNBA } from "@/components/AoVivoNBA";
 import { CombinadaNBA } from "@/components/CombinadaNBA";
@@ -54,6 +55,7 @@ export function ConteudoNBA({ inicio = false }: { inicio?: boolean }) {
       {q.isError && <p className="text-center text-destructive">Não foi possível carregar os jogos da NBA.</p>}
       {q.data?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo da NBA nesta data.</p>}
       {secao === "pontuacao" ? <PontuacaoNBA /> : secao === "jogos" ? <section role="tabpanel" aria-label="Jogos e pontos">
+        <ValorPinnacle esporte="nba" data={data} />
         {q.data && q.data.length > 0 && <CombinadaNBA jogos={q.data} data={data} />}
         <TotaisNBA jogos={q.data ?? []} data={data} />
         <div className="space-y-4">{q.data?.map((j) => <Cartao key={j.id} j={j} />)}</div>
