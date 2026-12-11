@@ -120,9 +120,7 @@ export type PalpiteCalculadoraNBA = { id: string; data: string; hora: string; jo
   /** Chance de mais e de menos na linha principal. */
   chanceMais?: number; chanceMenos?: number;
   /** Entre as linhas da 99play (principal e alternativas) com odd 1,40+, a de maior chance de cada lado. */
-  melhorMais?: LinhaChance; melhorMenos?: LinhaChance;
-  /** Refeito depois do jogo com os dados de antes dele (o ritmo da temporada já inclui o jogo). */
-  reconstruido?: boolean };
+  melhorMais?: LinhaChance; melhorMenos?: LinhaChance };
 export type LinhaChance = { linha: number; chance: number; odd: number };
 export const ODD_MIN_MELHOR_LINHA = 1.4;
 

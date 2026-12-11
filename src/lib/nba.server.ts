@@ -124,10 +124,9 @@ async function timesNBA(): Promise<{ id: string; nome: string; sigla: string; lo
 }
 
 /** Aba "Pontuação": menor e maior pontuação de cada time na temporada atual (regular + playoffs). */
-export async function pontuacaoTimesNBA(antesDe?: string): Promise<import("./nba-pontuacao").PontuacaoTimeNBA[]> {
+export async function pontuacaoTimesNBA(): Promise<import("./nba-pontuacao").PontuacaoTimeNBA[]> {
   const { pontuacaoDoTime, temporadaNBA } = await import("./nba-pontuacao");
-  // `antesDe`: só jogos encerrados antes desse horário (para refazer a calculadora de dias passados sem ver o resultado).
-  const agora = antesDe ?? new Date().toISOString(), temporada = temporadaNBA(agora);
+  const agora = new Date().toISOString(), temporada = temporadaNBA(agora);
   const times = await timesNBA();
   const { estiloTimesNBA, lerStatsTimeNBA } = await import("./nba-pontuacao");
   const stats = new Map<string, import("./nba-pontuacao").StatsTimeNBA>();

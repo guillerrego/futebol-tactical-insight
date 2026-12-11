@@ -234,10 +234,10 @@ function HistoricoCalculadora() {
         <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3">Lado indicado na linha da 99play</th><th className="pr-3 text-right">Acertos</th><th className="pr-3 text-right">Acerto</th><th className="pr-3 text-right">Prometido</th><th className="pr-3 text-right">Lucro</th><th className="text-right">ROI</th></tr></thead>
         <tbody>{linha("Todos", r.todos)}{linha("Só chance 60%+", r.chance60)}</tbody>
       </table></div>
-      <p className="mt-2 text-xs text-muted-foreground">Erro médio = quanto o total real ficou, em média, longe do total esperado. "Dentro da variação" deveria ficar perto de 68% se a variação usada estiver certa. Lucro com 1 unidade na odd da 99play guardada. Com menos de 60 jogos, ainda pode ser sorte. "Puxado depois" = jogo refeito depois com os placares de antes dele e a última linha da 99play antes do início; o ritmo da temporada já inclui esse jogo, então vale como aproximação.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Erro médio = quanto o total real ficou, em média, longe do total esperado. "Dentro da variação" deveria ficar perto de 68% se a variação usada estiver certa. Lucro com 1 unidade na odd da 99play guardada. Com menos de 60 jogos, ainda pode ser sorte.</p>
     </section>
     <ul className="space-y-2">{q.data.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3 text-sm">
-      <div className="min-w-0"><p className="font-semibold text-foreground">{p.jogo}{p.reconstruido && <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">puxado depois</span>}</p>
+      <div className="min-w-0"><p className="font-semibold text-foreground">{p.jogo}</p>
         <p className="text-xs text-muted-foreground">{quando(p.hora)} · esperado {n(p.esperado)}{p.total !== undefined ? ` · real ${p.total} (${p.total - p.esperado > 0 ? "+" : ""}${n(Math.round((p.total - p.esperado) * 10) / 10)})` : ""}{p.linha !== undefined ? ` · ${p.lado === "mais" ? "Mais" : "Menos"} de ${n(p.linha)}${p.chance !== undefined ? ` (${n(p.chance)}%)` : ""}` : ""}</p></div>
       <span className={p.ok === undefined ? "text-xs text-muted-foreground" : p.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>{p.devolucao ? "↔ Devolvida" : p.linha === undefined ? (p.total !== undefined ? "sem linha" : "Aguardando") : p.ok === undefined ? "Aguardando" : p.ok ? "✓" : "✗"}</span>
     </li>)}</ul>
