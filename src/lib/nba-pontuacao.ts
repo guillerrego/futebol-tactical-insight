@@ -84,7 +84,48 @@ export type ProjecaoJogoNBA = {
   linhas: { linha: number; mais: number; menos: number }[];
   /** Pontos de cada time: variação usada e chance de mais/menos em linhas em volta do esperado (e a da casa). */
   casa: PontosTimeProjecao; fora: PontosTimeProjecao;
+  /** Ritmo médio da liga (posses por jogo) usado para juntar o ritmo dos dois times. */
+  ritmoLiga: number;
+  /** Ataque (pontos a cada 100 posses) e defesa (pontos cedidos a cada 100 posses) de cada time, com o nível na liga. */
+  ataqueDefesa: { casa: AtaqueDefesaNBA; fora: AtaqueDefesaNBA };
+  /** Pontos tirados de cada time pelos desfalques (0 sem desfalques). */
+  perdaCasa: number; perdaFora: number;
 };
+export type AtaqueDefesaNBA = { ataque: number; nivelAtaque: NivelNBA; defesa: number; nivelDefesa: NivelNBA };
+
+// ---------- Desfalques na calculadora (pedido do usuário) ----------
+/** Parte dos pontos do jogador que o time perde sem ele (o resto os outros cobrem); "Dúvida" conta metade. */
+export const PERDA_FORA_NBA = 0.5, PERDA_DUVIDA_NBA = 0.25, PERDA_MAX_TIME_NBA = 18;
+export type DesfalqueCalcNBA = { nome: string; status: string; media: number; jogou: number; perda: number };
+
+/**
+ * Pontos que o time perde pelos desfalques: média de pontos do jogador × 50% (fora) ou 25% (dúvida) × parte dos
+ * últimos 5 jogos do time em que ele jogou — quem já está fora há tempo já está na média do time e não conta de novo.
+ * Até 18 pontos por time.
+ */
+export function impactoDesfalquesNBA(jogadores: { id: string; nome: string; jogos: { jogo: string; pts: number; min: number }[] }[],
+  desfalques: { id: string; nome: string; status: string; confirmado: boolean }[], ultimosJogos: string[]): { perda: number; lista: DesfalqueCalcNBA[] } {
+  const lista: DesfalqueCalcNBA[] = [];
+  for (const d of desfalques) {
+    const j = jogadores.find((x) => x.id === d.id);
+    const jogados = j?.jogos.filter((g) => g.min > 0) ?? [];
+    if (!j || !jogados.length) continue;
+    const media = jogados.reduce((s, g) => s + g.pts, 0) / jogados.length;
+    const jogou = ultimosJogos.length ? ultimosJogos.filter((id) => jogados.some((g) => g.jogo === id)).length / ultimosJogos.length : 1;
+    const perda = media * (d.confirmado ? PERDA_FORA_NBA : PERDA_DUVIDA_NBA) * jogou;
+    if (perda < 0.3) continue;
+    lista.push({ nome: d.nome || j.nome, status: d.confirmado ? "Fora" : "Dúvida", media: Math.round(media * 10) / 10, jogou: Math.round(jogou * 100), perda: Math.round(perda * 10) / 10 });
+  }
+  lista.sort((a, b) => b.perda - a.perda);
+  return { perda: Math.round(Math.min(PERDA_MAX_TIME_NBA, lista.reduce((s, x) => s + x.perda, 0)) * 10) / 10, lista };
+}
+
+/** Nível de um valor entre os da liga (terço de cima = "alto"). */
+function nivelNaLiga(v: number, liga: number[]): NivelNBA {
+  if (liga.length < 3) return "médio";
+  const ord = [...liga].sort((a, b) => a - b), t1 = ord[Math.floor(ord.length / 3)]!, t2 = ord[Math.floor(2 * ord.length / 3)]!;
+  return v >= t2 ? "alto" : v < t1 ? "baixo" : "médio";
+}
 export type PontosTimeProjecao = { pontos: number; desvio: number; linhas: { linha: number; mais: number; menos: number }[] };
 export const DESVIO_PADRAO_TIME_NBA = 12;
 
@@ -111,19 +152,28 @@ export function chanceMaisNBA(total: number, desvio: number, linha: number) {
 }
 
 /**
- * Pontos esperados pelo ritmo e pela eficiência: posses = média do ritmo dos dois; pontos de cada lado =
- * posses × ataque dele × defesa do adversário ÷ média da liga ÷ 100 (± metade da vantagem de casa); desvio = média
+ * Pontos esperados pelo ritmo e pela eficiência: posses = ritmo de um × ritmo do outro ÷ ritmo da liga; pontos de
+ * cada lado = posses × ataque dele × defesa do adversário ÷ média da liga ÷ 100 (± metade da vantagem de casa),
+ * menos os pontos perdidos pelos desfalques (`perdas`); desvio = média
  * entre (maior − menor total) ÷ 4 e o desvio real dos totais dos dois times, entre 14 e 24 (18 sem dados).
  */
-export function projecaoJogoNBA(casa: PontuacaoTimeNBA, fora: PontuacaoTimeNBA, liga: PontuacaoTimeNBA[], linhaCasa?: number, linhaTimeCasa?: number, linhaTimeFora?: number): ProjecaoJogoNBA | null {
+export function projecaoJogoNBA(casa: PontuacaoTimeNBA, fora: PontuacaoTimeNBA, liga: PontuacaoTimeNBA[], linhaCasa?: number, linhaTimeCasa?: number, linhaTimeFora?: number,
+  perdas?: { casa?: number; fora?: number }): ProjecaoJogoNBA | null {
   const ec = casa.estilo, ef = fora.estilo;
   if (!ec || !ef || casa.sofridos === undefined || fora.sofridos === undefined) return null;
   const defesa = (t: PontuacaoTimeNBA) => (t.sofridos! / t.estilo!.posses) * 100;
-  const comDados = liga.filter((t) => t.estilo && t.estilo.posses > 0);
+  const comDados = liga.filter((t) => t.estilo && t.estilo.posses > 0 && t.sofridos !== undefined);
   const mediaLiga = comDados.length ? comDados.reduce((s, t) => s + t.estilo!.pontos100, 0) / comDados.length : 114;
-  const posses = (ec.posses + ef.posses) / 2;
-  const pontosCasa = posses * ec.pontos100 * defesa(fora) / mediaLiga / 100 + VANTAGEM_CASA_NBA / 2;
-  const pontosFora = posses * ef.pontos100 * defesa(casa) / mediaLiga / 100 - VANTAGEM_CASA_NBA / 2;
+  // Ritmo: o de cada time em relação à liga se multiplica (dois times rápidos aceleram o jogo mais que a média simples).
+  const ritmoLiga = comDados.length ? comDados.reduce((s, t) => s + t.estilo!.posses, 0) / comDados.length : (ec.posses + ef.posses) / 2;
+  const posses = ec.posses * ef.posses / ritmoLiga;
+  const perdaCasa = Math.max(0, perdas?.casa ?? 0), perdaFora = Math.max(0, perdas?.fora ?? 0);
+  const pontosCasa = posses * ec.pontos100 * defesa(fora) / mediaLiga / 100 + VANTAGEM_CASA_NBA / 2 - perdaCasa;
+  const pontosFora = posses * ef.pontos100 * defesa(casa) / mediaLiga / 100 - VANTAGEM_CASA_NBA / 2 - perdaFora;
+  const ataques = comDados.map((t) => t.estilo!.pontos100), defesas = comDados.map(defesa);
+  // Defesa "alta" = cede poucos pontos.
+  const ad = (t: PontuacaoTimeNBA): AtaqueDefesaNBA => ({ ataque: Math.round(t.estilo!.pontos100 * 10) / 10, nivelAtaque: nivelNaLiga(t.estilo!.pontos100, ataques),
+    defesa: Math.round(defesa(t) * 10) / 10, nivelDefesa: nivelNaLiga(-defesa(t), defesas.map((x) => -x)) });
   const total = pontosCasa + pontosFora;
   const r1 = (n: number) => Math.round(n * 10) / 10;
   const faixa = [casa, fora].flatMap((t) => (t.totais && t.jogos >= 5 ? [(t.totais.maior - t.totais.menor) / 4] : []));
@@ -137,7 +187,8 @@ export function projecaoJogoNBA(casa: PontuacaoTimeNBA, fora: PontuacaoTimeNBA, 
   const dc = desvioTimeNBA(casa), df = desvioTimeNBA(fora);
   return { posses: r1(posses), pontosCasa: r1(pontosCasa), pontosFora: r1(pontosFora), total: r1(total), desvio: r1(desvio), desvioFaixa: r1(desvioFaixa), desvioReal: r1(desvioReal), linhas,
     casa: { pontos: r1(pontosCasa), desvio: r1(dc), linhas: linhasTimeNBA(pontosCasa, dc, linhaTimeCasa) },
-    fora: { pontos: r1(pontosFora), desvio: r1(df), linhas: linhasTimeNBA(pontosFora, df, linhaTimeFora) } };
+    fora: { pontos: r1(pontosFora), desvio: r1(df), linhas: linhasTimeNBA(pontosFora, df, linhaTimeFora) },
+    ritmoLiga: r1(ritmoLiga), ataqueDefesa: { casa: ad(casa), fora: ad(fora) }, perdaCasa: r1(perdaCasa), perdaFora: r1(perdaFora) };
 }
 
 // ---------- Acerto da calculadora (pedido do usuário) ----------
@@ -147,7 +198,9 @@ export type PalpiteCalculadoraNBA = { id: string; data: string; hora: string; jo
   /** Chance de mais e de menos na linha principal. */
   chanceMais?: number; chanceMenos?: number;
   /** Entre as linhas da 99play (principal e alternativas) com odd 1,40+, a de maior chance de cada lado. */
-  melhorMais?: LinhaChance; melhorMenos?: LinhaChance };
+  melhorMais?: LinhaChance; melhorMenos?: LinhaChance;
+  /** Pontos tirados de cada time pelos desfalques e quem são (desde 12/12/2026). */
+  desfalques?: { casa: number; fora: number; nomes: string[] } };
 export type LinhaChance = { linha: number; chance: number; odd: number };
 export const ODD_MIN_MELHOR_LINHA = 1.4;
 

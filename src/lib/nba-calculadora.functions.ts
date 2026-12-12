@@ -21,13 +21,19 @@ export const calculadoraDoDiaNBA = createServerFn({ method: "POST" })
     const [times, t] = await Promise.all([pontuacaoTimesNBA(), carregarTotaisNBA99().catch(() => null)]);
     const totais = t && "totais" in t ? t.totais : [];
     const palpites: PalpiteCalculadoraNBA[] = [];
-    for (const j of jogos) {
+    // Desfalques de cada jogo (em paralelo, até 25 s cada; sem resposta, conta sem desfalques).
+    const { desfalquesCalcNBA } = await import("./nba-jogadores.server");
+    const limite = <T,>(p: Promise<T>) => Promise.race([p, new Promise<null>((ok) => setTimeout(() => ok(null), 25_000))]).catch(() => null);
+    const des = await Promise.all(jogos.map((j) => limite(desfalquesCalcNBA(j.casa.id, j.fora.id, j.hora))));
+    for (const [i, j] of jogos.entries()) {
       const casa = times.find((x) => x.id === j.casa.id), fora = times.find((x) => x.id === j.fora.id);
       if (!casa || !fora) continue;
-      const proj = projecaoJogoNBA(casa, fora, times);
+      const d = des[i];
+      const proj = projecaoJogoNBA(casa, fora, times, undefined, undefined, undefined, d ? { casa: d.casa.perda, fora: d.fora.perda } : undefined);
       if (!proj) continue;
       const tt = totais.find((o) => (mesmoTime(o.casa, j.casa.nome) && mesmoTime(o.fora, j.fora.nome)) || (mesmoTime(o.casa, j.fora.nome) && mesmoTime(o.fora, j.casa.nome)));
-      palpites.push(palpiteCalculadora({ id: j.id, data: data.data, hora: j.hora, jogo: `${j.fora.nome} @ ${j.casa.nome}`, esperado: proj.total, desvio: proj.desvio },
+      palpites.push(palpiteCalculadora({ id: j.id, data: data.data, hora: j.hora, jogo: `${j.fora.nome} @ ${j.casa.nome}`, esperado: proj.total, desvio: proj.desvio,
+        ...(d && (d.casa.perda || d.fora.perda) ? { desfalques: { casa: d.casa.perda, fora: d.fora.perda, nomes: [...d.casa.lista, ...d.fora.lista].map((x) => `${x.nome} (${x.status}, −${String(x.perda).replace(".", ",")})`) } } : {}) },
         tt ? { linha: tt.linha, mais: tt.mais, menos: tt.menos } : undefined, tt?.variacoes ?? []));
     }
     // Guarda cada jogo uma vez, antes do início (o primeiro vale; sem linha da casa ainda, pode ganhar a linha depois).
@@ -39,6 +45,15 @@ export const calculadoraDoDiaNBA = createServerFn({ method: "POST" })
       await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: p as unknown as Json, atualizado_em: new Date().toISOString() });
     }
     return { palpites };
+  });
+
+/** Desfalques dos dois times escolhidos na calculadora (jogo de hoje ou dos próximos 2 dias). */
+export const desfalquesCalculadoraNBA = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ casaId: z.string().regex(/^\d+$/), foraId: z.string().regex(/^\d+$/) }))
+  .handler(async ({ data }) => {
+    const { desfalquesCalcNBA } = await import("./nba-jogadores.server");
+    return desfalquesCalcNBA(data.casaId, data.foraId, new Date().toISOString());
   });
 
 /** Histórico da calculadora conferido com o total final da ESPN (datas dos EUA e de Brasília). */

@@ -293,3 +293,25 @@ export function destaquesDoisJogos(data: string, n = 1) {
   valor.catch(() => cache2J.delete(k));
   return valor;
 }
+
+/**
+ * Desfalques para a calculadora de pontos (pedido do usuário): boletim de lesões da ESPN e a média de pontos de cada
+ * desfalcado nos últimos 15 jogos do time. Só vale para jogos das próximas 48 horas (antes disso o boletim muda).
+ */
+export async function desfalquesCalcNBA(casaId: string, foraId: string, hora: string) {
+  const { impactoDesfalquesNBA } = await import("./nba-pontuacao");
+  const vazio = { perda: 0, lista: [] as import("./nba-pontuacao").DesfalqueCalcNBA[] };
+  const t = Date.parse(hora);
+  if (!(t > Date.now() - 3 * 3600_000 && t < Date.now() + 48 * 3600_000)) return { casa: vazio, fora: vazio, disponivel: false };
+  const [pc, pf, lesoes] = await Promise.all([partidasDaTemporada(casaId, hora), partidasDaTemporada(foraId, hora), ler<LesoesESPN>("injuries", 10 * 60_000).catch(() => null)]);
+  if (!lesoes) return { casa: vazio, fora: vazio, disponivel: false };
+  const lado = async (id: string, partidas: { id: string; hora: string }[]) => {
+    const des = desfalquesDoTime(lesoes, id);
+    if (!des.length) return vazio;
+    const recentes = partidas.slice(0, 15);
+    const box = await boxscores(recentes.map((p) => ({ id: p.id, hora: p.hora })));
+    return impactoDesfalquesNBA(jogadoresDoTime(box, id, ""), des, partidas.slice(0, 5).map((p) => p.id));
+  };
+  const [casa, fora] = await Promise.all([lado(casaId, pc), lado(foraId, pf)]);
+  return { casa, fora, disponivel: true };
+}

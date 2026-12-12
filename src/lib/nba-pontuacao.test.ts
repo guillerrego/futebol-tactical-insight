@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { pontuacaoDoTime, temporadaNBA } from "./nba-pontuacao";
+import { impactoDesfalquesNBA } from "./nba-pontuacao";
 
 const p = (feitos: number, dia: number, adversario = "X") => ({ id: String(dia), hora: `2026-11-${String(dia).padStart(2, "0")}T00:00:00Z`, adversario, casa: dia % 2 === 0, feitos, sofridos: 100 });
 
@@ -100,5 +101,18 @@ describe("pontos de cada time na calculadora", () => {
     const x = l.find((y) => y.linha === 110.5)!;
     expect(x.mais).toBeGreaterThan(60);
     expect(x.mais + x.menos).toBeCloseTo(100, 0);
+  });
+});
+
+describe("desfalques na calculadora", () => {
+  const jog = [{ id: "1", nome: "Estrela", jogos: [{ jogo: "a", pts: 30, min: 36 }, { jogo: "b", pts: 20, min: 34 }] },
+    { id: "2", nome: "Machucado antigo", jogos: [{ jogo: "x", pts: 20, min: 30 }] }];
+  it("tira 50% da média de quem está fora e não conta quem já não jogava", () => {
+    const r = impactoDesfalquesNBA(jog, [{ id: "1", nome: "Estrela", status: "Fora", confirmado: true }, { id: "2", nome: "Machucado antigo", status: "Fora", confirmado: true }], ["a", "b"]);
+    expect(r.perda).toBe(12.5);
+    expect(r.lista.map((x) => x.nome)).toEqual(["Estrela"]);
+  });
+  it("dúvida conta metade", () => {
+    expect(impactoDesfalquesNBA(jog, [{ id: "1", nome: "Estrela", status: "Dúvida", confirmado: false }], ["a", "b"]).perda).toBe(6.3);
   });
 });

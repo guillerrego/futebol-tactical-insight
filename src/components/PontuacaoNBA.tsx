@@ -6,7 +6,7 @@ import { Prob } from "@/components/Prob";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useContaApostas } from "@/components/ContaApostas";
-import { calculadoraDoDiaNBA } from "@/lib/nba-calculadora.functions";
+import { calculadoraDoDiaNBA, desfalquesCalculadoraNBA } from "@/lib/nba-calculadora.functions";
 
 const num = (n: number) => String(n).replace(".", ",");
 const dia = (h: string) => new Date(h).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
@@ -62,11 +62,18 @@ function Calculadora({ times }: { times: PontuacaoTimeNBA[] }) {
   const ordenados = [...times].sort((a, b) => a.nome.localeCompare(b.nome));
   const casa = times.find((t) => t.id === casaId), fora = times.find((t) => t.id === foraId);
   const l = Number.parseFloat(linha.replace(",", "."));
-  const p = casa && fora && casa.id !== fora.id ? projecaoJogoNBA(casa, fora, times, Number.isFinite(l) ? l : undefined, Number.isFinite(lc) ? lc : undefined, Number.isFinite(lf) ? lf : undefined) : null;
+  const { userId } = useContaApostas();
+  const lerDes = useServerFn(desfalquesCalculadoraNBA);
+  const par = casa && fora && casa.id !== fora.id;
+  // Desfalques do boletim da ESPN (valem para jogo de hoje ou dos próximos 2 dias); precisa estar logado.
+  const des = useQuery({ queryKey: ["nba", "calc-desfalques", casaId, foraId], queryFn: () => lerDes({ data: { casaId, foraId } }), enabled: !!userId && !!par, staleTime: 10 * 60_000 });
+  const d = des.data;
+  const p = casa && fora && par ? projecaoJogoNBA(casa, fora, times, Number.isFinite(l) ? l : undefined, Number.isFinite(lc) ? lc : undefined, Number.isFinite(lf) ? lf : undefined,
+    d ? { casa: d.casa.perda, fora: d.fora.perda } : undefined) : null;
   const sel = "w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground";
   return <section className="rounded-xl border-2 border-primary/50 bg-card p-4" aria-label="Calculadora de pontos da partida">
     <h2 className="font-semibold text-foreground">🧮 Calculadora de pontos da partida</h2>
-    <p className="text-xs text-muted-foreground">Escolha os dois times e, se quiser, a linha da casa. O app calcula as posses pelo ritmo dos dois, os pontos de cada um pelo ataque contra a defesa do outro, e a chance de cada linha.</p>
+    <p className="text-xs text-muted-foreground">Escolha os dois times e, se quiser, a linha da casa. O app calcula as posses pelo ritmo dos dois, os pontos de cada um pelo ataque contra a defesa do outro, tira os desfalques e mostra a chance de cada linha.</p>
     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
       <label className="text-xs text-muted-foreground">Mandante<select value={casaId} onChange={(e) => setCasa(e.target.value)} className={sel}><option value="">Selecione…</option>{ordenados.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></label>
       <label className="text-xs text-muted-foreground">Visitante<select value={foraId} onChange={(e) => setFora(e.target.value)} className={sel}><option value="">Selecione…</option>{ordenados.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></label>
@@ -75,7 +82,19 @@ function Calculadora({ times }: { times: PontuacaoTimeNBA[] }) {
     {casa && fora && casa.id === fora.id && <p className="mt-2 text-sm text-destructive">Escolha dois times diferentes.</p>}
     {casa && fora && casa.id !== fora.id && !p && <p className="mt-2 text-sm text-muted-foreground">Faltam os dados de ritmo de um dos times agora.</p>}
     {p && casa && fora && <div className="mt-3 space-y-2 text-sm">
-      <p className="text-foreground">Posses esperadas: <strong>{num(p.posses)}</strong> <span className="text-xs text-muted-foreground">(ritmo {num(casa.estilo!.posses)} e {num(fora.estilo!.posses)})</span></p>
+      <p className="text-foreground">Posses esperadas: <strong>{num(p.posses)}</strong> <span className="text-xs text-muted-foreground">(ritmo {num(casa.estilo!.posses)} × {num(fora.estilo!.posses)} ÷ média da liga {num(p.ritmoLiga)})</span></p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{([[casa, p.ataqueDefesa.casa, d?.casa], [fora, p.ataqueDefesa.fora, d?.fora]] as const).map(([t, a, dd]) => <div key={t.id} className="rounded-lg border border-border p-2 text-xs">
+        <p className="font-semibold text-foreground">{t.nome}</p>
+        <p className="text-muted-foreground">Ataque: <strong className={corNivel(a.nivelAtaque)}>{num(a.ataque)}</strong> pts/100 posses ({a.nivelAtaque === "alto" ? "forte" : a.nivelAtaque === "baixo" ? "fraco" : "médio"})</p>
+        <p className="text-muted-foreground">Defesa: <strong className={corNivel(a.nivelDefesa)}>{num(a.defesa)}</strong> pts cedidos/100 posses ({a.nivelDefesa === "alto" ? "forte" : a.nivelDefesa === "baixo" ? "fraca" : "média"})</p>
+        <p className="text-muted-foreground">Ritmo: <strong className={corNivel(t.estilo!.ritmo)}>{RITMO[t.estilo!.ritmo]}</strong> ({num(t.estilo!.posses)} posses)</p>
+        {dd && dd.lista.length > 0 ? <div className="mt-1"><p className="text-destructive">Desfalques: −{num(dd.perda)} pontos</p>
+          <ul className="text-muted-foreground">{dd.lista.map((x) => <li key={x.nome}>{x.nome} · {x.status} · {num(x.media)} pts/jogo{x.jogou < 100 ? ` · jogou ${x.jogou}% dos últimos 5` : ""} → −{num(x.perda)}</li>)}</ul></div>
+          : d?.disponivel ? <p className="mt-1 text-muted-foreground">Sem desfalques que mudem a conta.</p> : null}
+      </div>)}</div>
+      {!userId ? <p className="text-[11px] text-muted-foreground">Entre na conta para a conta incluir os desfalques.</p>
+        : des.isLoading ? <p className="animate-pulse text-[11px] text-muted-foreground">Lendo os desfalques…</p>
+        : d && !d.disponivel ? <p className="text-[11px] text-muted-foreground">Desfalques só entram para jogo de hoje ou dos próximos 2 dias (ou o boletim da ESPN não respondeu).</p> : null}
       <p className="text-foreground">{casa.nome} <strong>{num(p.pontosCasa)}</strong> × <strong>{num(p.pontosFora)}</strong> {fora.nome}</p>
       <p className="text-lg font-semibold text-primary">Total esperado: {num(p.total)} pontos</p>
       <p className="text-xs text-muted-foreground">Variação usada: ±{num(p.desvio)} pontos (média de maior − menor total ÷ 4 = {num(p.desvioFaixa)} e da variação real dos jogos = {num(p.desvioReal)}).</p>
@@ -105,7 +124,7 @@ function Calculadora({ times }: { times: PontuacaoTimeNBA[] }) {
         </div>
         <p className="mt-1 text-[11px] text-muted-foreground">Variação de cada time = média do quanto os pontos dele costumam variar e de (maior − menor pontuação) ÷ 4, entre 9 e 16 pontos.</p>
       </div>
-      <p className="text-[11px] text-muted-foreground">Conta com a temporada inteira e não vê desfalques, jogo em dias seguidos nem risco de lavada — o total da aba "Jogos e pontos" ajusta isso. Use as duas juntas: quando concordam, o palpite é mais firme.</p>
+      <p className="text-[11px] text-muted-foreground">Conta com a temporada inteira, o ritmo dos dois, o ataque de um contra a defesa do outro e os desfalques (cada desfalcado tira 50% da média de pontos dele, 25% se for dúvida; quem já não jogava não conta de novo). Não vê jogo em dias seguidos nem risco de lavada — o total da aba "Jogos e pontos" ajusta isso.</p>
     </div>}
   </section>;
 }
@@ -129,6 +148,7 @@ function JogosDaCalculadora({ data }: { data: string }) {
         <div className="min-w-0"><p className="text-foreground"><strong>{p.jogo}</strong></p>
           <p className="text-xs text-muted-foreground">Total esperado <strong className="text-foreground">{num(p.esperado)}</strong> (±{num(p.desvio)}){p.linha !== undefined ? <> · linha da 99play {num(p.linha)} → <strong className="text-foreground">{p.lado === "mais" ? "Mais" : "Menos"} de {num(p.linha)}</strong>{p.odd ? ` @ ${p.odd.toFixed(2).replace(".", ",")}` : ""}</> : " · sem linha da 99play ainda"}</p></div>
         {p.chance !== undefined && <Prob prob={p.chance} />}
+        {p.desfalques && <p className="w-full text-[11px] text-destructive">Desfalques: −{num(p.desfalques.casa + p.desfalques.fora)} pts · {p.desfalques.nomes.join(" · ")}</p>}
         {p.chanceMais !== undefined && p.chanceMenos !== undefined && <div className="w-full text-xs">
           <p className="text-muted-foreground">Na linha {num(p.linha!)}: <span className={p.chanceMais >= p.chanceMenos ? "font-bold text-primary" : ""}>Mais {num(p.chanceMais)}%</span> · <span className={p.chanceMenos > p.chanceMais ? "font-bold text-primary" : ""}>Menos {num(p.chanceMenos)}%</span></p>
           {(p.melhorMais || p.melhorMenos) && <p className="text-foreground">Maior chance (odd 1,40+): {p.melhorMais && <><strong>Mais de {num(p.melhorMais.linha)}</strong> {num(p.melhorMais.chance)}% @ {p.melhorMais.odd.toFixed(2).replace(".", ",")}</>}{p.melhorMais && p.melhorMenos && " · "}{p.melhorMenos && <><strong>Menos de {num(p.melhorMenos.linha)}</strong> {num(p.melhorMenos.chance)}% @ {p.melhorMenos.odd.toFixed(2).replace(".", ",")}</>}</p>}
