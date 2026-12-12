@@ -25,7 +25,7 @@ export function PalpitesIADia({ data }: { data: string }) {
       <h2 className="font-semibold text-foreground">🤖 Palpites da IA do dia</h2>
       <Link to="/desempenho" className="text-xs text-accent underline">Ver no painel →</Link>
     </div>
-    <p className="text-xs text-muted-foreground">A IA escolhe até 10 palpites de futebol e NBA entre os que têm odd da 99play e chance de 55% ou mais (sem filtro de EV), olhando chance, odd, confronto direto, estatísticas e o pré-jogo. São gerados uma vez por dia e ficam guardados.</p>
+    <p className="text-xs text-muted-foreground">A IA escolhe até 10 palpites de futebol e NBA entre os que têm odd da 99play e valor (EV de 5%+), olhando chance, confronto direto, estatísticas e o pré-jogo. São gerados uma vez por dia e ficam guardados.</p>
     {q.isLoading ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Carregando…</p>
       : !dia ? <div className="mt-3 space-y-2">
         <Button size="sm" disabled={gerar.isPending} onClick={() => gerar.mutate()}>{gerar.isPending ? "A IA está escolhendo… (pode levar até 1 minuto)" : "Gerar os palpites da IA de hoje"}</Button>
@@ -33,16 +33,12 @@ export function PalpitesIADia({ data }: { data: string }) {
         {gerar.isError && <p role="alert" className="text-sm text-destructive">Não foi possível gerar agora. Tente de novo.</p>}
       </div>
       : <>
-        {!("filtro" in dia && dia.filtro === "sem-ev") && dia.palpites.every((p) => Date.parse(p.hora) > Date.now()) && <div className="mt-2 space-y-1">
-          <p className="text-xs text-muted-foreground">Esta lista foi gerada com o filtro de EV 5%+.</p>
-          <Button size="sm" variant="outline" disabled={gerar.isPending} onClick={() => gerar.mutate()}>{gerar.isPending ? "A IA está escolhendo…" : "Gerar de novo sem o filtro de EV"}</Button>
-        </div>}
         {dia.resumo && <p className="mt-2 text-sm text-foreground">{dia.resumo}</p>}
         {conferidos.length > 0 && <p className="mt-1 text-xs text-muted-foreground">Até agora: <strong className="text-foreground">{conferidos.filter((p) => p.resultado === "ganhou").length}/{conferidos.length}</strong> acertos</p>}
         <ul className="mt-2 divide-y divide-border">{dia.palpites.map((p) => <li key={`${p.esporte}-${p.fixture}-${p.mercado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
           <div className="min-w-0">
             <p className="text-foreground">{p.esporte === "nba" ? "🏀" : "⚽"} <strong>{p.mercado}</strong> {p.confianca === "alta" && <span className="ml-1 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">confiança alta</span>}</p>
-            <p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · odd {odd(p.odd)} · EV {p.ev > 0 ? "+" : ""}{String(p.ev).replace(".", ",")}%</p>
+            <p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · odd {odd(p.odd)} · EV +{String(p.ev).replace(".", ",")}%</p>
             {p.motivo && <p className="text-[11px] text-muted-foreground">🤖 {p.motivo}</p>}
           </div>
           <span className="flex items-center gap-2"><Prob prob={Math.round(p.chance)} />
