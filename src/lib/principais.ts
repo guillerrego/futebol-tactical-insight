@@ -14,9 +14,11 @@ export type Entrada = {
 const fat = (k: number) => { let f = 1; for (let i = 2; i <= k; i++) f *= i; return f; };
 const ate = (l: number, k: number) => Array.from({ length: k + 1 }, (_, i) => (Math.exp(-l) * l ** i) / fat(i)).reduce((s, x) => s + x, 0);
 
-/** Gols esperados cruzando temporada + últimos 7 jogos + desfalques. */
+/** Gols esperados cruzando temporada + últimos 10 jogos (com peso nos recentes) + desfalques. */
 export function golsEsperados(e: Entrada) {
-  const media = (u: Ultimos | undefined, campo: "golsPro" | "golsContra") => (u?.jogos.length ? u[campo] / u.jogos.length : null);
+  // Forma recente: últimos até 10 jogos com peso maior nos mais recentes; sem isso, a média simples dos últimos 7.
+  const media = (u: Ultimos | undefined, campo: "golsPro" | "golsContra") =>
+    (u?.mediaPeso ? u.mediaPeso[campo === "golsPro" ? "pro" : "contra"] : u?.jogos.length ? u[campo] / u.jogos.length : null);
   const mix = (...v: (number | null)[]) => { const ok = v.filter((x): x is number => x !== null && x > 0); return ok.length ? ok.reduce((s, x) => s + x, 0) / ok.length : 0; };
   let gc = mix(e.lc || null, media(e.ultCasa, "golsPro"), media(e.ultFora, "golsContra"));
   let gf = mix(e.lf || null, media(e.ultFora, "golsPro"), media(e.ultCasa, "golsContra"));

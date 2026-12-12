@@ -52,14 +52,19 @@ export async function sincronizar(admin: Admin, api: Api, hoje: string) {
 export async function ultimosDosTimes(admin: Admin, ids: number[]) {
   if (!ids.length) return {};
   const lista = ids.join(",");
-  const { data } = await admin.from("resultados").select("*")
-    .or(`casa_id.in.(${lista}),fora_id.in.(${lista})`).order("data", { ascending: false }).limit(5000);
-  const rows = (data ?? []) as Resultado[];
+  // O banco devolve no máximo 1.000 linhas por consulta: lê em páginas (até 5.000) para todos os times terem os 10 jogos.
+  const rows: Resultado[] = [];
+  for (let de = 0; de < 5000; de += 1000) {
+    const { data } = await admin.from("resultados").select("*")
+      .or(`casa_id.in.(${lista}),fora_id.in.(${lista})`).order("data", { ascending: false }).order("fixture_id", { ascending: false }).range(de, de + 999);
+    rows.push(...((data ?? []) as Resultado[]));
+    if (!data || data.length < 1000) break;
+  }
   return Object.fromEntries(ids.map((id) => [id, resumoUltimos(rows, id)]));
 }
 
 const buscados = new Map<number, number>();
-/** Plano Pro: busca direto os últimos 7 jogos (temporada atual) de cada time, no máximo 1x por hora. */
+/** Plano Pro: busca direto os últimos 10 jogos (temporada atual) de cada time, no máximo 1x por hora (7 na tela, 10 na conta). */
 export async function buscarUltimos(admin: Admin, api: Api, ids: number[]) {
   const agora = Date.now();
   const faltam = [...new Set(ids)].filter((id) => id && agora - (buscados.get(id) ?? 0) > 60 * 60_000);
@@ -67,7 +72,7 @@ export async function buscarUltimos(admin: Admin, api: Api, ids: number[]) {
   // Poucas consultas por vez: dezenas em paralelo estouravam o limite por minuto e alguns times ficavam sem histórico.
   for (let i = 0; i < faltam.length; i += 5) {
     await Promise.all(faltam.slice(i, i + 5).map(async (id) => {
-      const res = await api(`fixtures?team=${id}&last=7&timezone=America/Sao_Paulo`).catch(() => null);
+      const res = await api(`fixtures?team=${id}&last=10&timezone=America/Sao_Paulo`).catch(() => null);
       buscados.set(id, agora);
       if (res?.response?.length) todos.push(...res.response);
     }));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resumoUltimos, type Resultado } from "./ultimos";
+import { mediaComPeso, resumoUltimos, type Resultado } from "./ultimos";
 import { IDS } from "./ultimos.server";
 
 const r = (dia: number, casa_id: number, fora_id: number, gc: number, gf: number): Resultado =>
@@ -16,6 +16,22 @@ describe("resumoUltimos", () => {
     const u = resumoUltimos([r(1, 2, 1, 0, 2)], 1);
     expect(u.v).toBe(1);
     expect(u.golsPro).toBe(2);
+  });
+});
+
+describe("média com peso", () => {
+  it("usa até 10 jogos, com os recentes valendo mais", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => r(i + 1, 1, 2, i >= 9 ? 3 : 0, 0));
+    const u = resumoUltimos(rows, 1);
+    expect(u.jogos.length).toBe(7);
+    expect(u.mediaPeso?.jogos).toBe(10);
+    // 3 gols nos 3 jogos mais recentes: média com peso acima da simples (0,9).
+    expect(u.mediaPeso!.pro).toBeGreaterThan(0.9);
+    expect(u.mediaPeso!.contra).toBe(0);
+  });
+  it("com gols iguais em todos, dá a própria média", () => {
+    expect(mediaComPeso(Array.from({ length: 10 }, () => ({ gp: 2, gc: 1 })))).toEqual({ pro: 2, contra: 1, jogos: 10 });
+    expect(mediaComPeso([])).toBeUndefined();
   });
 });
 
