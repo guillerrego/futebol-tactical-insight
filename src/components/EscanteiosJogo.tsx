@@ -26,11 +26,20 @@ function Botao99({ evento99 }: { evento99: number }) {
   return <Button asChild size="sm" variant="outline"><a href={linkEvento99(evento99)} target="_blank" rel="noreferrer" aria-label="Abrir os escanteios deste jogo na 99play"><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button>;
 }
 
+// Abre sozinho em todos os jogos (pedido do usuário): no máximo 3 consultas ao mesmo tempo para não sobrecarregar a API.
+let emAndamento = 0;
+const fila: (() => void)[] = [];
+async function naFila<T>(f: () => Promise<T>): Promise<T> {
+  if (emAndamento >= 3) await new Promise<void>((ok) => fila.push(ok));
+  emAndamento++;
+  try { return await f(); } finally { emAndamento--; fila.shift()?.(); }
+}
+
 export function EscanteiosJogo({ fixture, evento99 }: { fixture: number; evento99?: number | undefined }) {
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(true);
   const { userId } = useContaApostas();
   const ler = useServerFn(escanteiosDoJogo);
-  const q = useQuery({ queryKey: ["escanteios", fixture], queryFn: () => ler({ data: { fixture } }), enabled: aberto && !!userId, staleTime: 60 * 60_000, refetchOnWindowFocus: false });
+  const q = useQuery({ queryKey: ["escanteios", fixture], queryFn: () => naFila(() => ler({ data: { fixture } })), enabled: aberto && !!userId, staleTime: 60 * 60_000, refetchOnWindowFocus: false });
   if (!aberto) return <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setAberto(true)}>Escanteios no campeonato</Button>{evento99 && <Botao99 evento99={evento99} />}</div>;
   const r = q.data;
   return <section className="mt-2 rounded-lg border border-accent/40 bg-accent/5 p-3" aria-label="Escanteios no campeonato">
