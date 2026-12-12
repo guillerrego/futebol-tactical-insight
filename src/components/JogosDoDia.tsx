@@ -25,29 +25,6 @@ import { EntrarApostas, useContaApostas } from "./ContaApostas";
 import { jogoVisivel } from "@/lib/jogos-visiveis";
 
 type Linha = { linha: number; mais: number; menos: number };
-/** Linhas de gols; com `cupom`, as de 75%+ ganham o botão de cupom (nome do mercado igual ao da conferência automática). */
-function Linhas({ l, pequeno, cupom }: { l: Linha[]; pequeno?: boolean; cupom?: { fixture_id: number; jogo: string; time?: string } }) {
-  return (
-    <div className={`mt-2 grid gap-1.5 ${pequeno ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-6"}`}>
-      {l.map((x) => {
-        const mais = x.mais >= x.menos;
-        const forte = Math.max(x.mais, x.menos) >= 85;
-        const probSel = mais ? x.mais : x.menos;
-        const probOutro = mais ? x.menos : x.mais;
-        return (
-          <div key={x.linha} className={`rounded border p-1 text-center text-xs ${forte ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
-            <div className="flex w-full flex-col gap-1 whitespace-normal px-0 py-1 text-inherit">
-              <span className="font-bold">{mais ? "Mais" : "Menos"} {String(x.linha).replace(".", ",")}</span>
-              <Prob prob={probSel} sobrePrimario={forte} className={`font-display leading-none ${pequeno ? "text-base" : "text-lg"}`} />
-            </div>
-            {!pequeno && <div className={`w-full whitespace-normal p-0 text-xs ${forte ? "opacity-80" : "text-muted-foreground"}`}>{mais ? "menos" : "mais"} <Prob prob={probOutro} sobrePrimario={forte} /></div>}
-            {cupom && probSel >= 75 && <div className="mt-1"><BotaoCupom className={forte ? "bg-background text-foreground" : ""} sel={{ fixture_id: cupom.fixture_id, jogo: cupom.jogo, mercado: `${cupom.time ? `${cupom.time}: ` : ""}${mais ? "Mais" : "Menos"} de ${x.linha} gols`, probabilidade: Math.round(probSel) }} /></div>}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 type Faixa = { media: number; min: number; max: number; provavel: number; chance: number };
 type Ultimos = { jogos: { data: string; adversario: string; mandante: boolean; gp: number; gc: number; r: "V" | "E" | "D" }[];
   v: number; e: number; d: number; golsPro: number; golsContra: number; over25: number; ambos: number };
@@ -266,26 +243,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   <Forma nome={j.fora} u={j.ultimosFora} />
                 </div>
                 <div className="mt-3 rounded-lg border border-border p-3">
-                  <p className="text-xs uppercase tracking-wider text-muted-foreground">Gols por time e total</p>
-                  {j.previsaoGols && (
-                    <div className="mt-2 rounded-md bg-card p-2">
-                      <p className="text-sm">
-                        <strong>Gols na partida:</strong> cerca de <span className="font-display text-xl">{j.previsaoGols.total}</span>
-                        {" "}· mais provável entre <strong>{j.previsaoGols.min}</strong> e <strong>{j.previsaoGols.max}</strong> gols (<Prob prob={j.previsaoGols.chance} />)
-                      </p>
-                      {j.previsaoGols.linhas && <Linhas l={j.previsaoGols.linhas} {...(j.placar ? {} : { cupom: { fixture_id: j.id, jogo: `${j.casa} × ${j.fora}` } })} />}
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        {([[j.casa, j.previsaoGols.timeCasa, j.previsaoGols.linhasCasa], [j.fora, j.previsaoGols.timeFora, j.previsaoGols.linhasFora]] as const).map(([nome, f, ls]) => f && (
-                          <div key={nome} className="rounded border border-border p-2 text-sm">
-                            <div className="truncate text-xs text-muted-foreground">{nome}</div>
-                            <div><span className="font-display text-xl">{f.provavel}</span> gol{f.provavel === 1 ? "" : "s"} (mais provável)</div>
-                            <div className="text-xs text-muted-foreground">entre {f.min} e {f.max} (<Prob prob={f.chance} />) · média {f.media}</div>
-                            {ls && <Linhas l={ls} pequeno {...(j.placar ? {} : { cupom: { fixture_id: j.id, jogo: `${j.casa} × ${j.fora}`, time: nome } })} />}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground">Desfalques e análise</p>
                   <p className="mt-2 text-xs text-muted-foreground">
                     Desfalques: {j.casa} {j.desfalques?.casa.length ?? 0} · {j.fora} {j.desfalques?.fora.length ?? 0}
                     {[...(j.desfalques?.casa ?? []), ...(j.desfalques?.fora ?? [])].length > 0 && (
