@@ -265,8 +265,8 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                   <Forma nome={j.casa} u={j.ultimosCasa} />
                   <Forma nome={j.fora} u={j.ultimosFora} />
                 </div>
-                <div className="mt-3 rounded-lg border-2 border-primary bg-primary/10 p-3">
-                  <p className="text-xs font-bold uppercase tracking-wider text-primary">Mercados principais (85%+) · gols por time e total</p>
+                <div className="mt-3 rounded-lg border border-border p-3">
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground">Gols por time e total</p>
                   {j.previsaoGols && (
                     <div className="mt-2 rounded-md bg-card p-2">
                       <p className="text-sm">
@@ -285,18 +285,6 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                         ))}
                       </div>
                     </div>
-                  )}
-                  {j.principais?.length ? (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {j.principais.map((m) => (
-                        <span key={m.nome} className="inline-flex h-auto max-w-full items-center gap-2 whitespace-normal rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">
-                          <span>{m.nome} · <strong><Prob prob={m.prob} sobrePrimario /></strong></span>
-                          <BotaoCupom sel={{ fixture_id: j.id, jogo: `${j.casa} × ${j.fora}`, mercado: m.nome, probabilidade: m.prob }} className="bg-background text-foreground" />
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="mt-1 text-sm text-muted-foreground">Nenhum mercado principal com 85% ou mais.</p>
                   )}
                   <p className="mt-2 text-xs text-muted-foreground">
                     Desfalques: {j.casa} {j.desfalques?.casa.length ?? 0} · {j.fora} {j.desfalques?.fora.length ?? 0}
