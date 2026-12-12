@@ -24,7 +24,7 @@ export const calculadoraDoDiaNBA = createServerFn({ method: "POST" })
     // Desfalques de cada jogo (em paralelo, até 25 s cada; sem resposta, conta sem desfalques).
     const { desfalquesCalcNBA } = await import("./nba-jogadores.server");
     const limite = <T,>(p: Promise<T>) => Promise.race([p, new Promise<null>((ok) => setTimeout(() => ok(null), 25_000))]).catch(() => null);
-    const des = await Promise.all(jogos.map((j) => limite(desfalquesCalcNBA(j.casa.id, j.fora.id, j.hora))));
+    const des = await Promise.all(jogos.map((j) => j.casa.id && j.fora.id ? limite(desfalquesCalcNBA(j.casa.id, j.fora.id, j.hora)) : Promise.resolve(null)));
     for (const [i, j] of jogos.entries()) {
       const casa = times.find((x) => x.id === j.casa.id), fora = times.find((x) => x.id === j.fora.id);
       if (!casa || !fora) continue;

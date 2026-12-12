@@ -26,7 +26,7 @@ export function MelhoresMercados({ data }: { data: string }) {
       <Button className="mt-3" size="sm" variant="outline" disabled={m.isFetching} onClick={() => void m.refetch()}>{m.isFetching ? "Analisando… (pode levar alguns segundos)" : "Atualizar"}</Button>
       {m.isError && <p role="alert" className="mt-2 text-sm text-destructive">Não foi possível analisar agora. Tente de novo.</p>}
       {m.data && "erro" in m.data && <p className="mt-2 text-sm text-muted-foreground">{m.data.erro}</p>}
-      {r && <ol className="mt-3 space-y-3">{r.ranking.map((l, i) => <li key={l.tipo} className={`rounded-lg border p-3 ${i === 0 && l.totalBons ? "border-primary bg-primary/10" : "border-border"}`}>
+      {r && <ol className="mt-3 space-y-3">{(r.ranking ?? []).map((l, i) => <li key={l.tipo} className={`rounded-lg border p-3 ${i === 0 && l.totalBons ? "border-primary bg-primary/10" : "border-border"}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="font-semibold text-foreground">{i + 1}º {l.tipo}</p>
           <p className="text-xs text-muted-foreground">{l.totalBons ? <><strong className="text-primary">{l.totalBons}</strong> {l.totalBons === 1 ? "palpite bom" : "palpites bons"} · chance média {num(l.chanceMedia, 0)}% · EV médio +{num(l.evMedio, 0)}%</> : "nenhum palpite bom"} · {l.comOdd} com odd</p>

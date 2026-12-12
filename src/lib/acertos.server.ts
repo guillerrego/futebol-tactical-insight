@@ -4,7 +4,7 @@ import { salvarResultados } from "./ultimos.server";
 type PalpiteEV = { id: number; data: string; hora: string; casa: string; fora: string; liga: string; nome: string; prob: number; odd?: number };
 
 /** Estatísticas dos palpites: somente as oportunidades EV+ da 99play registradas antes do jogo. */
-export async function handleAcertos() {
+export async function handleAcertos(atualizarFonte = false) {
   const key = process.env["API_FOOTBALL_KEY"];
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // O banco devolve no máximo 1000 linhas por consulta: lê em páginas, senão os palpites novos param de entrar.
@@ -32,7 +32,7 @@ export async function handleAcertos() {
   // Jogos já encerrados sem placar guardado: até 100 por vez (os mais recentes primeiro), para não gastar a cota de uma só vez.
   const faltam = ids.filter((id) => !res.has(id) && new Date(porJogo.get(id)![0]!.hora).getTime() < Date.now() - 2.5 * 3600_000)
     .sort((a, b) => porJogo.get(b)![0]!.hora.localeCompare(porJogo.get(a)![0]!.hora)).slice(0, 100);
-  if (key && faltam.length) {
+  if (atualizarFonte && key && faltam.length) {
     for (let i = 0; i < faltam.length; i += 20) {
       const r = await fetch(`https://v3.football.api-sports.io/fixtures?ids=${faltam.slice(i, i + 20).join("-")}`, { headers: { "x-apisports-key": key } })
         .then((x) => x.json()).catch(() => null);

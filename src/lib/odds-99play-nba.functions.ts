@@ -10,7 +10,16 @@ const PRAZO_MS = 10 * 60 * 1000;
 
 export const buscarTotaisNBA99 = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(() => carregarTotaisNBA99());
+  .handler(async ({ context }) => {
+    const r = await carregarTotaisNBA99();
+    if ("totais" in r) {
+      const { autorizarFechamentos, jogosNBAReconhecidos } = await import("./seguranca-esportes.server");
+      const jogos = await jogosNBAReconhecidos();
+      const ids = jogos.filter((j) => r.totais.some((t) => (mesmoTime(t.casa, j.casa) && mesmoTime(t.fora, j.fora)) || (mesmoTime(t.casa, j.fora) && mesmoTime(t.fora, j.casa))));
+      await autorizarFechamentos(context.userId, ids.map((j) => `fecha99-nba:${j.eventoId}`));
+    }
+    return r;
+  });
 
 /** Linhas de total e de pontos por time da NBA na 99play, com cache interno de 10 minutos (só no servidor). */
 export async function carregarTotaisNBA99(): Promise<{ totais: TotalNBA99[]; lidoEm: string } | { erro: string }> {
@@ -83,12 +92,18 @@ export const linhasAoVivoNBA99 = createServerFn({ method: "POST" })
     return { eventoId: x.eventoId };
   })
   .handler(async ({ data }): Promise<{ total: TotalNBA99; lidoEm: string } | { erro: string }> => {
-    const c = aoVivo99.get(data.eventoId);
+    const { jogosNBAReconhecidos } = await import("./seguranca-esportes.server");
+    const jogos = await jogosNBAReconhecidos();
+    const lista = await carregarTotaisNBA99();
+    const selecionado = "totais" in lista ? lista.totais.find((t) => t.eventoId === data.eventoId && jogos.some((j) =>
+      (mesmoTime(t.casa, j.casa) && mesmoTime(t.fora, j.fora)) || (mesmoTime(t.casa, j.fora) && mesmoTime(t.fora, j.casa)))) : null;
+    if (!selecionado) return { erro: "Jogo fora da programação NBA da 99play." };
+    const c = aoVivo99.get(selecionado.eventoId);
     let valor = c && c.expira > Date.now() ? c.valor : null;
     if (!valor) {
       valor = (async () => {
         try {
-          const r = await fetch(`${API}/events/${data.eventoId}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
+          const r = await fetch(`${API}/events/${selecionado.eventoId}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
           if (!r.ok) return null;
           const d = (await r.json()) as { data?: EventoNBA99 & { event?: EventoNBA99 } };
           const ev = d.data?.markets ? d.data : d.data?.event;

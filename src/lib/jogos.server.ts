@@ -19,13 +19,20 @@ type Fx = { fixture: { id: number; date: string; status: { short: string } };
   teams: { home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string } };
   goals: { home: number | null; away: number | null } };
 
-export async function handleJogos(request: Request, forcar = false) {
+export async function handleJogos(request: Request, forcar = false, atualizarFonte = true) {
   const key = process.env["API_FOOTBALL_KEY"];
-  if (!key) return Response.json({ erro: "Estatísticas não configuradas." }, { status: 500 });
+  if (atualizarFonte && !key) return Response.json({ erro: "Estatísticas não configuradas." }, { status: 500 });
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const data = new URL(request.url).searchParams.get("data") ?? hoje;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return Response.json({ erro: "Data inválida." }, { status: 400 });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  if (!atualizarFonte) {
+    const { data: rows, error } = await supabaseAdmin.from("previsoes").select("payload").eq("data", data);
+    if (error) return Response.json({ erro: "Não foi possível ler os jogos guardados." }, { status: 500 });
+    const jogos = (rows ?? []).map((r) => r.payload as any).sort((a, b) => String(a.hora ?? "").localeCompare(String(b.hora ?? "")));
+    return Response.json({ data, jogos, salvo: true, aviso: "Dados guardados. Entre na sua conta para atualizar a fonte." });
+  }
+  if (!key) return Response.json({ erro: "Estatísticas não configuradas." }, { status: 500 });
   // Falhas da fonte viram erro (antes uma resposta com `errors` passava como "nenhum jogo").
   const api = async (path: string, tentativa = 0): Promise<{ response: any[]; errors: unknown }> => {
     const r = await fetch(`https://v3.football.api-sports.io/${path}`, { headers: { "x-apisports-key": key } });

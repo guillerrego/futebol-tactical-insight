@@ -98,7 +98,10 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   const consulta = useQuery({
     queryKey: ["jogos", data],
     queryFn: async () => {
-      const r = await fetch(`/api/jogos?data=${data}`);
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data: sessao } = await supabase.auth.getSession();
+      const token = sessao.session?.access_token;
+      const r = await fetch(`/api/jogos?data=${data}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const j = await r.json();
       if (j.erro) throw new Error(j.erro);
       return j as { data: string; jogos: Jogo[]; salvo?: boolean; aviso?: string };

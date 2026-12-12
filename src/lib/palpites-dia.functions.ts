@@ -460,15 +460,18 @@ export const multiplaOdd3a5 = createServerFn({ method: "POST" })
 export const confluenciaFutebol = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
-  .handler(async ({ data }) => {
+  .handler(({ data }) => carregarConfluenciaFutebol(data.data));
+
+/** Server-only callers reuse the underlying calculation, never invoke another server function. */
+export async function carregarConfluenciaFutebol(data: string) {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { multiplaNaFaixa, mercadoOddsAltas } = await import("./palpites-dia");
-    const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", `dia4:${data.data}`).maybeSingle();
+    const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", `dia4:${data}`).maybeSingle();
     const certeiras = ((c?.resposta as unknown as { palpites?: PalpiteDia[] } | undefined)?.palpites ?? []).flatMap((p) => p.pernas).filter((x) => x.esporte === "futebol");
     // As fontes pesadas rodam juntas e com prazo de 20 s cada: o que não ficar pronto entra na próxima leitura
     // (o cálculo continua e fica guardado), em vez de a seção inteira falhar e nada ser guardado para as estatísticas.
     const comPrazo = <T,>(p: Promise<T[]>) => Promise.race([p.catch(() => [] as T[]), new Promise<T[]>((ok) => setTimeout(() => ok([]), 20_000))]);
-    const [altasTodas, normaisTodos, candAltas] = await Promise.all([comPrazo(listaOddsAltas(data.data)), comPrazo(baseFutebol3a5(data.data)), comPrazo(candidatosOddsAltas(data.data))]);
+    const [altasTodas, normaisTodos, candAltas] = await Promise.all([comPrazo(listaOddsAltas(data)), comPrazo(baseFutebol3a5(data)), comPrazo(candidatosOddsAltas(data))]);
     const altas = altasTodas.filter((x) => x.esporte === "futebol" && temValor(x.ev));
     const normais = normaisTodos.filter((x) => x.esporte === "futebol");
     const todos = [...normais, ...candAltas.filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x))];
@@ -476,7 +479,7 @@ export const confluenciaFutebol = createServerFn({ method: "POST" })
     const m3a5 = multiplaNaFaixa(todos.filter((x) => { const k = `${x.fixture}|${x.mercado}`; if (vistos.has(k)) return false; vistos.add(k); return temValor(x.ev) && x.chance >= 55 && x.odd >= 1.15 && x.odd <= 2.6; }));
     const completo = altasTodas.length > 0 || normaisTodos.length > 0;
     return { certeiras, oddsAltas: altas, tresACinco: m3a5?.pernas ?? [], completo, lidoEm: new Date().toISOString() };
-  });
+}
 
 const ItemRepetido = z.object({ fixture: z.number().int().positive(), jogo: z.string().max(160), mercado: z.string().min(1).max(120), hora: z.string().max(40),
   chance: z.number().min(0).max(100), odd: z.number().min(1).max(100).optional(), ev: z.number().min(-100).max(1000).optional(), fontes: z.array(z.string().max(40)).min(2).max(8) });
@@ -490,24 +493,10 @@ export const salvarRepetidos = createServerFn({ method: "POST" })
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), itens: z.array(ItemRepetido).max(80) }))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { juntarRepetidos, lugaresDe } = await import("./confluencia");
-    const ids = [...new Set(data.itens.map((x) => x.fixture))];
-    if (!ids.length) return { ok: true, guardados: 0 };
-    const { data: rows } = await supabaseAdmin.from("previsoes").select("fixture_id, hora, casa, fora, payload").in("fixture_id", ids);
-    const jogos = new Map((rows ?? []).map((r) => [r.fixture_id, r]));
-    const validos = data.itens.flatMap((x) => {
-      const j = jogos.get(x.fixture);
-      if (!j?.hora || !(Date.parse(j.hora) > Date.now()) || lugaresDe(x.fontes) < 2) return [];
-      const pl = j.payload as { mercados?: { nome: string }[]; mercadosTodos?: { nome: string }[]; principais?: { nome: string }[] } | null;
-      const nomes = new Set([...(pl?.mercados ?? []), ...(pl?.mercadosTodos ?? []), ...(pl?.principais ?? [])].map((m) => m.nome));
-      const conhecido = nomes.has(x.mercado) || [`Vitória ${j.casa}`, `Vitória ${j.fora}`, "Empate", `${j.casa} ou empate`, `${j.fora} ou empate`].includes(x.mercado)
-        || /^Escanteios: (Mais|Menos) de \d+(\.\d+)?$/.test(x.mercado) || /^(.+): (Mais|Menos) de \d+(\.\d+)? gols$/.test(x.mercado) || / marca( 2\+)?$| não marca$/.test(x.mercado);
-      return conhecido ? [{
-        fixture: x.fixture, jogo: `${j.casa} × ${j.fora}`, mercado: x.mercado, hora: j.hora, chance: x.chance,
-        ...(x.odd === undefined ? {} : { odd: x.odd }), ...(x.ev === undefined ? {} : { ev: x.ev }),
-        fontes: x.fontes, lugares: lugaresDe(x.fontes),
-      }] : [];
-    });
+    const { juntarRepetidos } = await import("./confluencia");
+    const { repetidosVerificados } = await import("./repetidos-seguros.server");
+    // The browser only asks to save; chance, odds, EV and source labels are rebuilt on the server.
+    const validos = await repetidosVerificados(data.data);
     if (!validos.length) return { ok: true, guardados: 0 };
     const chave = `rep:${data.data}`;
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();

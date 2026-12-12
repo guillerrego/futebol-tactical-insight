@@ -74,6 +74,8 @@ export const destaquesJogadoresNBA = createServerFn({ method: "GET" })
 export const aoVivoNBA = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ eventoId: z.string().regex(/^\d{1,15}$/) }).parse(d))
   .handler(async ({ data }) => {
+    const { eventoNBAReconhecido } = await import("./seguranca-esportes.server");
+    if (!await eventoNBAReconhecido(data.eventoId)) return { erro: "Jogo fora da programação atual da NBA." };
     const { jogoAoVivoNBA } = await import("./nba-intervalo.server");
     const r = await jogoAoVivoNBA(data.eventoId);
     return r ?? { erro: "Não foi possível ler o jogo ao vivo na ESPN agora." };

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Corrigir os sete problemas de segurança selecionados e verificar os testes
 - [x] Incluir Copa do Rei (Espanha) e DFB-Pokal (Alemanha)
 - [x] NBA: registrar variações recomendadas e conferir acertos por período, sem contar devoluções como perdas
 - [x] NBA: comparar linhas alternativas de total de pontos da 99play com os últimos 15 jogos

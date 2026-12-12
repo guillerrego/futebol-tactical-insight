@@ -114,9 +114,13 @@ export const fechamentoApostas = createServerFn({ method: "GET" })
     const chave = (f: number) => (esporteDoJogo(f) === "nba" ? `fecha99-nba:${f}` : `fecha99:${f}`);
     const chaves = [...new Set(simples.map((a) => chave(a.fixture_id)))];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { chaveAcessoCLV } = await import("./seguranca-esportes");
+    const { data: acessos } = await supabaseAdmin.from("analises_futebol_cache").select("chave").in("chave", chaves.map((c) => chaveAcessoCLV(context.userId, c)));
+    const permitidas = new Set((acessos ?? []).map((a) => a.chave));
+    const autorizadas = chaves.filter((c) => permitidas.has(chaveAcessoCLV(context.userId, c)));
     const snaps = new Map<string, unknown>();
-    for (let i = 0; i < chaves.length; i += 100) {
-      const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", chaves.slice(i, i + 100));
+    for (let i = 0; i < autorizadas.length; i += 100) {
+      const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", autorizadas.slice(i, i + 100));
       for (const r of rows ?? []) snaps.set(r.chave, r.resposta);
     }
     const { oddFechamentoFutebol, oddFechamentoNBA } = await import("./clv");

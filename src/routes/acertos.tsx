@@ -33,7 +33,10 @@ function Acertos() {
   const consulta = useQuery({
     queryKey: ["acertos"],
     queryFn: async () => {
-      const r = await fetch("/api/acertos");
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data: sessao } = await supabase.auth.getSession();
+      const token = sessao.session?.access_token;
+      const r = await fetch("/api/acertos", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       if (!r.ok) throw new Error("Falha ao carregar as estatísticas.");
       return (await r.json()) as Dados;
     },

@@ -12,7 +12,8 @@ export const registrarPalpitesNBA = createServerFn({ method: "POST" })
   .inputValidator(z.object({ palpites: z.array(palpite).max(100) }))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const novos = data.palpites.filter((p) => Date.parse(p.hora) > Date.now()).map((p) => ({ chave: chavePalpiteNBA({ ...p, ...(p.tipo ? { tipo: p.tipo } : {}) } as PalpiteNBA), resposta: p as unknown as Json, atualizado_em: new Date().toISOString() }));
+    const { validarPalpitesNBA } = await import("./seguranca-esportes.server");
+    const novos = (await validarPalpitesNBA(data.palpites)).map((p) => ({ chave: chavePalpiteNBA({ ...p, ...(p.tipo ? { tipo: p.tipo } : {}) } as PalpiteNBA), resposta: p as unknown as Json, atualizado_em: new Date().toISOString() }));
     if (novos.length) {
       const { error } = await supabaseAdmin.from("analises_futebol_cache").upsert(novos, { onConflict: "chave", ignoreDuplicates: true });
       if (error) throw new Error("Não foi possível guardar os palpites da NBA.");
@@ -36,7 +37,8 @@ export async function carregarHistoricoPalpitesNBA(): Promise<PalpiteNBAConferid
   }
   // Data do placar da ESPN (horário dos EUA) e a de Brasília: jogos depois da meia-noite ficavam sem conferir.
   const { datasPlacarNBA } = await import("./nba-historico");
-  const datas = [...new Set(lista.filter((p) => Date.parse(p.hora) < Date.now()).flatMap((p) => [p.data, ...datasPlacarNBA(p.hora)]))];
+  const { dataResultadoNBA } = await import("./seguranca-esportes");
+  const datas = [...new Set(lista.filter((p) => Date.parse(p.hora) < Date.now()).flatMap((p) => Number.isFinite(Date.parse(p.hora)) ? datasPlacarNBA(p.hora) : []))].filter((d) => dataResultadoNBA(d));
   const totais: Record<string, number> = {};
   for (const d of datas) Object.assign(totais, await totaisFinaisNBA(d).catch(() => ({})));
   return umaVariacaoPorJogo(lista).map((p) => {

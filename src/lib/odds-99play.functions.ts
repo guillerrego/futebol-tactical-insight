@@ -18,7 +18,16 @@ async function json<T>(url: string): Promise<T | null> {
 export const buscarOdds99 = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ jogos: z.array(z.object({ casa: z.string().max(80), fora: z.string().max(80), fixture: z.number().int().positive().optional() })).max(150), forcar: z.boolean().optional() }))
-  .handler(({ data }) => carregarOdds99(data));
+  .handler(async ({ data, context }) => {
+    const r = await carregarOdds99(data);
+    if ("odds" in r) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { autorizarFechamentos } = await import("./seguranca-esportes.server");
+      const { data: jogos } = await supabaseAdmin.from("previsoes").select("fixture_id, casa, fora").in("fixture_id", data.jogos.flatMap((j) => j.fixture ? [j.fixture] : []));
+      await autorizarFechamentos(context.userId, (jogos ?? []).filter((j) => oddsDoJogo(r.odds, j.casa, j.fora)).map((j) => `fecha99:${j.fixture_id}`));
+    }
+    return r;
+  });
 
 /** Odds da 99play dos jogos de futebol pedidos (também usado pelos "4 do dia" no servidor). */
 export async function carregarOdds99(data: { jogos: { casa: string; fora: string; fixture?: number | undefined }[]; forcar?: boolean | undefined }): Promise<{ odds: Odd99[]; lidoEm: string } | { erro: string }> {
@@ -78,14 +87,15 @@ async function guardarFechamento99(
 ) {
   const comId = jogos.filter((j): j is typeof j & { fixture: number } => typeof j.fixture === "number");
   if (!comId.length || !odds.length) return;
-  const { data: prev } = await admin.from("previsoes").select("fixture_id, hora").in("fixture_id", comId.map((j) => j.fixture));
-  const hora = new Map((prev ?? []).map((p) => [p.fixture_id, p.hora]));
+  const { data: prev } = await admin.from("previsoes").select("fixture_id, hora, casa, fora").in("fixture_id", comId.map((j) => j.fixture));
+  const previsoes = new Map((prev ?? []).map((p) => [p.fixture_id, p]));
   const agora = new Date().toISOString();
   const linhas = comId.flatMap((j) => {
-    const h = hora.get(j.fixture);
-    const o = oddsDoJogo(odds, j.casa, j.fora);
+    const p = previsoes.get(j.fixture);
+    const h = p?.hora;
+    const o = p ? oddsDoJogo(odds, p.casa, p.fora) : null;
     if (!h || !o || Date.parse(h) <= Date.now()) return [];
-    return [{ chave: `fecha99:${j.fixture}`, resposta: { casa: j.casa, fora: j.fora, hora: h, odds: o, lidoEm: agora } as unknown as Json, atualizado_em: agora }];
+    return [{ chave: `fecha99:${j.fixture}`, resposta: { casa: p!.casa, fora: p!.fora, hora: h, odds: o, lidoEm: agora } as unknown as Json, atualizado_em: agora }];
   });
   if (linhas.length) await admin.from("analises_futebol_cache").upsert(linhas);
 }

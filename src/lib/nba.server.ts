@@ -106,6 +106,8 @@ export async function carregarNBA(data: string): Promise<JogoNBA[]> {
 }
 /** Placar final (soma dos pontos) dos jogos encerrados de uma data do scoreboard. */
 export async function totaisFinaisNBA(data: string): Promise<Record<string, number>> {
+  const { dataResultadoNBA } = await import("./seguranca-esportes");
+  if (!dataResultadoNBA(data)) return {};
   const placar = await ler<{ events?: EventoESPN[] }>(`scoreboard?dates=${data.replaceAll("-", "")}`, 2 * 60_000);
   const out: Record<string, number> = {};
   for (const e of placar.events ?? []) {
