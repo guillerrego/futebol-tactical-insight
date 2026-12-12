@@ -1,4 +1,5 @@
-import { useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Prob } from "@/components/Prob";
@@ -14,13 +15,15 @@ const num = (n: number, d = 2) => n.toFixed(d).replace(".", ",");
 export function MelhoresMercados({ data }: { data: string }) {
   const { userId } = useContaApostas();
   const buscar = useServerFn(melhoresMercadosDia);
-  const m = useMutation({ mutationFn: () => buscar({ data: { data } }) });
+  // Abre sozinho (logado) para os palpites bons entrarem nas estatísticas antes dos jogos.
+  const m = useQuery({ queryKey: ["melhores-mercados", data], queryFn: () => buscar({ data: { data } }), enabled: !!userId, staleTime: 5 * 60_000, refetchOnWindowFocus: false });
   const r = m.data && "ranking" in m.data ? m.data : null;
   return <section className="mb-6 rounded-xl border-2 border-accent/50 bg-card p-4" aria-label="Melhores mercados do dia">
-    <h2 className="font-semibold text-foreground">🏆 Melhores mercados do dia</h2>
+    <div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-foreground">🏆 Melhores mercados do dia</h2>
+      <Link to="/mercados-estatisticas" className="text-xs text-accent underline">Estatísticas →</Link></div>
     <p className="text-xs text-muted-foreground">Mostra qual tipo de mercado está melhor hoje (gols, escanteios, cartões, ambos marcam, resultado…), contando quantos palpites de cada tipo têm chance de 70%+ e valor (EV de 5%+) pela odd da 99play.</p>
     {!userId ? <div className="mt-3"><EntrarApostas /></div> : <>
-      <Button className="mt-3" size="sm" disabled={m.isPending} onClick={() => m.mutate()}>{m.isPending ? "Analisando… (pode levar alguns segundos)" : r ? "Atualizar" : "Ver o ranking"}</Button>
+      <Button className="mt-3" size="sm" variant="outline" disabled={m.isFetching} onClick={() => void m.refetch()}>{m.isFetching ? "Analisando… (pode levar alguns segundos)" : "Atualizar"}</Button>
       {m.isError && <p role="alert" className="mt-2 text-sm text-destructive">Não foi possível analisar agora. Tente de novo.</p>}
       {m.data && "erro" in m.data && <p className="mt-2 text-sm text-muted-foreground">{m.data.erro}</p>}
       {r && <ol className="mt-3 space-y-3">{r.ranking.map((l, i) => <li key={l.tipo} className={`rounded-lg border p-3 ${i === 0 && l.totalBons ? "border-primary bg-primary/10" : "border-border"}`}>
@@ -40,7 +43,7 @@ export function MelhoresMercados({ data }: { data: string }) {
         </li>)}</ul>}
         {l.totalBons > l.bons.length && <p className="mt-1 text-[11px] text-muted-foreground">Mostrando os 5 de maior chance.</p>}
       </li>)}</ol>}
-      {r && <p className="mt-2 text-[11px] text-muted-foreground">{r.jogos} jogos analisados, só os que ainda não começaram. Confira as odds na 99play antes de apostar. Sem garantia de retorno.</p>}
+      {r && <p className="mt-2 text-[11px] text-muted-foreground">{r.jogos} jogos analisados, só os que ainda não começaram. Os palpites bons ficam guardados para as estatísticas. Confira as odds na 99play antes de apostar. Sem garantia de retorno.</p>}
     </>}
   </section>;
 }

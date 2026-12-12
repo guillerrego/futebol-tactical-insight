@@ -818,6 +818,48 @@ export const melhoresMercadosDia = createServerFn({ method: "POST" })
     const [normais, altas] = await Promise.all([baseFutebol3a5(data.data).catch(() => []), candidatosOddsAltas(data.data).catch(() => [])]);
     const todos = [...normais.filter((x) => x.esporte === "futebol"), ...altas.filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x))];
     if (!todos.length) return { erro: "Nenhum jogo de futebol com odd da 99play para analisar agora." };
-    const ranking = rankingMercados(todos).map((l) => ({ ...l, bons: l.bons.slice(0, 5), totalBons: l.bons.length }));
+    const completo = rankingMercados(todos);
+    await salvarMelhoresMercados(data.data, completo.flatMap((l) => l.bons.map((x) => ({ ...x, tipo: l.tipo })))).catch((e) => console.error("salvar melhores mercados", e));
+    const ranking = completo.map((l) => ({ ...l, bons: l.bons.slice(0, 5), totalBons: l.bons.length }));
     return { ranking, jogos: new Set(todos.map((x) => x.fixture)).size, lidoEm: new Date().toISOString() };
   });
+
+export type ItemMelhoresMercados = import("./palpites-dia").CandidatoDia & { tipo: import("./mercados-dia").TipoMercado };
+
+/** Guarda em `mm:{data}` os palpites bons do ranking (antes do jogo); um palpite já guardado não muda depois. */
+async function salvarMelhoresMercados(data: string, itens: ItemMelhoresMercados[]) {
+  if (!itens.length) return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const chave = `mm:${data}`;
+  const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
+  const antigos = (c?.resposta as unknown as { itens?: ItemMelhoresMercados[] } | null)?.itens ?? [];
+  const vistos = new Set(antigos.map((x) => `${x.fixture}|${x.mercado}`));
+  const novos = itens.filter((x) => Date.parse(x.hora) > Date.now() && !vistos.has(`${x.fixture}|${x.mercado}`))
+    .map(({ esporte, fixture, jogo, hora, mercado, chance, odd, ev, tipo }) => ({ esporte, fixture, jogo, hora, mercado, chance, odd, ev, tipo }));
+  if (!novos.length) return;
+  await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: { itens: [...antigos, ...novos] } as unknown as Json, atualizado_em: new Date().toISOString() });
+}
+
+/** Histórico conferido dos "Melhores mercados do dia" (estatísticas e painel). 5 minutos de cache. */
+export async function carregarHistoricoMelhoresMercados(): Promise<{ dias: { data: string; itens: (ItemMelhoresMercados & { resultado: ResultadoDia })[] }[] }> {
+  type Item = ItemMelhoresMercados & { resultado: ResultadoDia };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const CHAVE = "mm-historico-v1";
+  const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
+  if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: Item[] }[] };
+  const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "mm:%").order("chave", { ascending: false }).limit(120);
+  const dias: { data: string; itens: Item[] }[] = [];
+  for (const r of rows ?? []) {
+    const itens = (r.resposta as unknown as { itens?: ItemMelhoresMercados[] } | null)?.itens ?? [];
+    if (!itens.length) continue;
+    const conf = await conferir(itens.map((x) => ({ tipo: "simples" as const, odd: x.odd, chance: x.chance, pernas: [x] })), supabaseAdmin);
+    dias.push({ data: r.chave.slice(3), itens: itens.map((x, i) => ({ ...x, resultado: conf[i]?.resultado ?? null })) });
+  }
+  const out = { dias };
+  await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
+  return out;
+}
+
+export const historicoMelhoresMercados = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(() => carregarHistoricoMelhoresMercados());
