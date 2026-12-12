@@ -10,6 +10,19 @@ export function acertou(nome: string, casa: string, fora: string, gc: number, gf
   let m = nome.match(/^(Mais|Menos) de ([\d.]+) gols$/);
   if (m) return m[1] === "Mais" ? total > Number(m[2]) : total < Number(m[2]);
   const gols = (t: string) => (t === casa ? gc : t === fora ? gf : null);
+  // Gols de um time: "Time: Mais de 1.5 gols".
+  m = nome.match(/^(.+): (Mais|Menos) de ([\d.]+) gols$/);
+  if (m) { const g = gols(m[1]!); return g === null ? null : m[2] === "Mais" ? g > Number(m[3]) : g < Number(m[3]); }
+  if (nome === "Gols: ímpar") return total % 2 === 1;
+  if (nome === "Gols: par") return total % 2 === 0;
+  m = nome.match(/^(.+) vence sem sofrer gol$/);
+  if (m) return m[1] === casa ? gc > gf && gf === 0 : m[1] === fora ? gf > gc && gc === 0 : null;
+  // Combinações com o resultado: "Vitória Time e ambos marcam", "Empate e Mais de 2.5 gols".
+  m = nome.match(/^(Vitória .+|Empate) e (ambos marcam|(?:Mais|Menos) de [\d.]+ gols)$/);
+  if (m) {
+    const r = acertou(m[1]!, casa, fora, gc, gf), g = m[2] === "ambos marcam" ? gc > 0 && gf > 0 : acertou(m[2]!, casa, fora, gc, gf);
+    return r === null || g === null ? null : r && g;
+  }
   if (nome === "Empate") return gc === gf;
   if (nome === "Ambos marcam: sim") return gc > 0 && gf > 0;
   if (nome === "Ambos marcam: não") return gc === 0 || gf === 0;

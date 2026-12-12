@@ -55,7 +55,7 @@ export async function carregarOdds99(data: { jogos: { casa: string; fora: string
     const fila = [...ids];
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let id = fila.shift(); id; id = fila.shift()) {
-        const o = await ler<Odd99>(`odds-99play-ev4:${id}`, async () => {
+        const o = await ler<Odd99>(`odds-99play-ev5:${id}`, async () => {
           const r = await json<{ data: { event?: Evento99 } & Partial<Evento99> }>(`${API}/events/${id}`);
           const e = r?.data.event ?? (r?.data as Evento99 | undefined);
           return e ? lerEvento99(e) : null;

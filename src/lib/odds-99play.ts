@@ -25,6 +25,28 @@ export function tipoTotalEspecial(nome: string, _casa?: string, _fora?: string, 
   return null;
 }
 
+/** "Total de gols par/ímpar", "Par/Ímpar" etc. (nome não conferido na API; aceita as formas comuns). Só jogo inteiro. */
+export function ehParImpar(nome: string) {
+  const n = nome.toLowerCase();
+  return /par\s*\/\s*[íi]mpar|[íi]mpar\s*\/\s*par/.test(n) && !/tempo|escanteio|cart/.test(n);
+}
+/** Mercados que juntam o resultado com ambos marcam ou com o total de gols (jogo inteiro). Nome não conferido na API. */
+export function combinacaoResultado(nome: string) {
+  const n = nome.toLowerCase();
+  return /(vencedor|resultado|1x2)/.test(n) && /(ambas|ambos|total|gols)/.test(n) && !/tempo|escanteio|cart|chance dupla|dupla/.test(n);
+}
+/** "Flamengo e Sim", "Empate & Mais de 2,5", "Flamengo/Mais de 2,5" → "Vitória {C} e ambos marcam", "Empate e Mais de 2.5 gols". */
+export function lerCombinacao(label: string, casa: string, fora: string): string | null {
+  const partes = label.split(/\s+(?:e|&|\+)\s+|\s*\/\s*/i).map((x) => x.trim());
+  if (partes.length !== 2) return null;
+  const [a, b] = partes as [string, string];
+  const res = a === casa ? "Vitória {C}" : a === fora ? "Vitória {F}" : /^empate$/i.test(a) ? "Empate" : null;
+  if (!res) return null;
+  if (/^(sim|ambas marcam|ambos marcam)$/i.test(b)) return `${res} e ambos marcam`;
+  const r = b.match(/^(Mais|Menos) de (\d+),5$/);
+  return r ? `${res} e ${r[1]} de ${r[2]}.5 gols` : null;
+}
+
 /** Converte um jogo da 99play para os nomes de mercado usados no app. */
 export function lerEvento99(e: Evento99): Odd99 | null {
   const casa = e.competitors?.[0]?.name, fora = e.competitors?.[1]?.name;
@@ -69,9 +91,15 @@ export function lerEvento99(e: Evento99): Odd99 | null {
         if (algum) especiais.add(tipoE);
       }
     }
+    else if (ehParImpar(mk.name)) { p("Gols: par", ok.find((o) => /^par$/i.test(o.label.trim()))?.price); p("Gols: ímpar", ok.find((o) => /^[íi]mpar$/i.test(o.label.trim()))?.price); }
+    else if (combinacaoResultado(mk.name)) for (const o of ok) { const k = lerCombinacao(o.label, casa, fora); if (k) p(k, o.price); }
     else for (const [nome, tag] of [[casa, "{C}"], [fora, "{F}"]] as const) {
       if (mk.name === `${nome} para marcar`) { p(`${tag} marca`, por("Sim")); p(`${tag} não marca`, por("Não")); }
-      if (mk.name === `${nome} total`) p(`${tag} marca 2+`, por("Mais de 1,5"));
+      if (mk.name === `${nome} total`) {
+        p(`${tag} marca 2+`, por("Mais de 1,5"));
+        // Todas as linhas do total do time: "{C}: Mais de 1.5 gols".
+        for (const o of ok) { const r = linha(o.label); if (r) p(`${tag}: ${r[1]} de ${r[2]}.5 gols`, o.price); }
+      }
     }
   }
   return { eventoId: e.id, casa, fora, um, empate, dois, mercados: { ...m, ...leg }, mercadosEstritos: { ...m, ...est } };

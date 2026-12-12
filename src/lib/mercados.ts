@@ -58,7 +58,7 @@ export function calcularMercados(p: any, casa: string, fora: string, limite = LI
     // Placares pela matriz de Dixon-Coles (gols do jogo, ambos marcam, cada time marca e handicaps).
     const m = matrizPlacares(lc, lf);
     const soma = (f: (i: number, j: number) => boolean) => m.reduce((s, l, i) => s + l.reduce((t, x, j) => (f(i, j) ? t + x : t), 0), 0);
-    for (const linha of [0.5, 1.5, 2.5, 3.5]) {
+    for (const linha of [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]) {
       const under = soma((i, j) => i + j <= Math.floor(linha));
       out.push({ nome: `Mais de ${linha} gols`, prob: (1 - under) * 100 });
       out.push({ nome: `Menos de ${linha} gols`, prob: under * 100 });
@@ -67,6 +67,7 @@ export function calcularMercados(p: any, casa: string, fora: string, limite = LI
     out.push({ nome: "Ambos marcam: sim", prob: ambos * 100 }, { nome: "Ambos marcam: não", prob: (1 - ambos) * 100 });
     out.push({ nome: `${casa} marca`, prob: soma((i) => i > 0) * 100 }, { nome: `${fora} marca`, prob: soma((_, j) => j > 0) * 100 });
     out.push(...handicaps(lc, lf, casa, fora));
+    out.push(...mercadosExtras(m, casa, fora, { casa: pc, empate: pe, fora: pf }));
   }
   return out
     .map((m) => ({ ...m, prob: Math.round(Math.min(ajuste?.porMercado ? ajuste.porMercado(m.nome, m.prob) : m.prob, 99)) }))
@@ -80,10 +81,46 @@ export function handicaps(lc: number, lf: number, casa: string, fora: string): M
   const m = matrizPlacares(lc, lf);
   for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) dif[i - j] = (dif[i - j] ?? 0) + m[i]![j]!;
   const p = (f: (d: number) => boolean) => Object.entries(dif).reduce((s, [d, v]) => (f(Number(d)) ? s + v : s), 0) * 100;
-  return [1.5, 2.5].flatMap((l) => [
+  return [1.5, 2.5, 3.5].flatMap((l) => [
     { nome: `Handicap ${casa} -${l}`, prob: p((d) => d > l) },
     { nome: `Handicap ${casa} +${l}`, prob: p((d) => d > -l) },
     { nome: `Handicap ${fora} -${l}`, prob: p((d) => -d > l) },
     { nome: `Handicap ${fora} +${l}`, prob: p((d) => -d > -l) },
   ]);
+}
+
+/**
+ * Mais mercados pela mesma matriz de placares (pedido do usuário: "todos os mercados possíveis"), todos conferíveis
+ * pelo placar final: gols de cada time (0,5 a 2,5), resultado + ambos marcam, resultado + total de gols,
+ * vence sem sofrer gol e gols par/ímpar. Nas combinações com o resultado, a chance do resultado vem da previsão
+ * (`pct`, igual às linhas de vitória) e a parte de gols vem da matriz.
+ */
+export function mercadosExtras(m: number[][], casa: string, fora: string, pct: { casa: number; empate: number; fora: number }): Mercado[] {
+  const soma = (f: (i: number, j: number) => boolean) => m.reduce((s, l, i) => s + l.reduce((t, x, j) => (f(i, j) ? t + x : t), 0), 0);
+  const out: Mercado[] = [];
+  for (const [nome, lado] of [[casa, 0], [fora, 1]] as const) {
+    const g = (i: number, j: number) => (lado === 0 ? i : j);
+    for (const l of [0.5, 1.5, 2.5]) {
+      const mais = soma((i, j) => g(i, j) > l);
+      out.push({ nome: `${nome}: Mais de ${l} gols`, prob: mais * 100 }, { nome: `${nome}: Menos de ${l} gols`, prob: (1 - mais) * 100 });
+    }
+  }
+  const resultados = [
+    { nome: `Vitória ${casa}`, f: (i: number, j: number) => i > j, p: pct.casa },
+    { nome: "Empate", f: (i: number, j: number) => i === j, p: pct.empate },
+    { nome: `Vitória ${fora}`, f: (i: number, j: number) => j > i, p: pct.fora },
+  ];
+  for (const r of resultados) {
+    const base = soma(r.f);
+    if (base <= 0 || r.p <= 0) continue;
+    const junto = (f: (i: number, j: number) => boolean) => (soma((i, j) => r.f(i, j) && f(i, j)) / base) * r.p;
+    out.push({ nome: `${r.nome} e ambos marcam`, prob: junto((i, j) => i > 0 && j > 0) });
+    for (const l of [1.5, 2.5, 3.5]) {
+      out.push({ nome: `${r.nome} e Mais de ${l} gols`, prob: junto((i, j) => i + j > l) }, { nome: `${r.nome} e Menos de ${l} gols`, prob: junto((i, j) => i + j < l) });
+    }
+    if (r.nome !== "Empate") out.push({ nome: `${r.nome.replace("Vitória ", "")} vence sem sofrer gol`, prob: junto((i, j) => (r.f === resultados[0]!.f ? j === 0 : i === 0)) });
+  }
+  const impar = soma((i, j) => (i + j) % 2 === 1);
+  out.push({ nome: "Gols: ímpar", prob: impar * 100 }, { nome: "Gols: par", prob: (1 - impar) * 100 });
+  return out;
 }

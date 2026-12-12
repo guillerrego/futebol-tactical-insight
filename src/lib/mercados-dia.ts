@@ -4,7 +4,7 @@ import { temValor } from "./ev-minimo";
  * Futebol "🏆 Melhores mercados do dia" (pedido do usuário): ranking dos tipos de mercado do dia — quantos palpites
  * de cada tipo têm chance de 70%+ e valor (EV de 5%+) pela odd da 99play.
  */
-export const TIPOS_MERCADO = ["Gols do jogo", "Gols de cada time", "Ambos marcam", "Escanteios", "Cartões", "Gols no 1º tempo", "Resultado (1x2)", "Dupla chance", "Handicap", "Outros"] as const;
+export const TIPOS_MERCADO = ["Gols do jogo", "Gols de cada time", "Ambos marcam", "Escanteios", "Cartões", "Gols no 1º tempo", "Resultado (1x2)", "Dupla chance", "Handicap", "Resultado + gols", "Gols par/ímpar", "Outros"] as const;
 export type TipoMercado = (typeof TIPOS_MERCADO)[number];
 export const CHANCE_MIN_RANKING = 70;
 
@@ -13,6 +13,8 @@ export function tipoMercado(nome: string): TipoMercado {
   if (/^Escanteios: /.test(m)) return "Escanteios";
   if (/^Cart(õ|o)es: /.test(m)) return "Cartões";
   if (/^1º tempo: /.test(m)) return "Gols no 1º tempo";
+  if (/^(Vitória .+|Empate) e (ambos marcam|(Mais|Menos) de [\d.,]+ gols)$/.test(m) || / vence sem sofrer gol$/.test(m)) return "Resultado + gols";
+  if (/^Gols: (par|ímpar)$/.test(m)) return "Gols par/ímpar";
   if (/^Ambos marcam/i.test(m)) return "Ambos marcam";
   if (/^(Mais|Menos) de [\d.,]+ gols$/.test(m)) return "Gols do jogo";
   if (/^Handicap /.test(m)) return "Handicap";
