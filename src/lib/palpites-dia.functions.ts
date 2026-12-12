@@ -804,3 +804,20 @@ export async function carregarHistoricoIADia(): Promise<{ palpites: (PalpiteIADi
   await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
   return out;
 }
+
+/**
+ * Futebol "🏆 Melhores mercados do dia" (pedido do usuário): junta os mesmos palpites da "Múltipla odd 3 a 5"
+ * (mercados do app com chance 55%+ e os da seção "Odds de 1,80 a 2,20"), todos com odd da 99play, e ordena os tipos
+ * de mercado pelo número de palpites com chance de 70%+ e EV de 5%+.
+ */
+export const melhoresMercadosDia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
+  .handler(async ({ data }) => {
+    const [{ mercadoOddsAltas }, { rankingMercados }] = await Promise.all([import("./palpites-dia"), import("./mercados-dia")]);
+    const [normais, altas] = await Promise.all([baseFutebol3a5(data.data).catch(() => []), candidatosOddsAltas(data.data).catch(() => [])]);
+    const todos = [...normais.filter((x) => x.esporte === "futebol"), ...altas.filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x))];
+    if (!todos.length) return { erro: "Nenhum jogo de futebol com odd da 99play para analisar agora." };
+    const ranking = rankingMercados(todos).map((l) => ({ ...l, bons: l.bons.slice(0, 5), totalBons: l.bons.length }));
+    return { ranking, jogos: new Set(todos.map((x) => x.fixture)).size, lidoEm: new Date().toISOString() };
+  });
