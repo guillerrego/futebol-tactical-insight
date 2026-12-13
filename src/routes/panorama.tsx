@@ -38,7 +38,7 @@ function Conteudo({ inicial }: { inicial?: number }) {
       const r = await fetch(`/api/jogos?data=${data}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const j = await r.json() as { jogos?: JogoLista[]; erro?: string };
       if (j.erro) throw new Error(j.erro);
-      return (j.jogos ?? []).sort((a, b) => a.hora.localeCompare(b.hora));
+      return (j.jogos ?? []).sort((a, b) => a.hora.localeCompare(b.hora) || a.casa.localeCompare(b.casa));
     },
     staleTime: 5 * 60_000,
   });
@@ -48,7 +48,6 @@ function Conteudo({ inicial }: { inicial?: number }) {
   const jogo = jogos.data?.find((j) => j.id === escolhido);
   const resposta = gerar.data && "texto" in gerar.data ? gerar.data : guardado.data && "texto" in guardado.data ? guardado.data : null;
   const erro = gerar.data && "erro" in gerar.data ? gerar.data.erro : gerar.isError ? "Não foi possível gerar agora. Tente de novo." : "";
-  const porLiga = [...(jogos.data ?? []).reduce((m, j) => m.set(j.liga, [...(m.get(j.liga) ?? []), j]), new Map<string, JogoLista[]>())];
   return <div className="space-y-4">
     <section className="rounded-xl border border-border bg-card p-4">
       <label className="block text-sm font-medium text-foreground">Data
@@ -57,7 +56,7 @@ function Conteudo({ inicial }: { inicial?: number }) {
       <label className="mt-3 block text-sm font-medium text-foreground">Partida
         <select value={escolhido ?? ""} onChange={(e) => { setEscolhido(Number(e.target.value) || undefined); gerar.reset(); }} className="mt-1 block w-full rounded-md border border-border bg-background px-2 py-2 text-sm">
           <option value="">{jogos.isLoading ? "Carregando os jogos…" : jogos.data?.length ? "Escolha a partida" : "Nenhum jogo nesta data"}</option>
-          {porLiga.map(([liga, js]) => <optgroup key={liga} label={liga}>{js.map((j) => <option key={j.id} value={j.id}>{hora(j.hora)} · {j.casa} × {j.fora}</option>)}</optgroup>)}
+          {(jogos.data ?? []).map((j) => <option key={j.id} value={j.id}>{hora(j.hora)} · {j.casa} × {j.fora} ({j.liga})</option>)}
         </select>
       </label>
       {escolhido && <Button className="mt-3" disabled={gerar.isPending} onClick={() => gerar.mutate()}>{gerar.isPending ? "A IA está analisando… (até 1 minuto)" : resposta ? "🧠 Gerar de novo com os dados atuais" : "🧠 Gerar panorama completo"}</Button>}
