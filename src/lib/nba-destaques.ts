@@ -14,6 +14,8 @@ export const ACERTO_RECENTE_NBA = 0.8;
 export type DestaqueNBA = {
   jogadorId: string; jogador: string; time: string; estat: EstatNBA; linha: number; nome: string; prob: number;
   minutos: number; fatorAdv: number; ultimos: { acertos: number; jogos: number }; motivos: string[]; nota: number;
+  /** Nota da partida (Game Score) dos últimos 5 jogos (do mais recente), média deles e da temporada e a tendência. */
+  notas?: { ultimas: number[]; media5: number; temporada: number; tendencia: "alta" | "baixa" | "normal" };
 };
 export type DadosDestaqueNBA = { jogadores: JogadorTemporadaNBA[]; box: Map<string, BoxscoreCompactoNBA>; contexto: Record<string, ContextoTimeNBA> };
 
@@ -60,8 +62,10 @@ export function destaquesDoJogoNBA(mercados: MercadoJogadorNBA[], d: DadosDestaq
         `bateu ${m.ultimos.acertos}/${m.ultimos.jogos} nos últimos jogos`,
         ausencias ? `${seguidos} jogos seguidos desde a última ausência` : "sem ausências recentes",
       ];
+      const ultimas = j.jogos.filter((l) => l.nota !== undefined && l.min > 0).slice(0, 5).map((l) => l.nota!);
       melhor = { jogadorId: j.id, jogador: m.jogador, time: m.time, estat: m.estat, linha: m.linha, nome: m.nome, prob: m.prob,
-        minutos: Math.round(minutos * 10) / 10, fatorAdv, ultimos: m.ultimos, motivos, nota };
+        minutos: Math.round(minutos * 10) / 10, fatorAdv, ultimos: m.ultimos, motivos, nota,
+        ...(m.nota && ultimas.length ? { notas: { ultimas, media5: m.nota.media5, temporada: m.nota.temporada, tendencia: m.nota.tendencia } } : {}) };
     }
     if (melhor) out.push(melhor);
   }

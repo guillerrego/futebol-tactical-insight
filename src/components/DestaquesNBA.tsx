@@ -10,6 +10,9 @@ import { useCalibracao } from "@/lib/use-calibracao";
 import type { JogoNBA } from "@/lib/nba";
 
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+const num = (n: number) => String(n).replace(".", ",");
+/** 20+ muito boa, abaixo de 10 fraca (mesmas cores da seção ⭐ Nota dos jogadores). */
+const corNota = (n: number) => (n >= 20 ? "text-primary" : n < 10 ? "text-amber-500" : "text-foreground");
 type Item = DestaqueNBA & { jogo: { id: string; nome: string; hora: string } };
 
 /** Botão "Cruzamento dos jogadores": só as melhores oportunidades do dia, calculadas quando o usuário pede. */
@@ -38,7 +41,7 @@ export function DestaquesNBA({ jogos }: { jogos: JogoNBA[] }) {
   if (!abertos.length) return null;
   return <section className="mb-6 rounded-xl border border-accent/60 bg-accent/5 p-4" aria-label="Cruzamento dos jogadores">
     <h2 className="font-semibold text-foreground">Cruzamento dos jogadores · melhores oportunidades</h2>
-    <p className="text-xs text-muted-foreground">Cruza quem joga mais minutos ({MINUTOS_DESTAQUE_NBA}+ por jogo), o mercado em que cada jogador mais se destaca e o que o adversário cede. Ficam de fora: quem está voltando de lesão ou ausência, quem não jogou o último jogo, minutos em queda, dúvida no boletim, jogo seguido e risco de lavada. No máximo 2 por jogo, 6 no dia.</p>
+    <p className="text-xs text-muted-foreground">Cruza quem joga mais minutos ({MINUTOS_DESTAQUE_NBA}+ por jogo), o mercado em que cada jogador mais se destaca e o que o adversário cede. Ficam de fora: quem está voltando de lesão ou ausência, quem não jogou o último jogo, minutos em queda, dúvida no boletim, jogo seguido e risco de lavada. No máximo 2 por jogo, 6 no dia. Embaixo de cada um, a nota de cada partida (Game Score: ~10 jogo médio, 20 muito bom).</p>
     {progresso ? <p className="mt-3 animate-pulse text-sm text-muted-foreground">Cruzando os jogadores… {progresso.feitos}/{progresso.total} jogos</p>
       : <Button className="mt-3" onClick={() => void calcular()}>{lista ? "Calcular de novo" : "Ver melhores oportunidades"}</Button>}
     {erro && <p role="alert" className="mt-2 text-sm text-destructive">{erro}</p>}
@@ -49,6 +52,8 @@ export function DestaquesNBA({ jogos }: { jogos: JogoNBA[] }) {
             <p className="text-foreground"><span className="mr-1 text-muted-foreground">{i + 1}.</span><strong>{d.jogador}</strong> · {d.nome}</p>
             <p className="text-xs text-muted-foreground">{d.time} · {d.jogo.nome} · {hora(d.jogo.hora)}</p>
             <p className="mt-1 flex flex-wrap gap-1">{d.motivos.map((m) => <span key={m} className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] text-foreground">{m}</span>)}</p>
+            {d.notas && <p className="mt-1 text-xs text-muted-foreground">⭐ Notas por partida (últimos {d.notas.ultimas.length}, do mais recente):{d.notas.ultimas.map((n, k) => <strong key={k} className={`ml-1 ${corNota(n)}`}>{num(n)}</strong>)}
+              <span className="ml-1">· média {num(d.notas.media5)} × temporada {num(d.notas.temporada)}{d.notas.tendencia === "alta" ? " 📈 em alta" : d.notas.tendencia === "baixa" ? " 📉 em baixa" : ""}</span></p>}
           </div>
           <span className="flex items-center gap-2">
             <span className="flex flex-col items-end"><Prob prob={d.prob} /><span className="text-[11px] text-muted-foreground">vale com odd ≥ {oddMinimaNBA(cal.corrigir("nbaJogadores", d.prob)).toFixed(2).replace(".", ",")}</span>{cal.corrigir("nbaJogadores", d.prob) < d.prob - 0.9 && <span className="text-[11px] text-amber-200">real ~{Math.round(cal.corrigir("nbaJogadores", d.prob))}%</span>}</span>
