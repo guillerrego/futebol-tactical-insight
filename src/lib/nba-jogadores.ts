@@ -2,6 +2,7 @@
 // Regras puras, sem rede: o servidor junta os dados e estas funções calculam as chances.
 
 import { resumoNotaNBA } from "./nba-notas";
+import { funcaoJogadorNBA, type FuncaoNBA } from "./nba-funcoes";
 export type LinhaJogadorNBA = { jogo: string; hora: string; min: number; pts: number; reb: number; ast: number; tres: number;
   /** Nota da partida (Game Score de John Hollinger); só em boxscores guardados a partir de 12/12/2026 (v 2). */
   nota?: number };
@@ -55,6 +56,8 @@ export type MercadoJogadorNBA = {
   ajustes: string[];
   /** Nota da partida (Game Score): último jogo, média dos últimos 5, temporada e tendência usada no ajuste. */
   nota?: import("./nba-notas").NotaResumoNBA;
+  /** Posição e o que o jogador faz de melhor; só entram mercados dessa especialidade (desde 13/12/2026). */
+  funcao?: FuncaoNBA;
   /**
    * Comparação: 70% da média ajustada à minutagem esperada (média dos últimos 5 jogos) e quantas vezes
    * o jogador bateu essa linha nos jogos em que teve minutagem parecida.
@@ -221,6 +224,8 @@ export function amostraJogadorNBA(j: JogadorTemporadaNBA, minRecentes: number, c
 export function mercadosJogadoresNBA(
   jogadores: JogadorTemporadaNBA[], desfalques: DesfalqueJogadorNBA[], ultimosJogosDoTime: Record<string, string[]>,
   contexto: Record<string, ContextoTimeNBA> = {}, limite = LIMITE_JOGADOR_NBA,
+  /** Posição de cada jogador (elenco da ESPN, já em português). */
+  posicoes: Record<string, string> = {},
 ): MercadoJogadorNBA[] {
   const out: MercadoJogadorNBA[] = [];
   for (const j of jogadores) {
@@ -234,7 +239,10 @@ export function mercadosJogadoresNBA(
     const ctx = contexto[j.timeId];
     const { amostra, porMinutagem, faixa, fatorBase, titular } = amostraJogadorNBA(j, minRecentes, ctx);
     const nota = resumoNotaNBA(j.jogos);
+    // Só os mercados do que o jogador faz de melhor (pedido do usuário).
+    const funcao = funcaoJogadorNBA(j.jogos, posicoes[j.id]);
     for (const estat of Object.keys(ESTATS_NBA) as EstatNBA[]) {
+      if (funcao && !funcao.estats.includes(estat)) continue;
       const { nome, linhas } = ESTATS_NBA[estat];
       const fatorAdv = ctx?.fator[estat] ?? 1;
       const fator = fatorBase * fatorAdv * (nota?.fator ?? 1);
@@ -250,7 +258,7 @@ export function mercadosJogadoresNBA(
         if (c.prob < limite) break;
         melhor = { jogadorId: j.id, jogador: j.nome, time: j.time, estat, linha, nome: `${linha}+ ${nome}`, prob: c.prob,
           temporada: c.temporada, ultimos: c.ultimos, media: Math.round(j.jogos.reduce((s, l) => s + valorEstatNBA(l, estat), 0) / j.jogos.length * 10) / 10, duvida: Boolean(d),
-          ajustes, setenta: setentaPorMinutagemNBA(j.jogos, estat), ...(nota ? { nota } : {}) };
+          ajustes, setenta: setentaPorMinutagemNBA(j.jogos, estat), ...(nota ? { nota } : {}), ...(funcao ? { funcao } : {}) };
       }
       if (melhor) out.push(melhor);
     }

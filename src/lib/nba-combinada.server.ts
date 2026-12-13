@@ -68,7 +68,7 @@ export async function combinadaDoDia(data: string, somenteGuardada: boolean): Pr
     const totais: LinhaPontosNBA[] = linhas(t.linha, t.mais, t.menos, t.variacoes).map((x) => ({ tipo: "total" as const, ...x }));
     // Só os melhores jogadores (pedido do usuário): os 6 de maior chance com 80%+, sem dúvida, um mercado cada
     // (o de maior chance). Sem nenhum de 80%, os de 70%+.
-    const base = r.mercados.length ? r.mercados : mercadosJogadoresNBA(d.jogadores, d.desfalques, d.ultimos, d.contexto, LIMITE_JOGADOR_COMBINADA_NBA);
+    const base = r.mercados.length ? r.mercados : mercadosJogadoresNBA(d.jogadores, d.desfalques, d.ultimos, d.contexto, LIMITE_JOGADOR_COMBINADA_NBA, d.posicoes ?? {});
     const porJogador = new Map<string, (typeof base)[number]>();
     for (const m of base.filter((x) => !x.duvida).sort((a, b) => b.prob - a.prob || b.linha - a.linha)) if (!porJogador.has(m.jogadorId)) porJogador.set(m.jogadorId, m);
     const mercados = [...porJogador.values()].slice(0, 6);

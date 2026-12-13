@@ -72,7 +72,21 @@ async function partidasDaTemporada(timeId: string, inicio: string) {
 }
 
 /** Dados usados no cálculo de cada jogo (para a múltipla combinada), guardados junto com o resultado. */
-export type InternosJogoNBA = { jogadores: JogadorTemporadaNBA[]; box: Map<string, BoxscoreCompactoNBA>; contexto: Record<string, ContextoTimeNBA>; ultimos: Record<string, string[]>; desfalques: { id: string; confirmado: boolean }[] };
+export type InternosJogoNBA = { jogadores: JogadorTemporadaNBA[]; box: Map<string, BoxscoreCompactoNBA>; contexto: Record<string, ContextoTimeNBA>; ultimos: Record<string, string[]>; desfalques: { id: string; confirmado: boolean }[];
+  /** Posição de cada jogador (elenco da ESPN). */
+  posicoes?: Record<string, string> };
+
+type ElencoESPN = { athletes?: { id?: string; position?: { abbreviation?: string } }[] };
+/** Posição de cada jogador dos dois times pelo elenco da ESPN (cache de 12 horas); sem resposta, fica vazio. */
+async function posicoesDosTimes(ids: string[]): Promise<Record<string, string>> {
+  const { posicaoPT } = await import("./nba-funcoes");
+  const out: Record<string, string> = {};
+  await Promise.all(ids.map(async (id) => {
+    const r = await ler<ElencoESPN>(`teams/${id}/roster`, 12 * 3600_000).catch(() => null);
+    for (const a of r?.athletes ?? []) { const p = posicaoPT(a.position?.abbreviation); if (a.id && p) out[a.id] = p; }
+  }));
+  return out;
+}
 const internos = new Map<string, InternosJogoNBA>();
 function guardarInternos(id: string, d: InternosJogoNBA) {
   if (internos.size >= 60) {
@@ -98,9 +112,9 @@ export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; cas
   const salvo = resultados.get(e.eventoId);
   if (salvo && salvo.expira > Date.now()) return salvo.valor;
   const valor = (async (): Promise<ResultadoJogadoresNBA> => {
-    const [pc, pf, lesoes] = await Promise.all([
+    const [pc, pf, lesoes, posicoes] = await Promise.all([
       partidasDaTemporada(e.casaId, e.hora), partidasDaTemporada(e.foraId, e.hora),
-      ler<LesoesESPN>("injuries", 10 * 60_000).catch(() => null),
+      ler<LesoesESPN>("injuries", 10 * 60_000).catch(() => null), posicoesDosTimes([e.casaId, e.foraId]),
     ]);
     if (!pc.length || !pf.length) return { erro: "Não foi possível ler a temporada dos times na ESPN." };
     const unicas = [...new Map([...pc, ...pf].map((p) => [p.id, { id: p.id, hora: p.hora }])).values()];
@@ -113,8 +127,8 @@ export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; cas
     const atual = Date.parse(e.hora) > Date.now() && Date.parse(e.hora) < Date.now() + 48 * 3600_000;
     const desfalques = lesoes && atual ? [...desfalquesDoTime(lesoes, e.casaId), ...desfalquesDoTime(lesoes, e.foraId)] : [];
     const ultimos = { [e.casaId]: pc.slice(0, 5).map((p) => p.id), [e.foraId]: pf.slice(0, 5).map((p) => p.id) };
-    const mercados = mercadosJogadoresNBA(jogadores, desfalques, ultimos, contexto);
-    guardarInternos(e.eventoId, { jogadores, box: new Map(box.map((b) => [b.id, b])), contexto, ultimos, desfalques });
+    const mercados = mercadosJogadoresNBA(jogadores, desfalques, ultimos, contexto, undefined, posicoes);
+    guardarInternos(e.eventoId, { jogadores, box: new Map(box.map((b) => [b.id, b])), contexto, ultimos, desfalques, posicoes });
     await guardarPalpites(mercados, e);
     return { mercados, jogos: { casa: pc.length, fora: pf.length }, geradoEm: new Date().toISOString(), alertas: alertasJogoNBA(contexto, { [e.casaId]: e.casa, [e.foraId]: e.fora }) };
   })().catch((): ResultadoJogadoresNBA => ({ erro: "Não foi possível calcular os mercados dos jogadores agora." }));
