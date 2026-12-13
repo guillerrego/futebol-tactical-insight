@@ -195,14 +195,16 @@ export async function multiplaDoDia(data: string, somenteGuardada = false): Prom
   const lerSalva = async () => (await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", CHAVE_MULTIPLA(data)).maybeSingle()).data?.resposta as unknown as MultiplaNBA | undefined;
   const salva = await lerSalva();
   // Faixa de odd 1,45–1,85 (pedido do usuário): a de hoje montada fora dela é refeita enquanto nenhum jogo começou.
-  const foraDaFaixa = !!salva && (salva.oddEstimada < ODD_MIN_MULTIPLA_NBA || salva.oddEstimada > ODD_MAX_MULTIPLA_NBA) && salva.pernas.every((p) => Date.parse(p.hora) > Date.now());
+  // Um jogador por jogo (pedido do usuário em 12/12/2026): a de hoje com 2 do mesmo jogo também é refeita enquanto nenhum jogo começou.
+  const repeteJogo = !!salva && new Set(salva.pernas.map((p) => p.eventoId)).size < salva.pernas.length;
+  const foraDaFaixa = !!salva && ((salva.oddEstimada < ODD_MIN_MULTIPLA_NBA || salva.oddEstimada > ODD_MAX_MULTIPLA_NBA) || repeteJogo) && salva.pernas.every((p) => Date.parse(p.hora) > Date.now());
   if (salva && (!foraDaFaixa || somenteGuardada)) return { multipla: salva, guardada: true };
   if (somenteGuardada) return { nenhuma: true };
   const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
   if (!jogos.length) return { erro: "Nenhum jogo desta data ainda por começar para montar a múltipla." };
   const resultados = await emLotes(jogos, 2, async (j) => ({ j, r: await mercadosJogadoresDoJogo(j) }));
   const multipla = montarMultiplaNBA(resultados.map(({ j, r }) => ({ jogo: { id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, mercados: "mercados" in r ? r.mercados : [] })), data);
-  if (multipla.pernas.length < 2) return { erro: "Não deu para chegar numa odd de 1,45 a 1,85 com jogadores de 80% ou mais hoje (poucos jogos ou poucas linhas)." };
+  if (multipla.pernas.length < 2) return { erro: "Não deu para chegar numa odd de 1,45 a 1,85 com jogadores de 80% ou mais, um por jogo, hoje (poucos jogos ou poucas linhas)." };
   const { error } = await supabaseAdmin.from("analises_futebol_cache").upsert(
     { chave: CHAVE_MULTIPLA(data), resposta: multipla as unknown as Json, atualizado_em: new Date().toISOString() },
     { onConflict: "chave", ignoreDuplicates: !foraDaFaixa },

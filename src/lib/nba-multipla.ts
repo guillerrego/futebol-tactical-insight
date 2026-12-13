@@ -28,8 +28,8 @@ const MAX_PERNAS_FAIXA = 8;
 
 /**
  * Junta pernas de jogadores (80%+, sem dúvida, um mercado por jogador) até a odd estimada ficar entre 1,45 e 1,85,
- * com a maior chance de acertar tudo (busca em feixe). Primeiro tenta uma perna por jogo; se não chegar na faixa,
- * aceita até 2 jogadores do mesmo jogo. Sem combinação na faixa, devolve sem pernas.
+ * com a maior chance de acertar tudo (busca em feixe). Só uma perna por jogo — nunca 2 jogadores do mesmo jogo
+ * (pedido do usuário em 12/12/2026). Sem combinação na faixa, devolve sem pernas.
  */
 export function montarMultiplaNBA(jogos: { jogo: JogoMultiplaNBA; mercados: MercadoJogadorNBA[] }[], data: string, agora = Date.now()): MultiplaNBA {
   const candidatas: PernaMultiplaNBA[] = [];
@@ -41,7 +41,7 @@ export function montarMultiplaNBA(jogos: { jogo: JogoMultiplaNBA; mercados: Merc
       time: m.time, estat: m.estat, linha: m.linha, nome: m.nome, prob: m.prob, oddJusta: oddJustaNBA(m.prob), oddEstimada: oddEstimadaNBA(m.prob) });
   }
   candidatas.sort((a, b) => b.prob - a.prob || a.hora.localeCompare(b.hora));
-  const pernas = (buscarFaixaNBA(candidatas, 1) ?? buscarFaixaNBA(candidatas, 2) ?? []).sort((a, b) => a.hora.localeCompare(b.hora));
+  const pernas = (buscarFaixaNBA(candidatas, 1) ?? []).sort((a, b) => a.hora.localeCompare(b.hora));
   return resumirMultiplaNBA(pernas, data, new Date(agora).toISOString());
 }
 

@@ -36,6 +36,10 @@ describe("múltipla do dia", () => {
     expect(m.pernas.length).toBeGreaterThanOrEqual(4);
     expect(m.oddEstimada).toBeGreaterThanOrEqual(1.45);
   });
+  it("nunca põe 2 jogadores do mesmo jogo, mesmo sem chegar na faixa", () => {
+    const m = montarMultiplaNBA([{ jogo: jogo("1", 2), mercados: [merc("a", 84), merc("b", 83), merc("c", 82)] }], "2026-12-01", agora);
+    expect(m.pernas).toEqual([]);
+  });
   it("sem combinação na faixa, fica sem pernas", () => {
     expect(montarMultiplaNBA([{ jogo: jogo("1", 1), mercados: [merc("a", 95)] }], "d", agora).pernas).toHaveLength(0);
   });

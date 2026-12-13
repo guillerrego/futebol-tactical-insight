@@ -44,7 +44,7 @@ export function MultiplaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
   const m: Multipla | null = r && "multipla" in r ? r.multipla : null;
   return <section className="mb-6 rounded-xl border-2 border-primary bg-primary/10 p-4" aria-label="Múltipla do dia">
     <h2 className="font-semibold text-foreground">Múltipla do dia · jogadores</h2>
-    <p className="text-xs text-muted-foreground">Jogadores com 80% ou mais, de preferência um por jogo, com odd total entre 1,45 e 1,85 e a maior chance de acertar tudo. A primeira múltipla montada no dia fica guardada no histórico.</p>
+    <p className="text-xs text-muted-foreground">Jogadores com 80% ou mais, só um por jogo, com odd total entre 1,45 e 1,85 e a maior chance de acertar tudo. A primeira múltipla montada no dia fica guardada no histórico.</p>
     {guardada.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Conferindo a múltipla do dia…</p>
       : m ? <>
         <ul className="mt-3 divide-y divide-border">{m.pernas.map((p) => <li key={`${p.eventoId}-${p.jogadorId}-${p.estat}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
