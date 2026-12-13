@@ -6,6 +6,7 @@ import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { historicoPanorama } from "@/lib/palpites-dia.functions";
 import { linhaDesempenho, type LinhaDesempenho } from "@/lib/desempenho";
 import { TIPOS_MERCADO, tipoMercado } from "@/lib/mercados-dia";
+import { linkEvento99 } from "@/lib/odds-99play";
 
 export const Route = createFileRoute("/panorama-estatisticas")({
   head: () => ({ meta: [{ title: "Estatísticas · Panorama da partida — Craque IA" }, { name: "description", content: "Acerto e chance prometida dos palpites do Panorama da partida (IA), por tipo de mercado." }] }),
@@ -16,7 +17,7 @@ const num = (n: number) => String(n).replace(".", ",");
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const pct = (n: number | null) => (n === null ? "—" : `${num(n)}%`);
 const diaBR = (d: string) => { const t = new Date(`${d}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); };
-type Item = { chance: number; resultado: "ganhou" | "perdeu" | "anulada" | null };
+type Item = { chance: number; resultado: "ganhou" | "perdeu" | "anulada" | null; evento99?: number };
 const res = (r: Item["resultado"]) => (r === "ganhou" ? true : r === "perdeu" ? false : null);
 const resumo = (nome: string, xs: Item[]) => linhaDesempenho(nome, "futebol", xs.map((x) => ({ prob: x.chance, ok: res(x.resultado) })));
 
@@ -63,7 +64,8 @@ function Conteudo() {
           <div className="space-y-2 border-t border-border p-2">{[...d.itens.reduce((m, x) => m.set(x.fixture, [...(m.get(x.fixture) ?? []), x]), new Map<number, typeof d.itens>())].sort((a, b) => Date.parse(a[1][0]!.hora) - Date.parse(b[1][0]!.hora) || a[1][0]!.jogo.localeCompare(b[1][0]!.jogo)).map(([fx, xs]) => { const sj = resumo("jogo", xs); return (
             <div key={fx} className="rounded-lg border border-border">
               <p className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-2 py-1.5 text-sm"><strong className="text-foreground">{xs[0]!.jogo}</strong>
-                <span className="text-xs text-muted-foreground">{hora(xs[0]!.hora)} · {sj.resolvidos ? `${sj.acertos}/${sj.resolvidos} acertos` : "aguardando"}</span></p>
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">{hora(xs[0]!.hora)} · {sj.resolvidos ? `${sj.acertos}/${sj.resolvidos} acertos` : "aguardando"}
+                  {xs.find((x) => x.evento99)?.evento99 && <a href={linkEvento99(xs.find((x) => x.evento99)!.evento99!)} target="_blank" rel="noreferrer" className="rounded border border-accent/60 px-1.5 py-0.5 font-semibold text-accent hover:bg-accent/10">99play ↗</a>}</span></p>
               <ul className="divide-y divide-border">{xs.map((x) => <li key={x.mercado} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-sm">
                 <p className="min-w-0 text-foreground"><strong>{x.mercado}</strong> <span className="text-[11px] text-muted-foreground">· {tipoMercado(x.mercado)}</span></p>
                 <span className="flex items-center gap-2"><Prob prob={Math.round(x.chance)} /><span className={x.resultado === "ganhou" ? "font-semibold text-primary" : x.resultado === "perdeu" ? "font-semibold text-destructive" : "text-xs text-muted-foreground"}>{x.resultado === "ganhou" ? "✓" : x.resultado === "perdeu" ? "✗" : x.resultado === "anulada" ? "anulada" : "aguardando"}</span></span>

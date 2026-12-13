@@ -90,8 +90,16 @@ export const panoramaPartidaIA = createServerFn({ method: "POST" })
       const agora = new Date().toISOString();
       const linhas = [{ chave, resposta: resposta as unknown as Json, atualizado_em: agora }, { chave: ultima, resposta: resposta as unknown as Json, atualizado_em: agora }];
       // Estatísticas: os palpites do último panorama feito antes do jogo (`pan:{fixture}`).
-      if (palpites.length && Date.parse(hora) > Date.now()) linhas.push({ chave: `pan:${data.fixture}`, atualizado_em: agora,
-        resposta: { fixture: data.fixture, jogo: resposta.jogo, hora, palpites, geradoEm: resposta.geradoEm } as unknown as Json });
+      if (palpites.length && Date.parse(hora) > Date.now()) {
+        // Id do jogo na 99play, para o botão nas estatísticas (até 10 s; sem ele, segue sem o botão).
+        const evento99 = await Promise.race([(async () => {
+          const [{ carregarOdds99 }, { oddsDoJogo }] = await Promise.all([import("./odds-99play.functions"), import("./odds-99play")]);
+          const o = await carregarOdds99({ jogos: [{ casa: p.casa!, fora: p.fora!, fixture: data.fixture }] });
+          return "odds" in o ? oddsDoJogo(o.odds, p.casa!, p.fora!)?.eventoId : undefined;
+        })(), new Promise<undefined>((ok) => setTimeout(() => ok(undefined), 10_000))]).catch(() => undefined);
+        linhas.push({ chave: `pan:${data.fixture}`, atualizado_em: agora,
+          resposta: { fixture: data.fixture, jogo: resposta.jogo, hora, palpites, geradoEm: resposta.geradoEm, ...(evento99 ? { evento99 } : {}) } as unknown as Json });
+      }
       await supabaseAdmin.from("analises_futebol_cache").upsert(linhas);
       return resposta;
     } catch (e) {
