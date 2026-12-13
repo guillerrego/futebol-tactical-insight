@@ -912,7 +912,7 @@ export const historicoMelhoresMercados = createServerFn({ method: "GET" })
 export type ItemPanorama = { fixture: number; jogo: string; hora: string; mercado: string; chance: number; resultado: ResultadoDia };
 export async function carregarHistoricoPanorama(): Promise<{ dias: { data: string; itens: ItemPanorama[] }[] }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const CHAVE = "pan-historico-v1";
+  const CHAVE = "pan-historico-v2";
   const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
   if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: ItemPanorama[] }[] };
   type Guardado = { fixture: number; jogo: string; hora: string; palpites: { mercado: string; chance: number }[] };
@@ -946,7 +946,7 @@ export async function carregarHistoricoPanorama(): Promise<{ dias: { data: strin
   const dataBR = (h: string) => new Date(h).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const porDia = new Map<string, ItemPanorama[]>();
   for (const it of itens) porDia.set(dataBR(it.hora), [...(porDia.get(dataBR(it.hora)) ?? []), it]);
-  const out = { dias: [...porDia].sort((a, b) => b[0].localeCompare(a[0])).map(([data, itens]) => ({ data, itens: itens.sort((a, b) => a.hora.localeCompare(b.hora)) })) };
+  const out = { dias: [...porDia].sort((a, b) => b[0].localeCompare(a[0])).map(([data, itens]) => ({ data, itens: itens.sort((a, b) => Date.parse(a.hora) - Date.parse(b.hora) || a.jogo.localeCompare(b.jogo)) })) };
   await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
   return out;
 }
