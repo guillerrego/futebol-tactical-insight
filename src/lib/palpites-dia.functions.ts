@@ -117,7 +117,21 @@ async function candidatosDoDia(data: string, probMin: number, oddsAltas: boolean
       const jogos = (await carregarNBA(data)).filter((x) => !x.encerrado && Date.parse(x.hora) > agora);
       if (!jogos.length) return [];
       const t = await carregarTotaisNBA99();
-      return "totais" in t ? lib.candidatosNBADia(jogos, t.totais, (p) => chanceCorrigida(p, tabelas?.nbaTotais), agora, probMin) : [];
+      if (!("totais" in t)) return [];
+      // Calculadora de cada jogo (ritmo, ataque × defesa e desfalques; até 20 s por jogo, sem ela usa o modelo antigo).
+      const calc: Record<string, import("./palpites-dia").CalcNBADia> = {};
+      try {
+        const [{ pontuacaoTimesNBA }, { projecaoJogoNBA }, { desfalquesCalcNBA }] = await Promise.all([import("./nba.server"), import("./nba-pontuacao"), import("./nba-jogadores.server")]);
+        const times = await pontuacaoTimesNBA();
+        await Promise.all(jogos.map(async (j) => {
+          const tc = times.find((x) => x.id === j.casa.id), tf = times.find((x) => x.id === j.fora.id);
+          if (!tc || !tf || !j.casa.id || !j.fora.id) return;
+          const d = await Promise.race([desfalquesCalcNBA(j.casa.id, j.fora.id, j.hora), new Promise<null>((ok) => setTimeout(() => ok(null), 20_000))]).catch(() => null);
+          const p = projecaoJogoNBA(tc, tf, times, undefined, undefined, undefined, d ? { casa: d.casa.perda, fora: d.fora.perda } : undefined);
+          if (p) calc[j.id] = { total: p.total, desvio: p.desvio, casa: { pontos: p.casa.pontos, desvio: p.casa.desvio }, fora: { pontos: p.fora.pontos, desvio: p.fora.desvio } };
+        }));
+      } catch (e) { console.error("Calculadora nas Certeiras", e); }
+      return lib.candidatosNBADia(jogos, t.totais, (p) => chanceCorrigida(p, tabelas?.nbaTotais), agora, probMin, calc);
     })().catch((e) => { console.error("4 do dia NBA", e); return []; }),
   ]);
   return [...fut, ...nba];

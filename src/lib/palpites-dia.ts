@@ -1,10 +1,13 @@
 // "4 do dia": 2 simples e 2 múltiplas (2 ou 3 pernas), odd total entre 1,45 e 1,65, futebol e NBA juntos,
 // com as maiores chances de bater. Chance = modelo do app + confrontos diretos + correção pelo histórico +
 // mistura com a chance da casa. Só mercados com odd real da 99play. Regras puras.
+// Desde 13/12/2026: futebol com todos os mercados do app (`mercadosTodos`: gols por time, resultado + gols, par/ímpar…)
+// e NBA com a chance dos totais pela calculadora (ritmo, ataque × defesa, desfalques).
 import { temValor } from "./ev-minimo";
 import { acertou } from "./acertos";
 import { chanceCasa, chanceHandicap, chanceMais, chanceMaisTime, type JogoNBA } from "./nba";
 import { valorNBA } from "./nba-valor";
+import { chanceMaisNBA } from "./nba-pontuacao";
 import { chanceAjustada, chanceDaCasa, mesmoTime, oddsDoJogo, oddsDoJogoPontuado, type Odd99 } from "./odds-99play";
 import type { TotalNBA99 } from "./odds-99play-nba";
 
@@ -85,7 +88,7 @@ export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigi
       return 0;
     };
     const vistos = new Set<string>();
-    const lista: { nome: string; prob: number }[] = [{ nome: `Vitória ${j.casa}`, prob: j.percent.casa }, { nome: "Empate", prob: j.percent.empate }, { nome: `Vitória ${j.fora}`, prob: j.percent.fora }, ...(j.principais ?? []), ...(j.mercados ?? []), ...(oddsAltas ? j.mercadosTodos ?? [] : [])];
+    const lista: { nome: string; prob: number }[] = [{ nome: `Vitória ${j.casa}`, prob: j.percent.casa }, { nome: "Empate", prob: j.percent.empate }, { nome: `Vitória ${j.fora}`, prob: j.percent.fora }, ...(j.principais ?? []), ...(j.mercados ?? []), ...(j.mercadosTodos ?? [])];
     for (const m of lista) {
       // Cartões fora até a leitura da 99play ser confirmada (as odds não batiam com a casa).
       if (vistos.has(m.nome) || (oddsAltas && m.nome.startsWith("Cartões:"))) continue;
@@ -107,7 +110,12 @@ export function candidatosFutebolDia(jogos: JogoFutDia[], odds: Odd99[], corrigi
 }
 
 /** Candidatos da NBA: total e pontos de cada time (linha principal e alternativas até ±8), vencedor e handicap da 99play. */
-export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigir: (p: number) => number, agora: number, probMin = 60): CandidatoDia[] {
+/** Pontos esperados e variação da calculadora da NBA (ritmo, ataque × defesa, desfalques) para um jogo. */
+export type CalcNBADia = { total: number; desvio: number; casa: { pontos: number; desvio: number }; fora: { pontos: number; desvio: number } };
+
+export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigir: (p: number) => number, agora: number, probMin = 60,
+  /** Calculadora por jogo (id do jogo); quando há, a chance dos totais vem dela (pedido do usuário em 13/12/2026). */
+  calc: Record<string, CalcNBADia> = {}): CandidatoDia[] {
   const out: CandidatoDia[] = [];
   for (const j of jogos) {
     if (j.encerrado || j.casa.placar !== undefined || !(Date.parse(j.hora) > agora)) continue;
@@ -133,11 +141,12 @@ export function candidatosNBADia(jogos: JogoNBA[], totais: TotalNBA99[], corrigi
         }
       }
     };
-    avaliar([t, ...(t.variacoes ?? [])], t.linha, (l) => chanceMais(j, l), "", (c) => c.casaPts + c.foraPts);
+    const k = calc[j.id];
+    avaliar([t, ...(t.variacoes ?? [])], t.linha, (l) => (k ? chanceMaisNBA(k.total, k.desvio, l) / 100 : chanceMais(j, l)), "", (c) => c.casaPts + c.foraPts);
     for (const lt of t.times ?? []) {
       const lado = mesmoTime(lt.nome, j.casa.nome) ? "casa" : mesmoTime(lt.nome, j.fora.nome) ? "fora" : null;
       if (!lado) continue;
-      avaliar([lt, ...(lt.variacoes ?? [])], lt.linha, (l) => chanceMaisTime(j, lado, l), `${j[lado].nome}: `, (c) => (lado === "casa" ? c.casaPts : c.foraPts));
+      avaliar([lt, ...(lt.variacoes ?? [])], lt.linha, (l) => (k ? chanceMaisNBA(k[lado].pontos, k[lado].desvio, l) / 100 : chanceMaisTime(j, lado, l)), `${j[lado].nome}: `, (c) => (lado === "casa" ? c.casaPts : c.foraPts));
     }
     // Vencedor e handicap (spread): chance de vitória do app (log5) e diferença prevista; confronto direto pela diferença.
     const empurrar = (mercado: string, p: number, odd: number, ok: number) => {
