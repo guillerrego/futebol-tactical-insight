@@ -24,3 +24,16 @@ describe("nota da partida (Game Score)", () => {
     expect(r[0]!.tendencia).toBe("alta");
   });
 });
+
+describe("nota nos palpites", () => {
+  it("ajusta até 5% só quando há tendência", async () => {
+    const { resumoNotaNBA } = await import("./nba-notas");
+    const alta = [30, 28, 29, 31, 30, 15, 14, 16, 15, 15].map((nota) => ({ nota, min: 34 }));
+    const r = resumoNotaNBA(alta)!;
+    expect(r.tendencia).toBe("alta");
+    expect(r.fator).toBeGreaterThan(1);
+    expect(r.fator).toBeLessThanOrEqual(1.05);
+    expect(resumoNotaNBA([15, 15, 15, 15, 15, 15].map((nota) => ({ nota, min: 30 })))!.fator).toBe(1);
+    expect(resumoNotaNBA([{ min: 30 }, { nota: 10, min: 30 }])).toBeNull();
+  });
+});

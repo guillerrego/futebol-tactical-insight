@@ -32,3 +32,21 @@ export function notasJogadoresNBA(jogo: { id: string; hora: string; casa: string
   }
   return out.sort((a, b) => b.media5 - a.media5);
 }
+
+/** Fator de ajuste máximo da nota nos palpites de jogadores (±5%). */
+export const FATOR_NOTA_MAX_NBA = 0.05;
+export type NotaResumoNBA = { ultima: number; media5: number; temporada: number; tendencia: NotaJogadorNBA["tendencia"]; fator: number };
+
+/**
+ * Nota nos palpites de jogadores (pedido do usuário): jogador em alta ou em baixa pela nota da partida tem as
+ * estatísticas ajustadas em 30% da diferença entre a média dos últimos 5 e a da temporada, até ±5%. Sem tendência
+ * clara (ou com menos de 5 jogos com nota), fator 1.
+ */
+export function resumoNotaNBA(jogos: { nota?: number; min: number }[]): NotaResumoNBA | null {
+  const notas = jogos.filter((g) => g.nota !== undefined && g.min > 0).map((g) => g.nota!);
+  if (notas.length < MIN_JOGOS_NOTA_NBA) return null;
+  const media5 = media(notas.slice(0, 5)), temporada = media(notas), tendencia = tendenciaNotaNBA(media5, temporada);
+  const r = temporada > 0 ? media5 / temporada : 1;
+  const fator = tendencia === "normal" ? 1 : Math.round(Math.min(1 + FATOR_NOTA_MAX_NBA, Math.max(1 - FATOR_NOTA_MAX_NBA, 1 + 0.3 * (r - 1))) * 1000) / 1000;
+  return { ultima: notas[0]!, media5, temporada, tendencia, fator };
+}

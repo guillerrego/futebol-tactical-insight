@@ -1,6 +1,7 @@
 // Mercados de jogadores da NBA calculados com as estatísticas da temporada (boxscores da ESPN).
 // Regras puras, sem rede: o servidor junta os dados e estas funções calculam as chances.
 
+import { resumoNotaNBA } from "./nba-notas";
 export type LinhaJogadorNBA = { jogo: string; hora: string; min: number; pts: number; reb: number; ast: number; tres: number;
   /** Nota da partida (Game Score de John Hollinger); só em boxscores guardados a partir de 12/12/2026 (v 2). */
   nota?: number };
@@ -50,8 +51,10 @@ export const ULTIMOS_JOGADOR_NBA = 10;
 export type MercadoJogadorNBA = {
   jogadorId: string; jogador: string; time: string; estat: EstatNBA; linha: number; nome: string; prob: number;
   temporada: { acertos: number; jogos: number }; ultimos: { acertos: number; jogos: number }; media: number; duvida: boolean;
-  /** O que mudou a chance: adversário, jogo seguido, risco de lavada, amostra pela minutagem. */
+  /** O que mudou a chance: adversário, jogo seguido, risco de lavada, amostra pela minutagem, nota em alta/baixa. */
   ajustes: string[];
+  /** Nota da partida (Game Score): último jogo, média dos últimos 5, temporada e tendência usada no ajuste. */
+  nota?: import("./nba-notas").NotaResumoNBA;
   /**
    * Comparação: 70% da média ajustada à minutagem esperada (média dos últimos 5 jogos) e quantas vezes
    * o jogador bateu essa linha nos jogos em que teve minutagem parecida.
@@ -230,11 +233,13 @@ export function mercadosJogadoresNBA(
     if (minRecentes < 15) continue;
     const ctx = contexto[j.timeId];
     const { amostra, porMinutagem, faixa, fatorBase, titular } = amostraJogadorNBA(j, minRecentes, ctx);
+    const nota = resumoNotaNBA(j.jogos);
     for (const estat of Object.keys(ESTATS_NBA) as EstatNBA[]) {
       const { nome, linhas } = ESTATS_NBA[estat];
       const fatorAdv = ctx?.fator[estat] ?? 1;
-      const fator = fatorBase * fatorAdv;
+      const fator = fatorBase * fatorAdv * (nota?.fator ?? 1);
       const ajustes: string[] = [];
+      if (nota && nota.fator !== 1) ajustes.push(`${nota.tendencia === "alta" ? "em alta" : "em baixa"} pela nota (últ. 5: ${String(nota.media5).replace(".", ",")} × temporada ${String(nota.temporada).replace(".", ",")}) ${nota.fator > 1 ? "+" : "−"}${Math.round(Math.abs(nota.fator - 1) * 100)}%`);
       if (Math.abs(fatorAdv - 1) >= 0.03) ajustes.push(`adversário ${fatorAdv > 1 ? "cede" : "segura"} ${fatorAdv > 1 ? "+" : "−"}${Math.round(Math.abs(fatorAdv - 1) * 100)}% de ${nome}`);
       if (ctx?.b2b) ajustes.push("jogo seguido");
       if (ctx?.lavada && titular) ajustes.push(`risco de lavada (diferença esperada ${Math.round(Math.abs(ctx.margem))})`);
@@ -245,7 +250,7 @@ export function mercadosJogadoresNBA(
         if (c.prob < limite) break;
         melhor = { jogadorId: j.id, jogador: j.nome, time: j.time, estat, linha, nome: `${linha}+ ${nome}`, prob: c.prob,
           temporada: c.temporada, ultimos: c.ultimos, media: Math.round(j.jogos.reduce((s, l) => s + valorEstatNBA(l, estat), 0) / j.jogos.length * 10) / 10, duvida: Boolean(d),
-          ajustes, setenta: setentaPorMinutagemNBA(j.jogos, estat) };
+          ajustes, setenta: setentaPorMinutagemNBA(j.jogos, estat), ...(nota ? { nota } : {}) };
       }
       if (melhor) out.push(melhor);
     }
