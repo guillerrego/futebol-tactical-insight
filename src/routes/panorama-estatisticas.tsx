@@ -60,7 +60,7 @@ function Conteudo() {
         <details key={d.data} className="rounded-lg border border-border">
           <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-2 text-sm"><span className="font-medium text-foreground">{diaBR(d.data)} <span className="text-xs text-muted-foreground">· {new Set(d.itens.map((x) => x.fixture)).size} jogos, {d.itens.length} palpites</span></span>
             <span className="text-foreground">{s.resolvidos ? `${s.acertos}/${s.resolvidos} acertos` : "Aguardando"}</span></summary>
-          <div className="space-y-2 border-t border-border p-2">{[...d.itens.reduce((m, x) => m.set(x.fixture, [...(m.get(x.fixture) ?? []), x]), new Map<number, typeof d.itens>())].map(([fx, xs]) => { const sj = resumo("jogo", xs); return (
+          <div className="space-y-2 border-t border-border p-2">{[...d.itens.reduce((m, x) => m.set(x.fixture, [...(m.get(x.fixture) ?? []), x]), new Map<number, typeof d.itens>())].sort((a, b) => a[1][0]!.hora.localeCompare(b[1][0]!.hora) || a[1][0]!.jogo.localeCompare(b[1][0]!.jogo)).map(([fx, xs]) => { const sj = resumo("jogo", xs); return (
             <div key={fx} className="rounded-lg border border-border">
               <p className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-2 py-1.5 text-sm"><strong className="text-foreground">{xs[0]!.jogo}</strong>
                 <span className="text-xs text-muted-foreground">{hora(xs[0]!.hora)} · {sj.resolvidos ? `${sj.acertos}/${sj.resolvidos} acertos` : "aguardando"}</span></p>
