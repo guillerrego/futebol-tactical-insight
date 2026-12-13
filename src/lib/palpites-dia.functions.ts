@@ -18,7 +18,7 @@ const hojeBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "Americ
 export const palpitesDoDia = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
-  .handler(async ({ data }): Promise<{ palpites: PalpiteDiaConferido[]; geradoEm: string | null; aviso?: string }> => {
+  .handler(async ({ data }): Promise<{ palpites: PalpiteDiaConferido[]; geradoEm: string | null; aviso?: string; pausados?: import("./palpites-dia").PausaMercado[] }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const chave = `dia4:${data.data}`;
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
@@ -42,7 +42,8 @@ export const palpitesDoDia = createServerFn({ method: "GET" })
       }
     }
     if (data.data >= hojeBRT()) palpites = await completarEvento99(palpites).catch(() => palpites);
-    return { palpites: await conferir(palpites, supabaseAdmin), geradoEm, ...(aviso ? { aviso } : {}) };
+    const pausados = data.data >= hojeBRT() ? await pausasCerteiras().catch(() => []) : [];
+    return { palpites: await conferir(palpites, supabaseAdmin), geradoEm, ...(aviso ? { aviso } : {}), ...(pausados.length ? { pausados } : {}) };
   });
 
 /**
@@ -88,9 +89,27 @@ async function completarEvento99(palpites: PalpiteDia[]): Promise<PalpiteDia[]> 
   }) }));
 }
 
+/** Tipos de mercado pausados pelo histórico das Certeiras e dos Melhores mercados do dia (5 min de cache no histórico). */
+async function pausasCerteiras(): Promise<import("./palpites-dia").PausaMercado[]> {
+  const [lib, { tipoMercado }] = await Promise.all([import("./palpites-dia"), import("./mercados-dia")]);
+  const [dia, mm] = await Promise.all([carregarHistoricoDia().catch(() => ({ dias: [] })), carregarHistoricoMelhoresMercados().catch(() => ({ dias: [] }))]);
+  const itens = [
+    ...dia.dias.flatMap((d) => d.palpites.flatMap((p) => p.pernas)),
+    ...mm.dias.flatMap((d) => d.itens).map((x) => ({ ...x, esporte: "futebol" as const })),
+  ];
+  return lib.mercadosPausados(itens, tipoMercado);
+}
+
 async function montar(data: string, existentes: PalpiteDia[]): Promise<PalpiteDia[]> {
-  const lib = await import("./palpites-dia");
-  return lib.montarPalpitesDia(await candidatosDoDia(data, 60, false), existentes);
+  const [lib, { tipoMercado }] = await Promise.all([import("./palpites-dia"), import("./mercados-dia")]);
+  const [cands, pausas, pin] = await Promise.all([
+    candidatosDoDia(data, 60, false),
+    pausasCerteiras().catch((e) => { console.error("Pausas das Certeiras", e); return []; }),
+    // Pinnacle (se a chave da The Odds API estiver configurada); até 30 s, sem ela segue sem o filtro.
+    Promise.race([lerValoresPinnacle(data).then((r) => r.valores), new Promise<[]>((ok) => setTimeout(() => ok([]), 30_000))]).catch(() => []),
+  ]);
+  const mapaPin = new Map(pin.map((v) => [`${v.esporte}:${v.fixture}:${v.mercado}`, v.chance]));
+  return lib.montarPalpitesDia(lib.filtrarCertas(cands, new Set(pausas.map((p) => p.tipo)), mapaPin, tipoMercado), existentes);
 }
 
 /** Todos os mercados com odd real da 99play dos jogos que ainda não começaram (futebol + NBA), com a chance do app. */
@@ -637,11 +656,13 @@ async function oddsPinnacle(admin: Awaited<typeof import("@/integrations/supabas
  * The Odds API) e vencedor e total de pontos (NBA). Mostra o que paga EV de 5%+ e guarda a primeira vez de cada
  * palpite antes do jogo (`pin:{data}`) para as estatísticas.
  */
-export const valorPinnacle = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
-  .handler(async ({ data }) => {
-    if (!process.env["ODDS_API_KEY"]) return { semChave: true as const };
+const cacheValoresPin = new Map<string, { expira: number; valor: Promise<{ valores: import("./pinnacle").ValorPinnacle[]; avisos: string[] }> }>();
+/** 99play × Pinnacle de todos os jogos da data (10 min em memória): usado no "Valor pela Pinnacle" e nas Certeiras. */
+function lerValoresPinnacle(data: string): Promise<{ valores: import("./pinnacle").ValorPinnacle[]; avisos: string[] }> {
+  const c = cacheValoresPin.get(data);
+  if (c && c.expira > Date.now()) return c.valor;
+  const valor = (async () => {
+    if (!process.env["ODDS_API_KEY"]) return { valores: [], avisos: [] };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [{ handleJogos }, { carregarOdds99 }, { carregarNBA }, { carregarTotaisNBA99 }, pin, { oddsDoJogo, mesmoTime }] = await Promise.all([
       import("./jogos.server"), import("./odds-99play.functions"), import("./nba.server"), import("./odds-99play-nba.functions"), import("./pinnacle"), import("./odds-99play"),
@@ -651,7 +672,7 @@ export const valorPinnacle = createServerFn({ method: "POST" })
     const avisos: string[] = [];
     await Promise.all([
       (async () => {
-        const r = await handleJogos(new Request(`https://craque.local/api/jogos?data=${data.data}`));
+        const r = await handleJogos(new Request(`https://craque.local/api/jogos?data=${data}`));
         const j = (await r.json().catch(() => null)) as { jogos?: { id: number; casa: string; fora: string; hora: string; placar?: string | null; ligaId?: number }[] } | null;
         const jogos = (j?.jogos ?? []).filter((x) => !x.placar && Date.parse(x.hora) > agora && x.ligaId && pin.LIGAS_ODDS_API[x.ligaId]);
         if (!jogos.length) return;
@@ -666,7 +687,7 @@ export const valorPinnacle = createServerFn({ method: "POST" })
         }
       })().catch((e) => { console.error("Pinnacle futebol", e); avisos.push("Não foi possível comparar o futebol agora."); }),
       (async () => {
-        const jogos = (await carregarNBA(data.data)).filter((x) => !x.encerrado && Date.parse(x.hora) > agora);
+        const jogos = (await carregarNBA(data)).filter((x) => !x.encerrado && Date.parse(x.hora) > agora);
         if (!jogos.length) return;
         const [t, eventos] = await Promise.all([carregarTotaisNBA99(), oddsPinnacle(supabaseAdmin, "basketball_nba").catch(() => [])]);
         if (!("totais" in t)) { avisos.push("Linhas da NBA na 99play indisponíveis agora."); return; }
@@ -677,6 +698,21 @@ export const valorPinnacle = createServerFn({ method: "POST" })
         }
       })().catch((e) => { console.error("Pinnacle NBA", e); avisos.push("Não foi possível comparar a NBA agora."); }),
     ]);
+    return { valores, avisos };
+  })();
+  cacheValoresPin.set(data, { expira: Date.now() + 10 * 60_000, valor });
+  valor.catch(() => cacheValoresPin.delete(data));
+  return valor;
+}
+
+export const valorPinnacle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
+  .handler(async ({ data }) => {
+    if (!process.env["ODDS_API_KEY"]) return { semChave: true as const };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const pin = await import("./pinnacle");
+    const { valores, avisos } = await lerValoresPinnacle(data.data);
     const lista = pin.comValorPinnacle(valores);
     // Guarda a primeira vez de cada palpite com valor, antes do jogo (estatísticas).
     if (lista.length) {

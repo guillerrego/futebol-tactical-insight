@@ -208,3 +208,22 @@ describe("palpites da IA do dia", () => {
     expect(lerEscolhaIA("nada", 5)).toBeNull();
   });
 });
+
+describe("filtros extras das Certeiras", () => {
+  it("pausa tipo que acerta bem menos do que promete e corta o que a Pinnacle contradiz", async () => {
+    const { mercadosPausados, filtrarCertas, tipoCerteira } = await import("./palpites-dia");
+    const tipo = (m: string) => (m.startsWith("Escanteios") ? "Escanteios" : "Gols do jogo");
+    const hist = [
+      ...Array.from({ length: 20 }, (_, i) => ({ esporte: "futebol" as const, mercado: "Escanteios: Mais de 8.5", chance: 78, resultado: (i < 11 ? "ganhou" : "perdeu") as "ganhou" | "perdeu" })),
+      ...Array.from({ length: 20 }, (_, i) => ({ esporte: "futebol" as const, mercado: "Mais de 1.5 gols", chance: 78, resultado: (i < 15 ? "ganhou" : "perdeu") as "ganhou" | "perdeu" })),
+    ];
+    const p = mercadosPausados(hist, tipo);
+    expect(p.map((x) => x.tipo)).toEqual(["Escanteios"]);
+    const c = (mercado: string, chance: number) => ({ esporte: "futebol" as const, fixture: 1, jogo: "A × B", hora: "", mercado, chance, odd: 1.5, ev: 10 });
+    const r = filtrarCertas([c("Escanteios: Mais de 8.5", 80), c("Mais de 1.5 gols", 80), c("Mais de 2.5 gols", 75)], new Set(["Escanteios"]),
+      new Map([["futebol:1:Mais de 1.5 gols", 74], ["futebol:1:Mais de 2.5 gols", 60]]), tipo);
+    expect(r.map((x) => [x.mercado, x.pinnacle])).toEqual([["Mais de 1.5 gols", 74]]);
+    expect(tipoCerteira({ esporte: "nba", mercado: "Lakers: mais de 110.5 pontos" }, tipo)).toBe("NBA: pontos do time");
+    expect(tipoCerteira({ esporte: "nba", mercado: "Mais de 224.5 pontos" }, tipo)).toBe("NBA: total do jogo");
+  });
+});

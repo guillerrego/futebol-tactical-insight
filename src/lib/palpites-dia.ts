@@ -28,7 +28,9 @@ export type CandidatoDia = { esporte: Esporte; fixture: number; jogo: string; ho
   /** NBA: linha alternativa (não a principal) da 99play. */
   alternativa?: boolean;
   /** Estatísticas usadas no palpite (ex.: escanteios no campeonato). */
-  detalhe?: string };
+  detalhe?: string;
+  /** Chance justa da Pinnacle (sem margem) no mesmo mercado, quando ela tem (Certeiras desde 13/12/2026). */
+  pinnacle?: number };
 export type PalpiteDia = { tipo: "simples" | "multipla"; pernas: CandidatoDia[]; odd: number; chance: number };
 
 /** Mistura a chance com a frequência nos confrontos diretos: peso 25% × n/(n+5). */
@@ -401,4 +403,43 @@ export function lerEscolhaIA(texto: string, n: number, max = 10): { palpites: { 
     return [{ id, confianca: x.confianca === "alta" ? "alta" as const : "media" as const, motivo: String(x.motivo ?? "").slice(0, 220) }];
   }).slice(0, max);
   return palpites.length ? { palpites, resumo: String(j.resumo ?? "").slice(0, 400) } : null;
+}
+
+// ---------- Filtros extras das Certeiras (pedido do usuário em 13/12/2026) ----------
+/** Palpite em que o app dá mais de 10 pontos de chance acima da Pinnacle fica de fora (costuma ser erro do app). */
+export const DIFERENCA_MAX_PINNACLE = 10;
+/** Tipo de mercado pausado: 15+ palpites conferidos e acerto 10+ pontos abaixo da chance prometida. */
+export const MIN_RESOLVIDOS_PAUSA = 15, QUEDA_PAUSA = 10;
+
+/** Tipo do mercado para as estatísticas (futebol pelo ranking dos Melhores mercados; NBA por grupo). */
+export function tipoCerteira(c: { esporte: Esporte; mercado: string }, tipoFutebol: (m: string) => string): string {
+  if (c.esporte === "futebol") return tipoFutebol(c.mercado);
+  if (/^Vitória /.test(c.mercado)) return "NBA: vencedor";
+  if (/^Handicap /.test(c.mercado)) return "NBA: handicap";
+  if (/^.+?:\s*(mais|menos) de/i.test(c.mercado) && !/^total do jogo/i.test(c.mercado)) return "NBA: pontos do time";
+  return "NBA: total do jogo";
+}
+
+export type PausaMercado = { tipo: string; resolvidos: number; acerto: number; chanceMedia: number };
+/** Tipos de mercado que vêm acertando bem menos do que prometem (no histórico dado). */
+export function mercadosPausados(itens: { esporte: Esporte; mercado: string; chance: number; resultado: "ganhou" | "perdeu" | "anulada" | null }[], tipoFutebol: (m: string) => string): PausaMercado[] {
+  const por = new Map<string, { ok: number; n: number; soma: number }>();
+  for (const x of itens) {
+    if (x.resultado !== "ganhou" && x.resultado !== "perdeu") continue;
+    const t = tipoCerteira(x, tipoFutebol), a = por.get(t) ?? { ok: 0, n: 0, soma: 0 };
+    a.n++; a.soma += x.chance; if (x.resultado === "ganhou") a.ok++;
+    por.set(t, a);
+  }
+  return [...por].map(([tipo, a]) => ({ tipo, resolvidos: a.n, acerto: Math.round(a.ok / a.n * 1000) / 10, chanceMedia: Math.round(a.soma / a.n * 10) / 10 }))
+    .filter((x) => x.resolvidos >= MIN_RESOLVIDOS_PAUSA && x.acerto < x.chanceMedia - QUEDA_PAUSA).sort((a, b) => (a.acerto - a.chanceMedia) - (b.acerto - b.chanceMedia));
+}
+
+/** Tira os tipos pausados e o que a Pinnacle contradiz; marca a chance da Pinnacle quando ela tem o mercado. */
+export function filtrarCertas(cands: CandidatoDia[], pausados: Set<string>, pinnacle: Map<string, number>, tipoFutebol: (m: string) => string): CandidatoDia[] {
+  return cands.flatMap((c) => {
+    if (pausados.has(tipoCerteira(c, tipoFutebol))) return [];
+    const p = pinnacle.get(`${c.esporte}:${c.fixture}:${c.mercado}`);
+    if (p === undefined) return [c];
+    return c.chance - p > DIFERENCA_MAX_PINNACLE ? [] : [{ ...c, pinnacle: p }];
+  });
 }

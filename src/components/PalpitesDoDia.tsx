@@ -38,7 +38,7 @@ export function PalpitesDoDia({ dataInicial }: { dataInicial?: string | undefine
   const resolvidos = lista.filter((p) => p.resultado === "ganhou" || p.resultado === "perdeu");
   return <div>
     <p className="mb-2 text-center text-muted-foreground">Só 4 palpites por dia, futebol e NBA juntos: <strong className="text-foreground">2 simples</strong> e <strong className="text-foreground">2 múltiplas</strong> de 2 ou 3 jogos, todas com odd entre <strong className="text-foreground">1,45 e 1,65</strong>, escolhidas pela maior chance de bater.</p>
-    <p className="mb-4 text-center text-xs text-muted-foreground">Chance = modelo do app + confrontos diretos + correção pelo histórico de acertos, misturada com a chance da odd da 99play. Só entra o que tem valor (EV+). Os palpites de cada dia ficam fixos depois de saírem.</p>
+    <p className="mb-4 text-center text-xs text-muted-foreground">Chance = modelo do app + confrontos diretos + correção pelo histórico de acertos, misturada com a chance da odd da 99play. Só entra o que tem valor (EV+). Quando a Pinnacle tem o mercado, o app não pode dar mais de 10 pontos de chance acima dela; tipos de mercado que vêm acertando bem menos do que prometem ficam pausados. Os palpites de cada dia ficam fixos depois de saírem.</p>
     <p className="mb-3 text-center text-sm"><Link to="/dia-estatisticas" className="text-accent underline">Estatísticas das Certeiras do dia →</Link></p>
     <div className="mb-4 flex items-center justify-center gap-2">
       <label className="text-xs text-muted-foreground">Data <Input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} className="inline-block w-auto" /></label>
@@ -50,6 +50,7 @@ export function PalpitesDoDia({ dataInicial }: { dataInicial?: string | undefine
       : q.isError ? <p className="text-center text-sm text-destructive">Não foi possível montar os palpites agora. Tente de novo em alguns minutos.</p>
       : <>
         {q.data?.aviso && <p className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">{q.data.aviso}</p>}
+        {q.data?.pausados?.length ? <p className="mb-3 rounded-lg border border-border p-3 text-xs text-muted-foreground">⏸️ Pausados por errar demais: {q.data.pausados.map((p) => `${p.tipo} (acertou ${String(p.acerto).replace(".", ",")}% prometendo ${String(p.chanceMedia).replace(".", ",")}%, ${p.resolvidos} palpites)`).join(" · ")}. Voltam sozinhos quando o acerto melhorar.</p> : null}
         {lista.length === 0 ? <p className="text-center text-sm text-muted-foreground">Nenhum palpite nesta data.</p>
           : <div className="space-y-3">{lista.map((p, i) => <article key={i} className={`rounded-xl border-2 p-4 ${p.resultado === "ganhou" ? "border-primary/70" : p.resultado === "perdeu" ? "border-destructive/60" : "border-border"} bg-card`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -62,7 +63,7 @@ export function PalpitesDoDia({ dataInicial }: { dataInicial?: string | undefine
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">odd {odd(x.odd)} · {Math.round(x.chance)}%{p.pernas.length > 1 && <Selo r={x.resultado} />}
                   {x.evento99 && x.resultado === null && <a href={linkEvento99(x.evento99)} target="_blank" rel="noreferrer" className="rounded-md bg-primary px-2 py-1 text-[11px] font-semibold text-primary-foreground hover:opacity-90">Abrir na 99play ↗</a>}</span>
               </div>
-              <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)}{x.confronto ? ` · ${x.confronto}` : " · sem confrontos diretos recentes"}</p>
+              <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)}{x.confronto ? ` · ${x.confronto}` : " · sem confrontos diretos recentes"}{x.pinnacle !== undefined ? ` · Pinnacle ${String(x.pinnacle).replace(".", ",")}%` : ""}</p>
             </li>)}</ul>
             {p.resultado === null && p.pernas.every((x) => Date.parse(x.hora) > Date.now()) && <Button size="sm" variant="outline" className="mt-2" onClick={() => levar(p)}>Levar para o cupom e registrar</Button>}
           </article>)}</div>}
