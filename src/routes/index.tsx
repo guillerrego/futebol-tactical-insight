@@ -3,12 +3,14 @@ import { JogosDoDia } from "@/components/JogosDoDia";
 import { ConteudoNBA } from "@/components/NBA";
 import { CupomFlutuante } from "@/components/CupomFlutuante";
 import { PalpitesDoDia } from "@/components/PalpitesDoDia";
+import { PanoramaPartida } from "@/components/PanoramaPartida";
+import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 
 type Aba = "futebol" | "nba" | "dia";
 
 export const Route = createFileRoute("/")({
-  validateSearch: (s: Record<string, unknown>): { aba?: Aba; data?: string } => (s["aba"] === "nba" ? { aba: "nba" }
-    : s["aba"] === "dia" ? { aba: "dia", ...(typeof s["data"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s["data"]) ? { data: s["data"] } : {}) } : {}),
+  validateSearch: (s: Record<string, unknown>): { aba?: Aba; data?: string; sub?: "panorama" } => (s["aba"] === "nba" ? { aba: "nba" }
+    : s["aba"] === "dia" ? { aba: "dia", ...(typeof s["data"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s["data"]) ? { data: s["data"] } : {}), ...(s["sub"] === "panorama" ? { sub: "panorama" as const } : {}) } : {}),
   head: () => ({
     meta: [
       { title: "Craque IA — Melhores mercados dos jogos de hoje" },
@@ -23,9 +25,10 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { aba = "futebol", data } = Route.useSearch();
+  const { aba = "futebol", data, sub } = Route.useSearch();
+  const { userId, carregando } = useContaApostas();
   const navegar = Route.useNavigate();
-  const abas: [Aba, string][] = [["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["dia", "🎯 Certeiras do dia"]];
+  const abas: [Aba, string][] = [["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["dia", "🎯 Certeiras e 🧠 Panorama"]];
   return (
     <main className="pitch min-h-screen px-4 py-12">
       <div className="mx-auto max-w-3xl">
@@ -58,8 +61,21 @@ function Index() {
             <JogosDoDia />
           </section>
         ) : aba === "dia" ? (
-          <section role="tabpanel" aria-label="Certeiras do dia">
-            <PalpitesDoDia key={data ?? "hoje"} dataInicial={data} />
+          <section role="tabpanel" aria-label="Certeiras do dia e Panorama da partida">
+            {/* Certeiras do dia e Panorama da partida (IA) juntos num botão só (pedido do usuário em 13/12/2026). */}
+            <div role="tablist" aria-label="Certeiras ou Panorama" className="mx-auto mb-6 grid max-w-md grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1">
+              {([[undefined, "🎯 Certeiras do dia"], ["panorama", "🧠 Panorama da partida (IA)"]] as const).map(([v, nome]) => (
+                <button key={nome} type="button" role="tab" aria-selected={sub === v}
+                  onClick={() => void navegar({ search: { aba: "dia", ...(data ? { data } : {}), ...(v ? { sub: v } : {}) }, replace: true })}
+                  className={`rounded-lg px-2 py-2 text-sm font-semibold transition-colors ${sub === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{nome}</button>
+              ))}
+            </div>
+            {sub === "panorama" ? <>
+              <p className="mb-4 text-center text-sm text-muted-foreground">Escolha um jogo de futebol e a IA cruza todos os dados dele para mostrar o que pode acontecer. <Link to="/panorama-estatisticas" className="text-accent underline">📊 Estatísticas →</Link></p>
+              {carregando ? <p className="text-center text-muted-foreground">Conferindo sua conta…</p>
+                : !userId ? <div className="mx-auto max-w-md space-y-3"><p className="text-center text-sm text-muted-foreground">Entre na sua conta para usar o panorama (ele usa crédito de IA).</p><EntrarApostas /></div>
+                : <PanoramaPartida />}
+            </> : <PalpitesDoDia key={data ?? "hoje"} dataInicial={data} />}
           </section>
         ) : (
           <section role="tabpanel" aria-label="NBA">

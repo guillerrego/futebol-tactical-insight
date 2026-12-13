@@ -190,10 +190,6 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
               </span>
             </li>)}</ul></article>)}</div> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
           </section>); })()}
-        <Link to="/panorama" className="mb-6 flex items-center justify-between gap-2 rounded-xl border-2 border-primary/50 bg-card p-4 hover:bg-primary/5">
-          <span><span className="block font-semibold text-foreground">🧠 Panorama da partida (IA)</span><span className="text-xs text-muted-foreground">Escolha um jogo e a IA cruza todos os dados dele: como os times chegam, gols, escanteios, cartões, placares mais prováveis e riscos.</span></span>
-          <span className="text-sm font-semibold text-primary">Abrir →</span>
-        </Link>
         <MelhoresMercados data={data} />
         <ValorPinnacle esporte="futebol" data={data} />
         <OddsAltas esporte="futebol" data={data} />
