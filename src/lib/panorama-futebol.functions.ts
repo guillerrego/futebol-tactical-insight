@@ -83,9 +83,16 @@ export const panoramaPartidaIA = createServerFn({ method: "POST" })
         [{ role: "user", content: JSON.stringify(contexto) }], instrucoes);
       const texto = (await result.text).trim();
       if (!texto) return { erro: "A IA não devolveu o panorama. Tente de novo." };
-      const resposta = { texto, geradoEm: new Date().toISOString(), jogo: `${p.casa} × ${p.fora}` };
+      const { palpitesDoPanorama } = await import("./panorama-futebol");
+      const palpites = palpitesDoPanorama(texto, contexto.mercados);
+      const hora = p.hora ?? row?.hora ?? "";
+      const resposta = { texto, geradoEm: new Date().toISOString(), jogo: `${p.casa} × ${p.fora}`, palpites };
       const agora = new Date().toISOString();
-      await supabaseAdmin.from("analises_futebol_cache").upsert([{ chave, resposta: resposta as unknown as Json, atualizado_em: agora }, { chave: ultima, resposta: resposta as unknown as Json, atualizado_em: agora }]);
+      const linhas = [{ chave, resposta: resposta as unknown as Json, atualizado_em: agora }, { chave: ultima, resposta: resposta as unknown as Json, atualizado_em: agora }];
+      // Estatísticas: os palpites do último panorama feito antes do jogo (`pan:{fixture}`).
+      if (palpites.length && Date.parse(hora) > Date.now()) linhas.push({ chave: `pan:${data.fixture}`, atualizado_em: agora,
+        resposta: { fixture: data.fixture, jogo: resposta.jogo, hora, palpites, geradoEm: resposta.geradoEm } as unknown as Json });
+      await supabaseAdmin.from("analises_futebol_cache").upsert(linhas);
       return resposta;
     } catch (e) {
       console.error("Panorama da partida", e);

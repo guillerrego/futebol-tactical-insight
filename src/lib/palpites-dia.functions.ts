@@ -902,3 +902,55 @@ export async function carregarHistoricoMelhoresMercados(): Promise<{ dias: { dat
 export const historicoMelhoresMercados = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(() => carregarHistoricoMelhoresMercados());
+
+
+/**
+ * Histórico do "🧠 Panorama da partida": palpites da seção "Palpites mais coerentes" do último panorama feito antes de
+ * cada jogo (`pan:{fixture}`), conferidos pelo placar. Panoramas feitos antes desta estatística (só `panorama-pre:{fixture}`)
+ * entram lendo o texto com os mercados do jogo. 5 minutos de cache.
+ */
+export type ItemPanorama = { fixture: number; jogo: string; hora: string; mercado: string; chance: number; resultado: ResultadoDia };
+export async function carregarHistoricoPanorama(): Promise<{ dias: { data: string; itens: ItemPanorama[] }[] }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const CHAVE = "pan-historico-v1";
+  const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
+  if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: ItemPanorama[] }[] };
+  type Guardado = { fixture: number; jogo: string; hora: string; palpites: { mercado: string; chance: number }[] };
+  const [{ data: pan }, { data: pre }] = await Promise.all([
+    supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "pan:%").order("atualizado_em", { ascending: false }).limit(600),
+    supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "panorama-pre:%").order("atualizado_em", { ascending: false }).limit(600),
+  ]);
+  const jogos = new Map<number, Guardado>();
+  for (const r of pan ?? []) { const g = r.resposta as unknown as Guardado; if (g?.fixture && g.palpites?.length) jogos.set(g.fixture, g); }
+  // Panoramas antigos (sem `pan:`): só a chave do último por jogo, feito antes do começo.
+  const antigos = (pre ?? []).filter((r) => /^panorama-pre:\d+$/.test(r.chave)).map((r) => ({ fixture: Number(r.chave.slice(13)), r: r.resposta as unknown as { texto?: string; geradoEm?: string; jogo?: string } }))
+    .filter((x) => !jogos.has(x.fixture) && x.r?.texto);
+  if (antigos.length) {
+    const { palpitesDoPanorama } = await import("./panorama-futebol");
+    for (let i = 0; i < antigos.length; i += 200) {
+      const parte = antigos.slice(i, i + 200);
+      const { data: prev } = await supabaseAdmin.from("previsoes").select("fixture_id, hora, payload").in("fixture_id", parte.map((x) => x.fixture));
+      for (const x of parte) {
+        const pv = prev?.find((y) => y.fixture_id === x.fixture);
+        const pl = pv?.payload as { casa?: string; fora?: string; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[] } | undefined;
+        if (!pv || !pl || !(Date.parse(x.r.geradoEm ?? "") < Date.parse(pv.hora))) continue;
+        const palpites = palpitesDoPanorama(x.r.texto!, [...(pl.mercados ?? []), ...(pl.principais ?? [])]);
+        if (palpites.length) jogos.set(x.fixture, { fixture: x.fixture, jogo: x.r.jogo ?? `${pl.casa} × ${pl.fora}`, hora: pv.hora, palpites });
+      }
+    }
+  }
+  const lista = [...jogos.values()];
+  const conf = await conferir(lista.flatMap((g) => g.palpites.map((p) => ({ tipo: "simples" as const, odd: 0, chance: p.chance,
+    pernas: [{ esporte: "futebol" as const, fixture: g.fixture, jogo: g.jogo, hora: g.hora, mercado: p.mercado, chance: p.chance, odd: 0, ev: 0 }] }))), supabaseAdmin);
+  const itens: ItemPanorama[] = conf.map((x) => { const p = x.pernas[0]!; return { fixture: p.fixture, jogo: p.jogo, hora: p.hora, mercado: p.mercado, chance: p.chance, resultado: x.resultado }; });
+  const dataBR = (h: string) => new Date(h).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const porDia = new Map<string, ItemPanorama[]>();
+  for (const it of itens) porDia.set(dataBR(it.hora), [...(porDia.get(dataBR(it.hora)) ?? []), it]);
+  const out = { dias: [...porDia].sort((a, b) => b[0].localeCompare(a[0])).map(([data, itens]) => ({ data, itens: itens.sort((a, b) => a.hora.localeCompare(b.hora)) })) };
+  await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
+  return out;
+}
+
+export const historicoPanorama = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(() => carregarHistoricoPanorama());
