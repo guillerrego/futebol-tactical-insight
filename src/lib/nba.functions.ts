@@ -97,6 +97,14 @@ export const destaquesDoisJogosNBA = createServerFn({ method: "POST" })
     return destaquesDoisJogos(data.data, data.n ?? 1);
   });
 
+/** NBA "⭐ Nota dos jogadores": nota da partida (Game Score) de cada jogador dos jogos do dia. */
+export const notasJogadoresNBA = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(d))
+  .handler(async ({ data }) => {
+    const { notasDoDiaNBA } = await import("./nba-jogadores.server");
+    return notasDoDiaNBA(data.data);
+  });
+
 /** Aba "Pontuação": menor e maior pontuação de cada time na temporada. */
 export const pontuacaoTimesNBA = createServerFn({ method: "GET" }).handler(async () => {
   const { pontuacaoTimesNBA: ler } = await import("./nba.server");

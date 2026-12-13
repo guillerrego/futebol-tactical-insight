@@ -5,7 +5,7 @@ import { conferirMultiplaNBA, montarMultiplaNBA, ODD_MAX_MULTIPLA_NBA, ODD_MIN_M
 import { emLotes } from "./fonte-futebol";
 import type { Json } from "@/integrations/supabase/types";
 import {
-  compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, contextoJogoNBA, MIN_JOGOS_JOGADOR_NBA,
+  compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, contextoJogoNBA, MIN_JOGOS_JOGADOR_NBA, VERSAO_BOX_NBA,
   chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA,
   type BoxscoreCompactoNBA, type MercadoJogadorNBA, type PalpiteJogadorNBA, type PalpiteJogadorNBAConferido,
   type JogadorTemporadaNBA, type ContextoTimeNBA,
@@ -36,7 +36,8 @@ async function boxscores(partidas: { id: string; hora: string }[]): Promise<Boxs
       .in("chave", faltam.slice(i, i + 100).map((p) => CHAVE(p.id)));
     for (const r of data ?? []) lembrar(r.resposta as unknown as BoxscoreCompactoNBA);
   }
-  const buscar = partidas.filter((p) => !memoria.has(p.id));
+  // Boxscores guardados antes da nota da partida (sem `v: 2`) são buscados de novo; se a ESPN falhar, fica o antigo.
+  const buscar = partidas.filter((p) => memoria.get(p.id)?.v !== VERSAO_BOX_NBA);
   const novos = (await emLotes(buscar, 6, async (p) => {
     try {
       const r = await fetch(`${ESPN}/summary?event=${p.id}`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; CraqueIA/1.0)", Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
@@ -49,7 +50,7 @@ async function boxscores(partidas: { id: string; hora: string }[]): Promise<Boxs
   if (novos.length) {
     await supabaseAdmin.from("analises_futebol_cache").upsert(
       novos.map((b) => ({ chave: CHAVE(b.id), resposta: b as unknown as Json, atualizado_em: new Date().toISOString() })),
-      { onConflict: "chave", ignoreDuplicates: true },
+      { onConflict: "chave" },
     ).then(({ error }) => { if (error) console.error("Boxscores NBA", error.message); });
   }
   return partidas.flatMap((p) => memoria.get(p.id) ?? []);
@@ -314,4 +315,28 @@ export async function desfalquesCalcNBA(casaId: string, foraId: string, hora: st
   };
   const [casa, fora] = await Promise.all([lado(casaId, pc), lado(foraId, pf)]);
   return { casa, fora, disponivel: true };
+}
+
+const cacheNotas = new Map<string, { expira: number; valor: Promise<{ lista: import("./nba-notas").NotaJogadorNBA[] } | { erro: string }> }>();
+
+/** "⭐ Nota dos jogadores": nota da partida (Game Score) dos jogadores dos jogos do dia ainda por começar (15 min em memória). */
+export function notasDoDiaNBA(data: string) {
+  const c = cacheNotas.get(data);
+  if (c && c.expira > Date.now()) return c.valor;
+  const valor = (async () => {
+    const { notasJogadoresNBA } = await import("./nba-notas");
+    const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
+    if (!jogos.length) return { erro: "Nenhum jogo desta data ainda por começar." };
+    const lista = (await emLotes(jogos, 2, async (j) => {
+      const { r, d } = await dadosJogoNBA(j);
+      if ("erro" in r || !d) return [];
+      const duvidas = new Set(d.desfalques.filter((x) => !x.confirmado).map((x) => x.id));
+      const fora = new Set(d.desfalques.filter((x) => x.confirmado).map((x) => x.id));
+      return notasJogadoresNBA({ id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, d.jogadores.filter((x) => !fora.has(x.id)), duvidas);
+    })).flat();
+    return { lista };
+  })();
+  cacheNotas.set(data, { expira: Date.now() + 15 * 60_000, valor });
+  valor.catch(() => cacheNotas.delete(data));
+  return valor;
 }

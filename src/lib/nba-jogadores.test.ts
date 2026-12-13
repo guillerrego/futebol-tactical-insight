@@ -23,7 +23,7 @@ const linha = (jogo: string, pts: number, extra: Partial<LinhaJogadorNBA> = {}):
 describe("boxscore da ESPN", () => {
   it("lê minutos, pontos, rebotes, assistências e cestas de 3, sem quem não jogou", () => {
     const b = compactarBoxscoreNBA(summary, "99", "2026-11-20T00:00:00Z");
-    expect(b.times["1"]).toEqual([{ id: "10", nome: "Jalen Johnson", linha: { jogo: "99", hora: "2026-11-20T00:00:00Z", min: 34, pts: 18, reb: 11, ast: 9, tres: 2 } }]);
+    expect(b.times["1"]).toEqual([{ id: "10", nome: "Jalen Johnson", linha: { jogo: "99", hora: "2026-11-20T00:00:00Z", min: 34, pts: 18, reb: 11, ast: 9, tres: 2, nota: 16.4 } }]);
     expect(b.times["2"]).toEqual([]);
   });
   it("aguenta resposta vazia ou inesperada", () => {

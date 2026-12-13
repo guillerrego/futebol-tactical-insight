@@ -1,8 +1,22 @@
 // Mercados de jogadores da NBA calculados com as estatísticas da temporada (boxscores da ESPN).
 // Regras puras, sem rede: o servidor junta os dados e estas funções calculam as chances.
 
-export type LinhaJogadorNBA = { jogo: string; hora: string; min: number; pts: number; reb: number; ast: number; tres: number };
-export type BoxscoreCompactoNBA = { id: string; hora: string; times: Record<string, { id: string; nome: string; linha: LinhaJogadorNBA }[]>; nomes?: Record<string, string> };
+export type LinhaJogadorNBA = { jogo: string; hora: string; min: number; pts: number; reb: number; ast: number; tres: number;
+  /** Nota da partida (Game Score de John Hollinger); só em boxscores guardados a partir de 12/12/2026 (v 2). */
+  nota?: number };
+/** `v: 2` = já tem a nota de cada jogador; os mais antigos são buscados de novo na ESPN. */
+export type BoxscoreCompactoNBA = { id: string; hora: string; times: Record<string, { id: string; nome: string; linha: LinhaJogadorNBA }[]>; nomes?: Record<string, string>; v?: number };
+export const VERSAO_BOX_NBA = 2;
+
+/**
+ * Game Score (John Hollinger): PTS + 0,4×cestas − 0,7×arremessos − 0,4×(lances livres tentados − convertidos)
+ * + 0,7×rebote ofensivo + 0,3×rebote defensivo + roubos + 0,7×assistências + 0,7×tocos − 0,4×faltas − erros.
+ * ~10 = jogo médio, 20 = muito bom, 30+ = atuação de estrela.
+ */
+export function gameScoreNBA(s: { pts: number; fgm: number; fga: number; ftm: number; fta: number; oreb: number; dreb: number; stl: number; ast: number; blk: number; pf: number; tov: number }) {
+  const g = s.pts + 0.4 * s.fgm - 0.7 * s.fga - 0.4 * (s.fta - s.ftm) + 0.7 * s.oreb + 0.3 * s.dreb + s.stl + 0.7 * s.ast + 0.7 * s.blk - 0.4 * s.pf - s.tov;
+  return Math.round(g * 10) / 10;
+}
 export type JogadorTemporadaNBA = { id: string; nome: string; timeId: string; time: string; jogos: LinhaJogadorNBA[] };
 export type DesfalqueJogadorNBA = { id: string; confirmado: boolean };
 
@@ -77,7 +91,7 @@ const numero = (v: string | undefined) => { const n = Number.parseFloat(v ?? "")
 
 type SummaryESPN = { boxscore?: { players?: { team?: { id?: string; displayName?: string }; statistics?: { names?: string[]; athletes?: { athlete?: { id?: string; displayName?: string }; didNotPlay?: boolean; stats?: string[] }[] }[] }[] } };
 
-/** Extrai do boxscore da ESPN só o que o cálculo usa (minutos, pontos, rebotes, assistências e cestas de 3). */
+/** Extrai do boxscore da ESPN só o que o cálculo usa (minutos, pontos, rebotes, assistências, cestas de 3 e a nota da partida). */
 export function compactarBoxscoreNBA(j: unknown, id: string, hora: string): BoxscoreCompactoNBA {
   const times: BoxscoreCompactoNBA["times"] = {};
   const nomes: Record<string, string> = {};
@@ -90,19 +104,26 @@ export function compactarBoxscoreNBA(j: unknown, id: string, hora: string): Boxs
       const n = s.names ?? [];
       const i = (k: string) => n.indexOf(k);
       const [iMin, iPts, iReb, iAst, i3] = [i("MIN"), i("PTS"), i("REB"), i("AST"), i("3PT")];
+      const [iFg, iFt, iOreb, iDreb, iStl, iBlk, iTo, iPf] = [i("FG"), i("FT"), i("OREB"), i("DREB"), i("STL"), i("BLK"), i("TO"), i("PF")];
       if (iMin < 0 || iPts < 0) continue;
       for (const a of s.athletes ?? []) {
         const min = numero(a.stats?.[iMin]);
         if (a.didNotPlay || !a.athlete?.id || min <= 0) continue;
+        const st = (k: number) => (k >= 0 ? numero(a.stats?.[k]) : 0);
+        const par = (k: number) => { const [x, y] = (k >= 0 ? a.stats?.[k] ?? "" : "").split("-"); return [numero(x), numero(y)] as const; };
+        const [fgm, fga] = par(iFg), [ftm, fta] = par(iFt);
+        const pts = numero(a.stats?.[iPts]), ast = st(iAst);
+        const temNota = iFg >= 0 && iFt >= 0 && iOreb >= 0 && iDreb >= 0 && iTo >= 0;
         lista.push({ id: a.athlete.id, nome: a.athlete.displayName ?? "Jogador", linha: {
-          jogo: id, hora, min, pts: numero(a.stats?.[iPts]), reb: iReb >= 0 ? numero(a.stats?.[iReb]) : 0,
-          ast: iAst >= 0 ? numero(a.stats?.[iAst]) : 0, tres: i3 >= 0 ? numero(a.stats?.[i3]?.split("-")[0]) : 0,
+          jogo: id, hora, min, pts, reb: iReb >= 0 ? numero(a.stats?.[iReb]) : 0,
+          ast, tres: i3 >= 0 ? numero(a.stats?.[i3]?.split("-")[0]) : 0,
+          ...(temNota ? { nota: gameScoreNBA({ pts, fgm, fga, ftm, fta, oreb: st(iOreb), dreb: st(iDreb), stl: st(iStl), ast, blk: st(iBlk), pf: st(iPf), tov: st(iTo) }) } : {}),
         } });
       }
     }
     times[timeId] = lista;
   }
-  return { id, hora, times, ...(Object.keys(nomes).length ? { nomes } : {}) };
+  return { id, hora, times, ...(Object.keys(nomes).length ? { nomes } : {}), v: VERSAO_BOX_NBA };
 }
 
 /** Junta os jogos da temporada de um time por jogador (do jogo mais recente para o mais antigo). */
