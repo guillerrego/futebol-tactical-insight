@@ -22,8 +22,12 @@ export type LinhaPontosNBA = { tipo: "time" | "total"; lado: "mais" | "menos"; l
 export type PernaCombinadaNBA =
   | { tipo: "jogador"; jogadorId: string; jogador: string; time: string; estat: EstatNBA; linha: number; nome: string; prob: number; odd: number; oddEstimada: true }
   | { tipo: "time" | "total"; lado?: "mais" | "menos"; timeId?: string; time?: string; linha: number; nome: string; prob: number; odd: number; oddEstimada: false };
-export type ParCombinadoNBA = { eventoId: string; hora: string; jogo: string; pernas: PernaCombinadaNBA[]; conjunta: number; independente: number; amostra: number; odd: number };
-export type MultiplaCombinadaNBA = { data: string; criadaEm: string; pares: ParCombinadoNBA[]; chance: number; chanceIndependente: number; odd: number };
+export type ParCombinadoNBA = { eventoId: string; hora: string; jogo: string; pernas: PernaCombinadaNBA[]; conjunta: number; independente: number; amostra: number; odd: number;
+  /** "calculadora" = chance dos pontos vem da calculadora (ritmo, ataque × defesa e desfalques); desde 12/12/2026. */
+  fonte?: "calculadora" };
+export type MultiplaCombinadaNBA = { data: string; criadaEm: string; pares: ParCombinadoNBA[]; chance: number; chanceIndependente: number; odd: number; fonte?: "calculadora" };
+/** Correlação jogador × pontos medida nos jogos reais, aplicada à chance da calculadora (entre −10% e +15%). */
+export const CORRELACAO_MIN_NBA = 0.9, CORRELACAO_MAX_NBA = 1.15;
 
 const duas = (n: number) => Math.round(n * 100) / 100;
 const totalDoTime = (b: BoxscoreCompactoNBA, timeId: string) => (b.times[timeId] ?? []).reduce((a, p) => a + p.linha.pts, 0);
@@ -65,13 +69,23 @@ export function melhorParNBA(
   jogo: { id: string; hora: string; casa: string; fora: string },
   candidatos: { m: MercadoJogadorNBA; j: JogadorTemporadaNBA; minRecentes: number; ctx: ContextoTimeNBA | undefined }[],
   linhasPorTime: Record<string, LinhaPontosNBA[] | undefined>, linhasTotal: LinhaPontosNBA[], box: Map<string, BoxscoreCompactoNBA>,
+  /** Chance da perna de pontos pela calculadora (pedido do usuário); sem ela, a frequência real nos jogos. */
+  chanceCalc?: (pontos: LinhaPontosNBA, timeId: string) => number | null,
 ): ParCombinadoNBA | null {
   let melhor: ParCombinadoNBA | null = null;
   for (const c of candidatos) {
     if (c.m.duvida) continue;
     for (const pontos of [...(linhasPorTime[c.j.timeId] ?? []), ...linhasTotal]) {
-      const r = chanceParNBA(c.m, c.j, c.minRecentes, c.ctx, box, pontos);
-      if (r.pontos < MIN_PERNA_PONTOS_NBA || r.amostra < 8) continue;
+      const r0 = chanceParNBA(c.m, c.j, c.minRecentes, c.ctx, box, pontos);
+      if (r0.amostra < 8) continue;
+      const calc = chanceCalc?.(pontos, c.j.timeId) ?? null;
+      // Com a calculadora: chance dos pontos = a dela; conjunta = jogador × pontos × correlação real do par.
+      const r = calc === null ? r0 : (() => {
+        const corr = r0.independente > 0 ? Math.min(CORRELACAO_MAX_NBA, Math.max(CORRELACAO_MIN_NBA, r0.conjunta / r0.independente)) : 1;
+        const independente = Math.round(r0.jogador * calc) / 100;
+        return { ...r0, pontos: calc, independente, conjunta: Math.round(Math.min(r0.jogador, calc, independente * corr) * 10) / 10 };
+      })();
+      if (r.pontos < MIN_PERNA_PONTOS_NBA) continue;
       const oddJog = oddEstimadaNBA(c.m.prob);
       const pernas: PernaCombinadaNBA[] = [
         { tipo: "jogador", jogadorId: c.m.jogadorId, jogador: c.m.jogador, time: c.m.time, estat: c.m.estat, linha: c.m.linha, nome: `${c.m.jogador}: ${c.m.nome}`, prob: r.jogador, odd: oddJog, oddEstimada: true },
@@ -79,7 +93,8 @@ export function melhorParNBA(
           ? { tipo: "time", lado: pontos.lado, timeId: c.j.timeId, time: c.j.time, linha: pontos.linha, nome: `${c.j.time}: ${pontos.lado} de ${pontos.linha} pontos`, prob: r.pontos, odd: pontos.odd, oddEstimada: false }
           : { tipo: "total", lado: pontos.lado, linha: pontos.linha, nome: `Total do jogo: ${pontos.lado} de ${pontos.linha} pontos`, prob: r.pontos, odd: pontos.odd, oddEstimada: false },
       ];
-      const par: ParCombinadoNBA = { eventoId: jogo.id, hora: jogo.hora, jogo: `${jogo.fora} @ ${jogo.casa}`, pernas, conjunta: r.conjunta, independente: r.independente, amostra: r.amostra, odd: duas(oddJog * pontos.odd) };
+      const par: ParCombinadoNBA = { eventoId: jogo.id, hora: jogo.hora, jogo: `${jogo.fora} @ ${jogo.casa}`, pernas, conjunta: r.conjunta, independente: r.independente, amostra: r.amostra, odd: duas(oddJog * pontos.odd),
+        ...(calc !== null ? { fonte: "calculadora" as const } : {}) };
       if (!melhor || par.conjunta > melhor.conjunta || (par.conjunta === melhor.conjunta && par.odd > melhor.odd)) melhor = par;
     }
   }
@@ -97,6 +112,7 @@ export function montarCombinadaNBA(pares: ParCombinadoNBA[], data: string, agora
     chance: Math.round(escolhidos.reduce((c, p) => c * p.conjunta / 100, 1) * 1000) / 10,
     chanceIndependente: Math.round(escolhidos.reduce((c, p) => c * p.independente / 100, 1) * 1000) / 10,
     odd: duas(escolhidos.reduce((o, p) => o * p.odd, 1)),
+    ...(escolhidos.length && escolhidos.every((p) => p.fonte === "calculadora") ? { fonte: "calculadora" as const } : {}),
   };
 }
 

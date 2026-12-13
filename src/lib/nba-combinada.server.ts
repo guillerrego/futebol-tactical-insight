@@ -20,19 +20,36 @@ export async function combinadaDoDia(data: string, somenteGuardada: boolean): Pr
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const lerSalva = async () => (await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", CHAVE(data)).maybeSingle()).data?.resposta as unknown as MultiplaCombinadaNBA | undefined;
   const salva = await lerSalva();
-  if (salva) return { multipla: salva };
+  // Pontos pela calculadora e só os melhores jogadores (pedido do usuário em 12/12/2026): a de hoje montada do jeito
+  // antigo é refeita enquanto nenhum jogo dela começou.
+  const refazer = !!salva && salva.fonte !== "calculadora" && salva.pares.every((p) => Date.parse(p.hora) > Date.now());
+  if (salva && (!refazer || somenteGuardada)) return { multipla: salva };
   if (somenteGuardada) return { nenhuma: true };
 
   const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
   if (!jogos.length) return { erro: "Nenhum jogo desta data ainda por começar." };
   const linhas99 = await carregarTotaisNBA99();
   if ("erro" in linhas99) return { erro: "Não foi possível ler as linhas da 99play agora." };
+  const { pontuacaoTimesNBA } = await import("./nba.server");
+  const { projecaoJogoNBA, chanceMaisNBA } = await import("./nba-pontuacao");
+  const { desfalquesCalcNBA } = await import("./nba-jogadores.server");
+  const timesCalc = await pontuacaoTimesNBA().catch(() => []);
 
   const pares = (await emLotes(jogos, 2, async (j): Promise<ParCombinadoNBA | null> => {
     const t = linhas99.totais.find((o) => (mesmoTime(o.casa, j.casa) && mesmoTime(o.fora, j.fora)) || (mesmoTime(o.casa, j.fora) && mesmoTime(o.fora, j.casa)));
     if (!t) return null;
     const { r, d } = await dadosJogoNBA(j);
     if ("erro" in r || !d) return null;
+    // Calculadora do jogo (ritmo, ataque × defesa, desfalques) para a chance da perna de pontos.
+    const tc = timesCalc.find((x) => x.id === j.casaId), tf = timesCalc.find((x) => x.id === j.foraId);
+    const des = await Promise.race([desfalquesCalcNBA(j.casaId, j.foraId, j.hora), new Promise<null>((ok) => setTimeout(() => ok(null), 20_000))]).catch(() => null);
+    const proj = tc && tf ? projecaoJogoNBA(tc, tf, timesCalc, undefined, undefined, undefined, des ? { casa: des.casa.perda, fora: des.fora.perda } : undefined) : null;
+    const chanceCalc = proj ? (pontos: LinhaPontosNBA, timeId: string) => {
+      const [esperado, desvio] = pontos.tipo === "total" ? [proj.total, proj.desvio] : timeId === j.casaId ? [proj.casa.pontos, proj.casa.desvio] : timeId === j.foraId ? [proj.fora.pontos, proj.fora.desvio] : [NaN, NaN];
+      if (!Number.isFinite(esperado)) return null;
+      const mais = chanceMaisNBA(esperado, desvio, pontos.linha);
+      return pontos.lado === "mais" ? mais : Math.round((100 - mais) * 10) / 10;
+    } : undefined;
     // As linhas principais da 99play ficam perto de 50%; para a perna de pontos chegar a 70%, valem também
     // as alternativas: "mais de" até 15 pontos abaixo da principal e "menos de" até 15 acima (sem linha inteira).
     // A chance conjunta medida nos jogos reais decide se o par com "menos de" vale a pena.
@@ -49,9 +66,12 @@ export async function combinadaDoDia(data: string, somenteGuardada: boolean): Pr
       if (id) porTime[id] = linhas(lt.linha, lt.mais, lt.menos, lt.variacoes).map((x) => ({ tipo: "time" as const, ...x }));
     }
     const totais: LinhaPontosNBA[] = linhas(t.linha, t.mais, t.menos, t.variacoes).map((x) => ({ tipo: "total" as const, ...x }));
-    // Jogadores a partir de 70%: a linha mais alta com 80%+ e também a mais alta com 70%+ (odd maior).
-    const de70 = mercadosJogadoresNBA(d.jogadores, d.desfalques, d.ultimos, d.contexto, LIMITE_JOGADOR_COMBINADA_NBA);
-    const mercados = [...new Map([...r.mercados, ...de70].map((m) => [`${m.jogadorId}:${m.estat}:${m.linha}`, m])).values()];
+    // Só os melhores jogadores (pedido do usuário): os 6 de maior chance com 80%+, sem dúvida, um mercado cada
+    // (o de maior chance). Sem nenhum de 80%, os de 70%+.
+    const base = r.mercados.length ? r.mercados : mercadosJogadoresNBA(d.jogadores, d.desfalques, d.ultimos, d.contexto, LIMITE_JOGADOR_COMBINADA_NBA);
+    const porJogador = new Map<string, (typeof base)[number]>();
+    for (const m of base.filter((x) => !x.duvida).sort((a, b) => b.prob - a.prob || b.linha - a.linha)) if (!porJogador.has(m.jogadorId)) porJogador.set(m.jogadorId, m);
+    const mercados = [...porJogador.values()].slice(0, 6);
     const candidatos = mercados.flatMap((m) => {
       const jog = d.jogadores.find((x) => x.id === m.jogadorId);
       if (!jog) return [];
@@ -60,14 +80,14 @@ export async function combinadaDoDia(data: string, somenteGuardada: boolean): Pr
       if (!rec.length) return [];
       return [{ m, j: jog, minRecentes: rec.reduce((s, l) => s + l.min, 0) / rec.length, ctx: d.contexto[jog.timeId] }];
     });
-    return melhorParNBA({ id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, candidatos, porTime, totais, d.box);
+    return melhorParNBA({ id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, candidatos, porTime, totais, d.box, chanceCalc);
   })).filter((p): p is ParCombinadoNBA => p !== null);
 
   const multipla = montarCombinadaNBA(pares, data);
   if (multipla.pares.length < 2) return { erro: "Não há pares jogador + pontos com chance suficiente em 2 jogos ou mais nesta data." };
   const { error } = await supabaseAdmin.from("analises_futebol_cache").upsert(
     { chave: CHAVE(data), resposta: multipla as unknown as Json, atualizado_em: new Date().toISOString() },
-    { onConflict: "chave", ignoreDuplicates: true },
+    { onConflict: "chave", ignoreDuplicates: !refazer },
   );
   if (error) console.error("Múltipla combinada NBA", error.message);
   return { multipla: (await lerSalva()) ?? multipla };

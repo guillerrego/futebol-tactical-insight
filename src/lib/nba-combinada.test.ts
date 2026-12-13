@@ -69,3 +69,19 @@ describe("melhor par e múltipla combinada", () => {
     expect(conferirCombinadaNBA(m, new Map([["1", boxes[1]!]])).ok).toBe(false); // jogo ruim: 18 pontos
   });
 });
+
+describe("combinada com a calculadora", () => {
+  const jogo = { id: "J1", hora: new Date(Date.now() + 3600_000).toISOString(), casa: "Hawks", fora: "Nets" };
+  it("usa a chance da calculadora na perna de pontos e descarta abaixo de 70%", () => {
+    const linhasTime = { "1": [{ tipo: "time" as const, lado: "mais" as const, linha: 110.5, odd: 1.85 }] };
+    const total = [{ tipo: "total" as const, lado: "mais" as const, linha: 200.5, odd: 1.3 }];
+    // A calculadora dá 80% para o time e 60% para o total: o total (que nos jogos batia sempre) sai.
+    const par = melhorParNBA(jogo, [{ m: merc(18, 92), j: astro, minRecentes: 34, ctx: undefined }], linhasTime, total, box,
+      (p) => (p.tipo === "time" ? 80 : 60));
+    expect(par?.fonte).toBe("calculadora");
+    expect(par?.pernas[1]?.tipo).toBe("time");
+    expect(par?.pernas[1]?.prob).toBe(80);
+    expect(par!.conjunta).toBeLessThanOrEqual(80);
+    expect(melhorParNBA(jogo, [{ m: merc(18, 92), j: astro, minRecentes: 34, ctx: undefined }], linhasTime, total, box, () => 65)).toBeNull();
+  });
+});
