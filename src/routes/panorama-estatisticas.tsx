@@ -13,6 +13,7 @@ export const Route = createFileRoute("/panorama-estatisticas")({
 });
 
 const num = (n: number) => String(n).replace(".", ",");
+const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const pct = (n: number | null) => (n === null ? "—" : `${num(n)}%`);
 const diaBR = (d: string) => { const t = new Date(`${d}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); };
 type Item = { chance: number; resultado: "ganhou" | "perdeu" | "anulada" | null };
@@ -57,12 +58,17 @@ function Conteudo() {
       <h2 className="font-semibold text-foreground">Dia a dia</h2>
       <div className="mt-2 space-y-2">{q.data.dias.map((d) => { const s = resumo("dia", d.itens); return (
         <details key={d.data} className="rounded-lg border border-border">
-          <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-2 text-sm"><span className="font-medium text-foreground">{diaBR(d.data)} <span className="text-xs text-muted-foreground">· {d.itens.length} palpites</span></span>
+          <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-2 text-sm"><span className="font-medium text-foreground">{diaBR(d.data)} <span className="text-xs text-muted-foreground">· {new Set(d.itens.map((x) => x.fixture)).size} jogos, {d.itens.length} palpites</span></span>
             <span className="text-foreground">{s.resolvidos ? `${s.acertos}/${s.resolvidos} acertos` : "Aguardando"}</span></summary>
-          <ul className="divide-y divide-border border-t border-border">{d.itens.map((x) => <li key={`${x.fixture}-${x.mercado}`} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-sm">
-            <div className="min-w-0"><p className="text-foreground"><strong>{x.mercado}</strong> <span className="text-[11px] text-muted-foreground">· {tipoMercado(x.mercado)}</span></p><p className="text-xs text-muted-foreground">{x.jogo}</p></div>
-            <span className="flex items-center gap-2"><Prob prob={Math.round(x.chance)} /><span className={x.resultado === "ganhou" ? "font-semibold text-primary" : x.resultado === "perdeu" ? "font-semibold text-destructive" : "text-xs text-muted-foreground"}>{x.resultado === "ganhou" ? "✓" : x.resultado === "perdeu" ? "✗" : x.resultado === "anulada" ? "anulada" : "aguardando"}</span></span>
-          </li>)}</ul>
+          <div className="space-y-2 border-t border-border p-2">{[...d.itens.reduce((m, x) => m.set(x.fixture, [...(m.get(x.fixture) ?? []), x]), new Map<number, typeof d.itens>())].map(([fx, xs]) => { const sj = resumo("jogo", xs); return (
+            <div key={fx} className="rounded-lg border border-border">
+              <p className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-2 py-1.5 text-sm"><strong className="text-foreground">{xs[0]!.jogo}</strong>
+                <span className="text-xs text-muted-foreground">{hora(xs[0]!.hora)} · {sj.resolvidos ? `${sj.acertos}/${sj.resolvidos} acertos` : "aguardando"}</span></p>
+              <ul className="divide-y divide-border">{xs.map((x) => <li key={x.mercado} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-sm">
+                <p className="min-w-0 text-foreground"><strong>{x.mercado}</strong> <span className="text-[11px] text-muted-foreground">· {tipoMercado(x.mercado)}</span></p>
+                <span className="flex items-center gap-2"><Prob prob={Math.round(x.chance)} /><span className={x.resultado === "ganhou" ? "font-semibold text-primary" : x.resultado === "perdeu" ? "font-semibold text-destructive" : "text-xs text-muted-foreground"}>{x.resultado === "ganhou" ? "✓" : x.resultado === "perdeu" ? "✗" : x.resultado === "anulada" ? "anulada" : "aguardando"}</span></span>
+              </li>)}</ul>
+            </div>); })}</div>
         </details>); })}</div>
     </section>
   </div>;
