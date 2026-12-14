@@ -20,3 +20,17 @@ describe("múltipla do panorama NBA", () => {
     expect(multiplaPanoramaNBA([{ nome: "x", prob: 90, odd: 1.05, grupo: "a" }, { nome: "y", prob: 90, odd: 1.05, grupo: "b" }, { nome: "z", prob: 90, odd: 1.05, grupo: "c" }])).toBeNull();
   });
 });
+
+describe("odd de fechamento NBA", () => {
+  it("acha total, time, vencedor e handicap", async () => {
+    const { oddMercadoNBA99 } = await import("./panorama-nba");
+    const t = { eventoId: 1, casa: "Lakers", fora: "Celtics", linha: 224.5, mais: 1.9, menos: 1.9, variacoes: [{ linha: 218.5, mais: 1.4, menos: 2.8 }],
+      times: [{ nome: "Lakers", linha: 112.5, mais: 1.85, menos: 1.95 }], vencedor: { Lakers: 1.7, Celtics: 2.2 }, handicaps: [{ nome: "Lakers", linha: -3.5, odd: 1.9 }] };
+    const igual = (a: string, b: string) => a.includes(b) || b.includes(a);
+    expect(oddMercadoNBA99(t, "Los Angeles Lakers", "Boston Celtics", "Mais de 218.5 pontos", igual)).toBe(1.4);
+    expect(oddMercadoNBA99(t, "", "", "Los Angeles Lakers: Menos de 112.5 pontos", igual)).toBe(1.95);
+    expect(oddMercadoNBA99(t, "", "", "Vitória Boston Celtics", igual)).toBe(2.2);
+    expect(oddMercadoNBA99(t, "", "", "Handicap Los Angeles Lakers -3.5", igual)).toBe(1.9);
+    expect(oddMercadoNBA99(t, "", "", "LeBron · 20+ pontos", igual)).toBeUndefined();
+  });
+});

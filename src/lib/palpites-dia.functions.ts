@@ -914,7 +914,7 @@ export type ItemPanorama = { fixture: number; jogo: string; hora: string; mercad
   odd?: number; oddEstimada?: boolean };
 export async function carregarHistoricoPanorama(): Promise<{ dias: { data: string; itens: ItemPanorama[] }[] }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const CHAVE = "pan-historico-v4";
+  const CHAVE = "pan-historico-v5";
   const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
   if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: ItemPanorama[] }[] };
   type Guardado = { fixture: number; jogo: string; hora: string; palpites: { mercado: string; chance: number; odd?: number; oddEstimada?: boolean }[]; evento99?: number };
@@ -953,6 +953,18 @@ export async function carregarHistoricoPanorama(): Promise<{ dias: { data: strin
     } catch (e) { console.error("99play no panorama", e); }
   }
   const ev99 = new Map(lista.filter((g) => g.evento99).map((g) => [g.fixture, g.evento99!]));
+  // Panoramas sem odd guardada: odd de fechamento da 99play (`fecha99:{fixture}`), quando o app guardou.
+  const semOdd = lista.filter((g) => g.palpites.some((p) => !p.odd));
+  for (let k = 0; k < semOdd.length; k += 200) {
+    const parte = semOdd.slice(k, k + 200);
+    const { data: fx } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", parte.map((g) => `fecha99:${g.fixture}`));
+    const { oddDoMercado99 } = await import("./odds-99play");
+    for (const g of parte) {
+      const f = fx?.find((r) => r.chave === `fecha99:${g.fixture}`)?.resposta as unknown as { casa?: string; fora?: string; odds?: import("./odds-99play").Odd99 } | undefined;
+      const [casa = f?.casa ?? "", fora = f?.fora ?? ""] = g.jogo.split(" × ");
+      if (f?.odds) g.palpites = g.palpites.map((p) => { if (p.odd) return p; const odd = oddDoMercado99(f.odds!, casa, fora, p.mercado); return odd ? { ...p, odd } : p; });
+    }
+  }
   const extra = new Map(lista.flatMap((g) => g.palpites.map((p) => [`${g.fixture}|${p.mercado}`, p] as const)));
   const conf = await conferir(lista.flatMap((g) => g.palpites.map((p) => ({ tipo: "simples" as const, odd: 0, chance: p.chance,
     pernas: [{ esporte: "futebol" as const, fixture: g.fixture, jogo: g.jogo, hora: g.hora, mercado: p.mercado, chance: p.chance, odd: 0, ev: 0 }] }))), supabaseAdmin);
@@ -973,7 +985,7 @@ export const historicoPanorama = createServerFn({ method: "GET" })
 /** Histórico do "🧠 Panorama da partida" da NBA (`pannba:{eventoId}`), conferido pelo boxscore final. 5 minutos de cache. */
 export async function carregarHistoricoPanoramaNBA(): Promise<{ dias: { data: string; itens: ItemPanorama[] }[] }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const CHAVE = "pannba-historico-v4";
+  const CHAVE = "pannba-historico-v5";
   const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
   if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: ItemPanorama[] }[] };
   type Guardado = { fixture: number; jogo: string; hora: string; palpites: { mercado: string; chance: number; odd?: number; oddEstimada?: boolean }[]; evento99?: number };
@@ -995,6 +1007,25 @@ export async function carregarHistoricoPanoramaNBA(): Promise<{ dias: { data: st
     } catch (e) { console.error("99play no panorama NBA", e); }
   }
   const ev99 = new Map(lista.filter((g) => g.evento99).map((g) => [g.fixture, g.evento99!]));
+  // Panoramas sem odd guardada: linhas de fechamento da 99play (`fecha99-nba:{espnId}`); jogador com odd estimada pela chance.
+  const semOdd = lista.filter((g) => g.palpites.some((p) => !p.odd));
+  if (semOdd.length) {
+    const [{ oddMercadoNBA99 }, { mesmoTime }, { oddEstimadaNBA }] = await Promise.all([import("./panorama-nba"), import("./odds-99play"), import("./nba-multipla")]);
+    for (let k = 0; k < semOdd.length; k += 200) {
+      const parte = semOdd.slice(k, k + 200);
+      const { data: fx } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", parte.map((g) => `fecha99-nba:${g.fixture}`));
+      for (const g of parte) {
+        const t = (fx?.find((r) => r.chave === `fecha99-nba:${g.fixture}`)?.resposta as unknown as { total?: import("./odds-99play-nba").TotalNBA99 } | undefined)?.total;
+        const [fora = "", casa = ""] = g.jogo.split(" @ ");
+        g.palpites = g.palpites.map((p) => {
+          if (p.odd) return p;
+          if (/ · \d+\+ /.test(p.mercado)) return { ...p, odd: oddEstimadaNBA(p.chance), oddEstimada: true };
+          const odd = t ? oddMercadoNBA99(t, casa, fora, p.mercado, mesmoTime) : undefined;
+          return odd ? { ...p, odd } : p;
+        });
+      }
+    }
+  }
   const extra = new Map(lista.flatMap((g) => g.palpites.map((p) => [`${g.fixture}|${p.mercado}`, p] as const)));
   const conf = await conferir(lista.flatMap((g) => g.palpites.map((p) => ({ tipo: "simples" as const, odd: 0, chance: p.chance,
     pernas: [{ esporte: "nba" as const, fixture: g.fixture, jogo: g.jogo, hora: g.hora, mercado: p.mercado, chance: p.chance, odd: 0, ev: 0 }] }))), supabaseAdmin);
