@@ -25,9 +25,9 @@ Em "Pontos": total esperado e pontos de cada time pela calculadora, a variação
 Em "Jogadores em destaque": os jogadores da lista com a função, a nota (último jogo, média dos últimos 5 e se está em alta ou em baixa) e o mercado de maior chance.
 Em "Quem deve vencer": a chance de vitória de cada time e, se houver na lista, o handicap (diferença de pontos) mais coerente.
 Em "O que pode mudar o jogo": sinais contrários e riscos (desfalques em dúvida, jogo seguido, variação alta).
-Em "Palpites mais coerentes": até 3 mercados SOMENTE da lista mercados, copiando o nome exatamente e a chance, os que mais combinam com o panorama. Não cite odds nem prometa acerto.`;
+Em "Palpites mais coerentes": se houver multiplaDoApp, liste EXATAMENTE as 3 pernas dela (nome copiado e chance), diga que juntas formam uma múltipla de odd total oddTotal e chance de acertar tudo chanceDeAcertarTudo, e explique em uma frase por que cada perna combina com o panorama (ou alerte se alguma não combina). Se multiplaDoApp for null, escolha até 3 mercados SOMENTE da lista mercados (nome copiado e chance) e avise que não houve combinação com odd total entre 1,85 e 2,00. Não cite outras odds nem prometa acerto.`;
 
-type Resposta = { texto: string; geradoEm: string; jogo: string; palpites?: { mercado: string; chance: number }[] };
+type Resposta = { texto: string; geradoEm: string; jogo: string; palpites?: { mercado: string; chance: number }[]; multipla?: import("./panorama-nba").MultiplaPanoramaNBA | null };
 
 export const panoramaNBAIA = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -57,18 +57,25 @@ export const panoramaNBAIA = createServerFn({ method: "POST" })
       const t = totais && "totais" in totais ? totais.totais.find((o) => (mesmoTime(o.casa, j.casa.nome) && mesmoTime(o.fora, j.fora.nome)) || (mesmoTime(o.casa, j.fora.nome) && mesmoTime(o.fora, j.casa.nome))) : undefined;
       // Mercados com nome que a conferência entende: totais pela calculadora (ou pelo modelo antigo), vitória e jogadores.
       const r1 = (n: number) => Math.round(n * 10) / 10;
-      const mercados: { nome: string; prob: number }[] = [];
+      // Cada mercado com a odd da 99play (jogadores: odd estimada pela chance) e o grupo (um por grupo na múltipla).
+      const mercados: import("./panorama-nba").MercadoPanoramaNBA[] = [];
       const pc = nba.chanceCasa(j) * 100;
-      mercados.push({ nome: `Vitória ${j.casa.nome}`, prob: r1(pc) }, { nome: `Vitória ${j.fora.nome}`, prob: r1(100 - pc) });
-      const linhaTotal = (l: number) => { const m = proj ? pont.chanceMaisNBA(proj.total, proj.desvio, l) : nba.chanceMais(j, l) * 100; mercados.push({ nome: `Mais de ${l} pontos`, prob: r1(m) }, { nome: `Menos de ${l} pontos`, prob: r1(100 - m) }); };
+      const oddVence = (nome: string) => Object.entries(t?.vencedor ?? {}).find(([n]) => mesmoTime(n, nome))?.[1];
+      const comOdd = (o: number | undefined) => (o && o > 1 ? { odd: o } : {});
+      mercados.push({ nome: `Vitória ${j.casa.nome}`, prob: r1(pc), grupo: "resultado", ...comOdd(oddVence(j.casa.nome)) },
+        { nome: `Vitória ${j.fora.nome}`, prob: r1(100 - pc), grupo: "resultado", ...comOdd(oddVence(j.fora.nome)) });
       if (t) {
-        for (const l of [t.linha, ...(t.variacoes ?? []).map((v) => v.linha)]) linhaTotal(l);
+        for (const v of [{ linha: t.linha, mais: t.mais, menos: t.menos }, ...(t.variacoes ?? [])]) {
+          const m = proj ? pont.chanceMaisNBA(proj.total, proj.desvio, v.linha) : nba.chanceMais(j, v.linha) * 100;
+          mercados.push({ nome: `Mais de ${v.linha} pontos`, prob: r1(m), grupo: "total", ...comOdd(v.mais) }, { nome: `Menos de ${v.linha} pontos`, prob: r1(100 - m), grupo: "total", ...comOdd(v.menos) });
+        }
         for (const lt of t.times ?? []) {
           const lado = mesmoTime(lt.nome, j.casa.nome) ? "casa" : mesmoTime(lt.nome, j.fora.nome) ? "fora" : null;
           if (!lado) continue;
-          for (const l of [lt.linha, ...(lt.variacoes ?? []).map((v) => v.linha)]) {
-            const m = proj ? pont.chanceMaisNBA(proj[lado].pontos, proj[lado].desvio, l) : nba.chanceMaisTime(j, lado, l) * 100;
-            mercados.push({ nome: `${j[lado].nome}: Mais de ${l} pontos`, prob: r1(m) }, { nome: `${j[lado].nome}: Menos de ${l} pontos`, prob: r1(100 - m) });
+          for (const v of [{ linha: lt.linha, mais: lt.mais, menos: lt.menos }, ...(lt.variacoes ?? [])]) {
+            const m = proj ? pont.chanceMaisNBA(proj[lado].pontos, proj[lado].desvio, v.linha) : nba.chanceMaisTime(j, lado, v.linha) * 100;
+            mercados.push({ nome: `${j[lado].nome}: Mais de ${v.linha} pontos`, prob: r1(m), grupo: `time:${lado}`, ...comOdd(v.mais) },
+              { nome: `${j[lado].nome}: Menos de ${v.linha} pontos`, prob: r1(100 - m), grupo: `time:${lado}`, ...comOdd(v.menos) });
           }
         }
       }
@@ -78,10 +85,13 @@ export const panoramaNBAIA = createServerFn({ method: "POST" })
         if (!lado || Number.isInteger(h.linha)) continue;
         const outro = lado === "casa" ? "fora" : "casa";
         const m = proj ? pont.chanceMaisNBA(proj[lado].pontos - proj[outro].pontos, nba.DESVIO_MARGEM, -h.linha) : nba.chanceHandicap(j, lado, h.linha) * 100;
-        mercados.push({ nome: `Handicap ${j[lado].nome} ${h.linha > 0 ? "+" : ""}${h.linha}`, prob: r1(m) });
+        mercados.push({ nome: `Handicap ${j[lado].nome} ${h.linha > 0 ? "+" : ""}${h.linha}`, prob: r1(m), grupo: "resultado", ...comOdd(h.odd) });
       }
       const jogadores = dados && !("erro" in dados.r) ? dados.r.mercados.filter((m) => !m.duvida).slice(0, 15) : [];
-      for (const m of jogadores) mercados.push({ nome: `${m.jogador} · ${m.nome}`, prob: r1(m.prob) });
+      const { oddEstimadaNBA } = await import("./nba-multipla");
+      for (const m of jogadores) mercados.push({ nome: `${m.jogador} · ${m.nome}`, prob: r1(m.prob), grupo: `jogador:${m.jogadorId}`, odd: oddEstimadaNBA(m.prob), oddEstimada: true });
+      const { multiplaPanoramaNBA } = await import("./panorama-nba");
+      const multipla = multiplaPanoramaNBA(mercados);
       const notas = dados?.d ? notasJogadoresNBA({ id: j.id, hora: j.hora, casa: j.casa.nome, fora: j.fora.nome }, dados.d.jogadores, new Set()).slice(0, 10) : [];
       const contexto = {
         jogo: { casa: j.casa.nome, fora: j.fora.nome, hora: j.hora },
@@ -96,7 +106,8 @@ export const panoramaNBAIA = createServerFn({ method: "POST" })
         jogadores: jogadores.map((m) => ({ jogador: m.jogador, time: m.time, funcao: m.funcao && `${m.funcao.posicao ?? ""} ${m.funcao.rotulo}`.trim(), mercado: m.nome, chance: m.prob,
           nota: m.nota && { ultima: m.nota.ultima, media5: m.nota.media5, temporada: m.nota.temporada, tendencia: m.nota.tendencia } })),
         notasDosJogadores: notas.map((x) => ({ jogador: x.jogador, time: x.time, ultima: x.ultima, media5: x.media5, temporada: x.temporada, tendencia: x.tendencia })),
-        mercados: mercados.sort((a, b) => b.prob - a.prob).slice(0, 40),
+        mercados: mercados.sort((a, b) => b.prob - a.prob).slice(0, 40).map((m) => ({ nome: m.nome, prob: m.prob })),
+        multiplaDoApp: multipla ? { pernas: multipla.pernas.map((p) => ({ mercado: p.mercado, chance: p.chance })), oddTotal: multipla.odd, chanceDeAcertarTudo: multipla.chance } : null,
       };
       const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(contexto)));
       const chave = `panorama-nba:${data.eventoId}:${Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, "0")).join("").slice(0, 24)}`;
@@ -110,8 +121,9 @@ export const panoramaNBAIA = createServerFn({ method: "POST" })
       const texto = (await result.text).trim();
       if (!texto) return { erro: "A IA não devolveu o panorama. Tente de novo." };
       const { palpitesDoPanorama } = await import("./panorama-futebol");
-      const palpites = palpitesDoPanorama(texto, contexto.mercados);
-      const resposta: Resposta = { texto, geradoEm: new Date().toISOString(), jogo: `${j.fora.nome} @ ${j.casa.nome}`, palpites };
+      // Com a múltipla do app, os palpites são as 3 pernas dela; sem ela, os que a IA escolheu.
+      const palpites = multipla ? multipla.pernas.map((p) => ({ mercado: p.mercado, chance: p.chance })) : palpitesDoPanorama(texto, contexto.mercados);
+      const resposta: Resposta = { texto, geradoEm: new Date().toISOString(), jogo: `${j.fora.nome} @ ${j.casa.nome}`, palpites, multipla };
       const agora = new Date().toISOString();
       const linhas = [{ chave, resposta: resposta as unknown as Json, atualizado_em: agora }, { chave: ultima, resposta: resposta as unknown as Json, atualizado_em: agora }];
       // Estatísticas: palpites do último panorama feito antes do jogo (`pannba:{eventoId}`).

@@ -39,6 +39,12 @@ export function PanoramaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
         {resposta && <div className="rounded-xl border-2 border-primary/50 bg-card p-4" aria-label="Panorama da IA">
           <h2 className="font-display text-2xl text-foreground">{jogo ? `${jogo.fora.nome} @ ${jogo.casa.nome}` : resposta.jogo}</h2>
           <p className="text-xs text-muted-foreground">{jogo ? `${hora(jogo.hora)} · ` : ""}gerado às {hora(resposta.geradoEm)}</p>
+          {"multipla" in resposta && resposta.multipla && <div className="mt-3 rounded-lg border-2 border-primary bg-primary/10 p-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-primary">Múltipla do panorama · odd {String(resposta.multipla.odd.toFixed(2)).replace(".", ",")} · chance de acertar tudo {String(resposta.multipla.chance).replace(".", ",")}%</p>
+            <ul className="mt-1 space-y-0.5 text-sm text-foreground">{resposta.multipla.pernas.map((p) => <li key={p.mercado}>• <strong>{p.mercado}</strong> <span className="text-xs text-muted-foreground">· {String(p.chance).replace(".", ",")}% · odd {p.odd.toFixed(2).replace(".", ",")}{p.oddEstimada ? " (estimada)" : ""}</span></li>)}</ul>
+            <p className="mt-1 text-[11px] text-muted-foreground">Os 3 palpites juntos com odd total entre 1,85 e 2,00, na combinação de maior chance. Odd de jogador é estimada: confira na 99play. As pernas são do mesmo jogo, então podem andar juntas.</p>
+          </div>}
+          {"multipla" in resposta && !resposta.multipla && resposta.palpites && <p className="mt-3 text-xs text-muted-foreground">Não houve combinação de 3 palpites com odd total entre 1,85 e 2,00 neste jogo.</p>}
           <TextoPanorama texto={resposta.texto} />
           <p className="mt-4 text-[11px] text-muted-foreground">Panorama feito pela IA com os dados do app. É uma leitura, não uma certeza. Sem garantia de acerto.</p>
         </div>}
