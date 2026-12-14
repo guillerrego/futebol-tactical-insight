@@ -1045,3 +1045,46 @@ export async function carregarHistoricoPanoramaNBA(): Promise<{ dias: { data: st
 export const historicoPanoramaNBA = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(() => carregarHistoricoPanoramaNBA());
+
+/**
+ * Histórico do "🏆 As 8 mais favoráveis dos panoramas" (pedido do usuário em 14/12/2026), por esporte: lê `t8:{esporte}:{data}`
+ * (e, para dias antes da separação, o Top 8 misto `top8:{data}` filtrado pelo esporte) e confere como as Certeiras.
+ * 5 minutos de cache.
+ */
+export async function carregarHistoricoTop8(esporte: "futebol" | "nba") {
+  type Guardado = import("./panorama-top.functions").ItemTop;
+  type Item = Guardado & { resultado: ResultadoDia };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const CHAVE = `t8-historico-${esporte}-v1`;
+  const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
+  if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: Item[] }[] };
+  const [{ data: novos }, { data: antigos }] = await Promise.all([
+    supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", `t8:${esporte}:%`).order("chave", { ascending: false }).limit(120),
+    supabaseAdmin.from("analises_futebol_cache").select("chave, resposta, atualizado_em").like("chave", "top8:20%").order("chave", { ascending: false }).limit(60),
+  ]);
+  const porDia = new Map<string, Guardado[]>();
+  for (const r of novos ?? []) porDia.set(r.chave.slice(`t8:${esporte}:`.length), (r.resposta as unknown as { itens?: Guardado[] } | null)?.itens ?? []);
+  for (const r of antigos ?? []) {
+    const dia = r.chave.slice(5);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || porDia.has(dia)) continue;
+    // Top 8 misto (antes de 14/12/2026): só os do esporte e de jogos que começaram depois de a lista ser feita.
+    const feito = Date.parse(r.atualizado_em);
+    const itens = ((r.resposta as unknown as { itens?: Guardado[] } | null)?.itens ?? []).filter((x) => x.esporte === esporte && Date.parse(x.hora) > feito);
+    if (itens.length) porDia.set(dia, itens);
+  }
+  const dias: { data: string; itens: Item[] }[] = [];
+  for (const [dia, itens] of [...porDia].sort((a, b) => b[0].localeCompare(a[0]))) {
+    if (!itens.length) continue;
+    const conf = await conferir(itens.map((x) => ({ tipo: "simples" as const, odd: x.odd ?? 0, chance: x.chance,
+      pernas: [{ esporte: x.esporte, fixture: x.fixture, jogo: x.jogo, hora: x.hora, mercado: x.mercado, chance: x.chance, odd: x.odd ?? 0, ev: 0 }] })), supabaseAdmin);
+    dias.push({ data: dia, itens: itens.map((x, i) => ({ ...x, resultado: conf[i]?.resultado ?? null })) });
+  }
+  const out = { dias };
+  await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
+  return out;
+}
+
+export const historicoTop8 = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ esporte: z.enum(["futebol", "nba"]) }))
+  .handler(({ data }) => carregarHistoricoTop8(data.esporte));

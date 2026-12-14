@@ -22,6 +22,7 @@ import { Route as NbaAcertosRouteImport } from './routes/nba-acertos'
 import { Route as PanoramaRouteImport } from './routes/panorama'
 import { Route as PanoramaEstatisticasRouteImport } from './routes/panorama-estatisticas'
 import { Route as RepetidosEstatisticasRouteImport } from './routes/repetidos-estatisticas'
+import { Route as Top8EstatisticasRouteImport } from './routes/top8-estatisticas'
 import { Route as ApiAcertosRouteImport } from './routes/api/acertos'
 import { Route as ApiJogosRouteImport } from './routes/api/jogos'
 import { Route as ApiPublicJobsAtualizarJogosRouteImport } from './routes/api/public/jobs/atualizar-jogos'
@@ -92,6 +93,11 @@ const RepetidosEstatisticasRoute = RepetidosEstatisticasRouteImport.update({
   path: '/repetidos-estatisticas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Top8EstatisticasRoute = Top8EstatisticasRouteImport.update({
+  id: '/top8-estatisticas',
+  path: '/top8-estatisticas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAcertosRoute = ApiAcertosRouteImport.update({
   id: '/api/acertos',
   path: '/api/acertos',
@@ -128,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/panorama': typeof PanoramaRoute
   '/panorama-estatisticas': typeof PanoramaEstatisticasRoute
   '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
+  '/top8-estatisticas': typeof Top8EstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
@@ -147,6 +154,7 @@ export interface FileRoutesByTo {
   '/panorama': typeof PanoramaRoute
   '/panorama-estatisticas': typeof PanoramaEstatisticasRoute
   '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
+  '/top8-estatisticas': typeof Top8EstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   '/panorama': typeof PanoramaRoute
   '/panorama-estatisticas': typeof PanoramaEstatisticasRoute
   '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
+  '/top8-estatisticas': typeof Top8EstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
@@ -188,6 +197,7 @@ export interface FileRouteTypes {
     | '/panorama'
     | '/panorama-estatisticas'
     | '/repetidos-estatisticas'
+    | '/top8-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/panorama'
     | '/panorama-estatisticas'
     | '/repetidos-estatisticas'
+    | '/top8-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/panorama'
     | '/panorama-estatisticas'
     | '/repetidos-estatisticas'
+    | '/top8-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
@@ -246,6 +258,7 @@ export interface RootRouteChildren {
   PanoramaRoute: typeof PanoramaRoute
   PanoramaEstatisticasRoute: typeof PanoramaEstatisticasRoute
   RepetidosEstatisticasRoute: typeof RepetidosEstatisticasRoute
+  Top8EstatisticasRoute: typeof Top8EstatisticasRoute
   ApiAcertosRoute: typeof ApiAcertosRoute
   ApiJogosRoute: typeof ApiJogosRoute
   ApiPublicJobsAtualizarJogosRoute: typeof ApiPublicJobsAtualizarJogosRoute
@@ -345,6 +358,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RepetidosEstatisticasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/top8-estatisticas': {
+      id: '/top8-estatisticas'
+      path: '/top8-estatisticas'
+      fullPath: '/top8-estatisticas'
+      preLoaderRoute: typeof Top8EstatisticasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/acertos': {
       id: '/api/acertos'
       path: '/api/acertos'
@@ -390,6 +410,7 @@ const rootRouteChildren: RootRouteChildren = {
   PanoramaRoute: PanoramaRoute,
   PanoramaEstatisticasRoute: PanoramaEstatisticasRoute,
   RepetidosEstatisticasRoute: RepetidosEstatisticasRoute,
+  Top8EstatisticasRoute: Top8EstatisticasRoute,
   ApiAcertosRoute: ApiAcertosRoute,
   ApiJogosRoute: ApiJogosRoute,
   ApiPublicJobsAtualizarJogosRoute: ApiPublicJobsAtualizarJogosRoute,

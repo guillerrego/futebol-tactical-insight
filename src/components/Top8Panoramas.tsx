@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Prob } from "@/components/Prob";
 import { BotaoCupom } from "@/components/BotaoCupom";
@@ -20,7 +21,8 @@ export function Top8Panoramas({ esporte = "futebol" }: { esporte?: "futebol" | "
   const r = gerar.data && "itens" in gerar.data ? gerar.data : guardado.data && "itens" in guardado.data ? guardado.data : null;
   const erro = gerar.data && "erro" in gerar.data ? gerar.data.erro : gerar.isError ? "Não foi possível escolher agora. Tente de novo." : "";
   return <section className="mt-6 rounded-xl border-2 border-accent/60 bg-card p-4" aria-label="As 8 mais favoráveis dos panoramas">
-    <h2 className="font-semibold text-foreground">🏆 As 8 mais favoráveis dos panoramas de hoje · {nomeEsporte}</h2>
+    <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-semibold text-foreground">🏆 As 8 mais favoráveis dos panoramas de hoje · {nomeEsporte}</h2>
+      <Link to="/top8-estatisticas" search={esporte === "nba" ? { esporte: "nba" } : {}} className="text-sm text-accent underline">📊 Estatísticas →</Link></div>
     <p className="text-xs text-muted-foreground">Depois de gerar os panoramas dos jogos {esporte === "nba" ? "da NBA" : "de futebol"}, a IA olha todos os palpites deles e escolhe os 8 mais favoráveis, pesando o que mais está acertando de verdade em cada tipo de mercado (panoramas, Certeiras e Melhores mercados). Só jogos que ainda não começaram.</p>
     <Button className="mt-3" disabled={gerar.isPending} onClick={() => gerar.mutate()}>{gerar.isPending ? "A IA está escolhendo… (até 1 minuto)" : r ? "Escolher de novo com os panoramas atuais" : "🏆 Escolher as 8 mais favoráveis"}</Button>
     {erro && <p role="alert" className="mt-2 text-sm text-destructive">{erro}</p>}

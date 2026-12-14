@@ -96,6 +96,12 @@ export const painelDesempenho = createServerFn({ method: "GET" })
       const xs = (await carregarHistoricoPanoramaNBA()).dias.flatMap((d) => d.itens);
       return [linhaDesempenho("Panorama da partida (IA)", "nba", xs.map((x) => ({ prob: x.chance, ok: res(x.resultado), odd: x.odd ?? null })))];
     })().catch(falhou("Panorama da partida (IA)", "nba")));
+    tarefas.push((async () => {
+      const { carregarHistoricoTop8 } = await import("./palpites-dia.functions");
+      const [f, n] = await Promise.all([carregarHistoricoTop8("futebol"), carregarHistoricoTop8("nba")]);
+      const it = (h: typeof f) => h.dias.flatMap((d) => d.itens).map((x) => ({ prob: x.chance, ok: res(x.resultado), odd: x.odd ?? null }));
+      return [linhaDesempenho("As 8 mais favoráveis dos panoramas", "futebol", it(f)), linhaDesempenho("As 8 mais favoráveis dos panoramas", "nba", it(n))];
+    })().catch(falhou("As 8 mais favoráveis dos panoramas", "futebol")));
     const linhas = (await Promise.all(tarefas)).flat();
     linhas.push(
       semHistorico("Cotações 1,45–1,65", "futebol", "Não guarda histórico (só a melhor do momento)."),
