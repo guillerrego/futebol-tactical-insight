@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { TextoPanorama } from "@/components/PanoramaPartida";
 import { Top8Panoramas } from "@/components/Top8Panoramas";
+import { PanoramasFeitos } from "@/components/PanoramasFeitos";
+import { useQueryClient } from "@tanstack/react-query";
 import { panoramaNBAIA } from "@/lib/panorama-nba.functions";
 import { jogosNBA } from "@/lib/nba.functions";
 import { Input } from "@/components/ui/input";
@@ -16,9 +18,10 @@ const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-d
 export function PanoramaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
   const { userId, carregando } = useContaApostas();
   const [escolhido, setEscolhido] = useState<string>("");
+  const queryClient = useQueryClient();
   const ler = useServerFn(panoramaNBAIA);
   const guardado = useQuery({ queryKey: ["panorama-nba", escolhido], queryFn: () => ler({ data: { eventoId: escolhido, data, gerar: false } }), enabled: !!escolhido && !!userId });
-  const gerar = useMutation({ mutationFn: () => ler({ data: { eventoId: escolhido, data, gerar: true } }), onSuccess: () => void guardado.refetch() });
+  const gerar = useMutation({ mutationFn: () => ler({ data: { eventoId: escolhido, data, gerar: true } }), onSuccess: () => { void guardado.refetch(); void queryClient.invalidateQueries({ queryKey: ["panorama", "historico", "nba"] }); } });
   const ordenados = [...jogos].sort((a, b) => Date.parse(a.hora) - Date.parse(b.hora));
   const jogo = jogos.find((j) => j.id === escolhido);
   const resposta = gerar.data && "texto" in gerar.data ? gerar.data : guardado.data && "texto" in guardado.data ? guardado.data : null;
@@ -50,6 +53,7 @@ export function PanoramaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
           <TextoPanorama texto={resposta.texto} />
           <p className="mt-4 text-[11px] text-muted-foreground">Panorama feito pela IA com os dados do app. É uma leitura, não uma certeza. Sem garantia de acerto.</p>
         </div>}
+        <PanoramasFeitos esporte="nba" data={data} onAbrir={(fx) => { setEscolhido(String(fx)); gerar.reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
         <Top8Panoramas />
       </>}
   </section>;

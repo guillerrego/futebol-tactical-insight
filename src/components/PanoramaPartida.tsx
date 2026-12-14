@@ -3,6 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { panoramaPartidaIA } from "@/lib/panorama-futebol.functions";
+import { PanoramasFeitos } from "@/components/PanoramasFeitos";
+import { useQueryClient } from "@tanstack/react-query";
 
 /** "🧠 Panorama da partida": escolhe data e jogo de futebol e a IA cruza todos os dados (página /panorama e aba das Certeiras). */
 type JogoLista = { id: number; hora: string; liga: string; casa: string; fora: string; status: string };
@@ -23,6 +25,7 @@ export function TextoPanorama({ texto }: { texto: string }) {
 export function PanoramaPartida({ inicial }: { inicial?: number }) {
   const [data, setData] = useState(hoje);
   const [escolhido, setEscolhido] = useState<number | undefined>(inicial);
+  const queryClient = useQueryClient();
   const jogos = useQuery({
     queryKey: ["panorama-jogos", data],
     queryFn: async () => {
@@ -37,7 +40,7 @@ export function PanoramaPartida({ inicial }: { inicial?: number }) {
   });
   const ler = useServerFn(panoramaPartidaIA);
   const guardado = useQuery({ queryKey: ["panorama", escolhido], queryFn: () => ler({ data: { fixture: escolhido!, gerar: false } }), enabled: !!escolhido });
-  const gerar = useMutation({ mutationFn: () => ler({ data: { fixture: escolhido!, gerar: true } }), onSuccess: () => void guardado.refetch() });
+  const gerar = useMutation({ mutationFn: () => ler({ data: { fixture: escolhido!, gerar: true } }), onSuccess: () => { void guardado.refetch(); void queryClient.invalidateQueries({ queryKey: ["panorama", "historico", "futebol"] }); } });
   const jogo = jogos.data?.find((j) => j.id === escolhido);
   const resposta = gerar.data && "texto" in gerar.data ? gerar.data : guardado.data && "texto" in guardado.data ? guardado.data : null;
   const erro = gerar.data && "erro" in gerar.data ? gerar.data.erro : gerar.isError ? "Não foi possível gerar agora. Tente de novo." : "";
@@ -61,6 +64,7 @@ export function PanoramaPartida({ inicial }: { inicial?: number }) {
       <TextoPanorama texto={resposta.texto} />
       <p className="mt-4 text-[11px] text-muted-foreground">Panorama feito pela IA com os dados do app (chances, gols esperados, últimos jogos, mando, confronto direto, desfalques, análise em pontos, escanteios e cartões). É uma leitura, não uma certeza. Sem garantia de acerto.</p>
     </section>}
+    <PanoramasFeitos esporte="futebol" data={data} onAbrir={(fx) => { setEscolhido(fx); gerar.reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
   </div>;
 }
 

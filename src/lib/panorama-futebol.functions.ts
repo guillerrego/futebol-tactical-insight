@@ -104,6 +104,8 @@ export const panoramaPartidaIA = createServerFn({ method: "POST" })
           resposta: { fixture: data.fixture, jogo: resposta.jogo, hora, palpites: comOdd, geradoEm: resposta.geradoEm, ...(o99 ? { evento99: o99.eventoId } : {}) } as unknown as Json });
       }
       await supabaseAdmin.from("analises_futebol_cache").upsert(linhas);
+      // Histórico guardado (5 min) apagado para o panorama novo aparecer já na lista "Panoramas feitos".
+      await supabaseAdmin.from("analises_futebol_cache").delete().eq("chave", "pan-historico-v5");
       return resposta;
     } catch (e) {
       console.error("Panorama da partida", e);

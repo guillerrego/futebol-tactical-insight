@@ -131,6 +131,8 @@ export const panoramaNBAIA = createServerFn({ method: "POST" })
       if (palpites.length && Date.parse(j.hora) > Date.now()) linhas.push({ chave: `pannba:${data.eventoId}`, atualizado_em: agora,
         resposta: { fixture: Number(data.eventoId), jogo: resposta.jogo, hora: j.hora, palpites, geradoEm: resposta.geradoEm, ...(t ? { evento99: t.eventoId } : {}) } as unknown as Json });
       await supabaseAdmin.from("analises_futebol_cache").upsert(linhas);
+      // Histórico guardado (5 min) apagado para o panorama novo aparecer já na lista "Panoramas feitos".
+      await supabaseAdmin.from("analises_futebol_cache").delete().eq("chave", "pannba-historico-v5");
       return resposta;
     } catch (e) {
       console.error("Panorama NBA", e);
