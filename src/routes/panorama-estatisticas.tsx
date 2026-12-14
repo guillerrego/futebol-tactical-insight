@@ -69,7 +69,8 @@ function Conteudo({ nba }: { nba: boolean }) {
             <div key={fx} className="rounded-lg border border-border">
               <p className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-2 py-1.5 text-sm"><strong className="text-foreground">{xs[0]!.jogo}</strong>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">{hora(xs[0]!.hora)} · {sj.resolvidos ? `${sj.acertos}/${sj.resolvidos} acertos` : "aguardando"}
-                  {xs.find((x) => x.evento99)?.evento99 && <a href={linkEvento99(xs.find((x) => x.evento99)!.evento99!)} target="_blank" rel="noreferrer" className="rounded border border-accent/60 px-1.5 py-0.5 font-semibold text-accent hover:bg-accent/10">99play ↗</a>}</span></p>
+                  {/* Sem o id do jogo na 99play, o botão abre a página de esportes da 99play. */}
+                  <a href={xs.find((x) => x.evento99)?.evento99 ? linkEvento99(xs.find((x) => x.evento99)!.evento99!) : "https://99play.io/sports"} target="_blank" rel="noreferrer" className="rounded border border-accent/60 px-1.5 py-0.5 font-semibold text-accent hover:bg-accent/10">99play ↗</a></span></p>
               <ul className="divide-y divide-border">{xs.map((x) => <li key={x.mercado} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-sm">
                 <p className="min-w-0 text-foreground"><strong>{x.mercado}</strong> <span className="text-[11px] text-muted-foreground">· {tipo(x.mercado)}</span></p>
                 <span className="flex items-center gap-2"><Prob prob={Math.round(x.chance)} /><span className={x.resultado === "ganhou" ? "font-semibold text-primary" : x.resultado === "perdeu" ? "font-semibold text-destructive" : "text-xs text-muted-foreground"}>{x.resultado === "ganhou" ? "✓" : x.resultado === "perdeu" ? "✗" : x.resultado === "anulada" ? "anulada" : "aguardando"}</span></span>

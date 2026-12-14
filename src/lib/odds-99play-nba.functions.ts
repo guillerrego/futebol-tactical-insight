@@ -28,6 +28,7 @@ export async function carregarTotaisNBA99(): Promise<{ totais: TotalNBA99[]; lid
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", chave).maybeSingle();
     if (c && Date.now() - Date.parse(c.atualizado_em) < PRAZO_MS) return { totais: c.resposta as unknown as TotalNBA99[], lidoEm: c.atualizado_em };
     const totais: TotalNBA99[] = [];
+    const ids: IdNBA99[] = [];
     for (let page = 1; page <= 5; page++) {
       const r = await fetch(`${API}/events?championshipId=${NBA_99}&page=${page}&pageSize=20&sportId=67`, { headers: { Accept: "application/json" } });
       if (!r.ok) {
@@ -36,7 +37,11 @@ export async function carregarTotaisNBA99(): Promise<{ totais: TotalNBA99[]; lid
         return { erro: "Não foi possível ler a 99play agora." };
       }
       const d = (await r.json()) as { data: { events: Parameters<typeof lerTotalNBA99>[0][]; hasMore?: boolean } };
-      for (const e of d.data.events ?? []) { const t = lerTotalNBA99(e); if (t) totais.push(t); }
+      for (const e of d.data.events ?? []) {
+        const t = lerTotalNBA99(e); if (t) totais.push(t);
+        const [a, b] = (e as EventoNBA99).competitors ?? [];
+        if (a?.name && b?.name) ids.push({ eventoId: (e as EventoNBA99).id, casa: a.name, fora: b.name, visto: new Date().toISOString() });
+      }
       if (!d.data.hasMore) break;
     }
     // Team points markets only appear in each event's detail.
@@ -58,7 +63,28 @@ export async function carregarTotaisNBA99(): Promise<{ totais: TotalNBA99[]; lid
     const agora = new Date().toISOString();
     await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: totais as unknown as Json, atualizado_em: agora });
     await guardarFechamentoNBA(totais, agora).catch((e) => console.error("Fechamento 99play NBA", e));
+    await guardarIdsNBA99(ids).catch((e) => console.error("Ids 99play NBA", e));
     return { totais, lidoEm: agora };
+}
+
+/** Id de cada jogo da NBA na 99play pelos nomes dos times, guardado mesmo depois que o jogo some das listas (botões "99play ↗"). */
+export type IdNBA99 = { eventoId: number; casa: string; fora: string; visto: string };
+async function guardarIdsNBA99(novos: IdNBA99[]) {
+  if (!novos.length) return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const chave = "nba99-ids";
+  const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
+  const antes = (c?.resposta as unknown as IdNBA99[] | null) ?? [];
+  const porId = new Map([...antes, ...novos].map((x) => [x.eventoId, x]));
+  const lista = [...porId.values()].sort((a, b) => b.visto.localeCompare(a.visto)).slice(0, 400);
+  await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: lista as unknown as Json, atualizado_em: new Date().toISOString() });
+}
+
+/** Ids guardados dos jogos da NBA na 99play (mais recentes primeiro). */
+export async function idsNBA99(): Promise<IdNBA99[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", "nba99-ids").maybeSingle();
+  return (c?.resposta as unknown as IdNBA99[] | null) ?? [];
 }
 
 /**

@@ -969,21 +969,23 @@ export const historicoPanorama = createServerFn({ method: "GET" })
 /** Histórico do "🧠 Panorama da partida" da NBA (`pannba:{eventoId}`), conferido pelo boxscore final. 5 minutos de cache. */
 export async function carregarHistoricoPanoramaNBA(): Promise<{ dias: { data: string; itens: ItemPanorama[] }[] }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const CHAVE = "pannba-historico-v2";
+  const CHAVE = "pannba-historico-v3";
   const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
   if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: ItemPanorama[] }[] };
   type Guardado = { fixture: number; jogo: string; hora: string; palpites: { mercado: string; chance: number }[]; evento99?: number };
   const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").like("chave", "pannba:%").order("atualizado_em", { ascending: false }).limit(600);
   const lista = (rows ?? []).map((r) => r.resposta as unknown as Guardado).filter((g) => g?.fixture && g.palpites?.length);
   // Jogos sem o id da 99play: procura pelos nomes nas linhas da NBA da 99play (só os que ainda não acabaram).
-  const faltam = lista.filter((g) => !g.evento99 && Date.parse(g.hora) > Date.now() - 4 * 3600_000);
+  // Jogos sem o id da 99play: procura pelos nomes nas linhas atuais e nos ids guardados (jogos que já sumiram das listas).
+  const faltam = lista.filter((g) => !g.evento99);
   if (faltam.length) {
     try {
-      const [{ carregarTotaisNBA99 }, { mesmoTime }] = await Promise.all([import("./odds-99play-nba.functions"), import("./odds-99play")]);
-      const t = await carregarTotaisNBA99();
-      if ("totais" in t) for (const g of faltam) {
+      const [{ carregarTotaisNBA99, idsNBA99 }, { mesmoTime }] = await Promise.all([import("./odds-99play-nba.functions"), import("./odds-99play")]);
+      const t = await carregarTotaisNBA99().catch(() => ({ erro: "" }));
+      const conhecidos = [...("totais" in t ? t.totais.map((z) => ({ eventoId: z.eventoId, casa: z.casa, fora: z.fora })) : []), ...(await idsNBA99())];
+      for (const g of faltam) {
         const [fora = "", casa = ""] = g.jogo.split(" @ ");
-        const e = t.totais.find((z) => (mesmoTime(z.casa, casa) && mesmoTime(z.fora, fora)) || (mesmoTime(z.casa, fora) && mesmoTime(z.fora, casa)));
+        const e = conhecidos.find((z) => (mesmoTime(z.casa, casa) && mesmoTime(z.fora, fora)) || (mesmoTime(z.casa, fora) && mesmoTime(z.fora, casa)));
         if (e) g.evento99 = e.eventoId;
       }
     } catch (e) { console.error("99play no panorama NBA", e); }
