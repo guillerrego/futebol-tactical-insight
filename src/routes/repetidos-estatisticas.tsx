@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { emReais } from "@/lib/apostas";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Prob } from "@/components/Prob";
@@ -26,7 +27,7 @@ function Tabela({ titulo, linhas }: { titulo: string; linhas: LinhaResumoRepetid
         <td className="pr-3 text-right">{l.acertos}/{l.resolvidos}</td>
         <td className={`pr-3 text-right font-semibold ${l.acerto !== null && l.chanceMedia !== null && l.acerto >= l.chanceMedia - 3 ? "text-primary" : "text-destructive"}`}>{pct(l.acerto)}</td>
         <td className="pr-3 text-right">{pct(l.chanceMedia)}</td>
-        <td className={`pr-3 text-right ${l.lucro > 0 ? "text-primary" : l.lucro < 0 ? "text-destructive" : ""}`}>{l.comOdd ? `${l.lucro > 0 ? "+" : ""}${num(l.lucro)} un.` : "—"}</td>
+        <td className={`pr-3 text-right ${l.lucro > 0 ? "text-primary" : l.lucro < 0 ? "text-destructive" : ""}`}>{l.comOdd ? `${l.lucro > 0 ? "+" : ""}${num(l.lucro)} un. (${emReais(l.lucro)})` : "—"}</td>
         <td className="text-right">{l.roi === null ? "—" : `${l.roi > 0 ? "+" : ""}${num(l.roi)}%`}</td>
       </tr>)}</tbody>
     </table></div>
@@ -45,7 +46,7 @@ function Conteudo() {
     <Tabela titulo="Geral" linhas={[r.geral]} />
     <Tabela titulo="Por quantidade de lugares" linhas={r.porLugares} />
     <Tabela titulo="Por lugar onde apareceu" linhas={r.porFonte} />
-    <p className="text-xs text-muted-foreground">Acerto em verde = perto do que o app prometeu (ou mais). Lucro apostando 1 unidade em cada palpite com odd da 99play (os só do card, sem odd, contam no acerto mas não no lucro). {r.pendentes ? `${r.pendentes} aguardando resultado.` : ""} {r.geral.resolvidos < 60 ? "Com menos de 60 palpites conferidos, ainda pode ser sorte." : ""}</p>
+    <p className="text-xs text-muted-foreground">Acerto em verde = perto do que o app prometeu (ou mais). Lucro apostando 1 unidade (R$ 25,00) em cada palpite com odd da 99play (os só do card, sem odd, contam no acerto mas não no lucro). {r.pendentes ? `${r.pendentes} aguardando resultado.` : ""} {r.geral.resolvidos < 60 ? "Com menos de 60 palpites conferidos, ainda pode ser sorte." : ""}</p>
     <section className="rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold text-foreground">Dia a dia</h2>
       <div className="mt-2 space-y-2">{q.data.dias.map((d) => { const s = resumoRepetidos(d.itens).geral; return (

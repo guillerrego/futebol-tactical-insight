@@ -108,7 +108,7 @@ function Conteudo() {
       if (!selecoes.length) throw new Error("Adicione pelo menos uma seleção.");
       if (!(o > 1)) throw new Error("A odd precisa ser maior que 1 (ex.: 1,85).");
       if (!(v > 0)) throw new Error("Informe o valor apostado em reais.");
-      // O valor é guardado em unidades do registro (R$ 22,22), com o valor da unidade salvo junto.
+      // O valor é guardado em unidades do registro (R$ 25,00), com o valor da unidade salvo junto.
       const unidades = Math.round(v * 100) / UNIDADE_CENTAVOS;
       const [uma] = selecoes;
       if (selecoes.length === 1 && uma) await salvar({ data: { ...uma, unidades, odd: o, status: "pendente" } });

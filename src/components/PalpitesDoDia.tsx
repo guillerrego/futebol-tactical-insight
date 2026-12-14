@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { emReais } from "@/lib/apostas";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -74,7 +75,7 @@ export function PalpitesDoDia({ dataInicial }: { dataInicial?: string | undefine
 }
 
 const dataBR = (d: string) => d.split("-").reverse().join("/");
-const un = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(2).replace(".", ",")} un.`;
+const un = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(2).replace(".", ",")} un. (${emReais(n)})`;
 
 /** Estatísticas de todos os dias do "4 do dia": acerto, chance prometida × real, lucro e ROI apostando 1 unidade. */
 export function EstatisticasDia() {

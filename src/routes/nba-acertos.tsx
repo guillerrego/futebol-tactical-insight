@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { emReais } from "@/lib/apostas";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { historicoPalpitesNBA } from "@/lib/nba-palpites.functions";
@@ -189,7 +190,7 @@ function ResumoOdd50({ lista }: { lista: Parameters<typeof resumoOdd50>[0] }) {
           <tr className="border-t border-border text-foreground"><td className="py-1.5 pr-3 font-medium">Pernas</td><td className="pr-3 text-right">{r.pernasAcertos}/{r.pernas}</td><td className="pr-3 text-right font-semibold">{pctBR(r.pernasTaxa)}</td><td className="pr-3 text-right">{pctBR(r.pernasChance)}</td><td className="text-right">—</td></tr>
         </tbody>
       </table></div>
-      <p className="mt-2 text-foreground">Lucro apostando 1 unidade em cada: <strong className={r.lucro > 0 ? "text-primary" : r.lucro < 0 ? "text-destructive" : ""}>{r.lucro > 0 ? "+" : ""}{String(r.lucro).replace(".", ",")} un.</strong> · ROI <strong>{r.roi === null ? "—" : `${r.roi > 0 ? "+" : ""}${String(r.roi).replace(".", ",")}%`}</strong>{r.pendentes ? <span className="text-xs text-muted-foreground"> · {r.pendentes} aguardando</span> : null}{r.anuladas ? <span className="text-xs text-muted-foreground"> · {r.anuladas} anulada{r.anuladas === 1 ? "" : "s"}</span> : null}</p>
+      <p className="mt-2 text-foreground">Lucro apostando 1 unidade (R$ 25,00) em cada: <strong className={r.lucro > 0 ? "text-primary" : r.lucro < 0 ? "text-destructive" : ""}>{r.lucro > 0 ? "+" : ""}{String(r.lucro).replace(".", ",")} un. ({emReais(r.lucro)})</strong> · ROI <strong>{r.roi === null ? "—" : `${r.roi > 0 ? "+" : ""}${String(r.roi).replace(".", ",")}%`}</strong>{r.pendentes ? <span className="text-xs text-muted-foreground"> · {r.pendentes} aguardando</span> : null}{r.anuladas ? <span className="text-xs text-muted-foreground"> · {r.anuladas} anulada{r.anuladas === 1 ? "" : "s"}</span> : null}</p>
       {r.porSelo.some((x) => x.pernas > 0) && <p className="mt-1 text-xs text-muted-foreground">Pernas por selo: {r.porSelo.filter((x) => x.pernas > 0).map((x) => `${selo[x.avaliacao]} ${x.acertos}/${x.pernas} (${pctBR(x.taxa)})`).join(" · ")}</p>}
       <p className="mt-1 text-xs text-muted-foreground">Com odd ~50, a chance de cada múltipla é de ~2%: dá para passar muitos dias sem acertar. {r.multiplas < 50 ? "Com menos de 50 múltiplas, o lucro ainda é mais sorte do que método." : ""}</p>
     </>}
@@ -209,7 +210,7 @@ function ResumoForma({ lista }: { lista: Parameters<typeof resumoFormaNBA>[0] })
           {r.porFaixa.filter((f) => f.palpites > 0).map((f) => <tr key={f.nome} className="border-t border-border text-foreground"><td className="py-1.5 pr-3 text-muted-foreground">Último jogo {f.nome} da média</td><td className="pr-3 text-right">{f.acertos}/{f.palpites}</td><td className="pr-3 text-right font-semibold">{pctBR(f.taxa)}</td><td className="pr-3 text-right">—</td><td className="text-right">—</td></tr>)}
         </tbody>
       </table></div>
-      <p className="mt-2 text-foreground">Lucro apostando 1 unidade em cada (odd estimada): <strong className={r.lucro > 0 ? "text-primary" : r.lucro < 0 ? "text-destructive" : ""}>{r.lucro > 0 ? "+" : ""}{String(r.lucro).replace(".", ",")} un.</strong> · ROI <strong>{r.roi === null ? "—" : `${r.roi > 0 ? "+" : ""}${String(r.roi).replace(".", ",")}%`}</strong>{r.pendentes ? <span className="text-xs text-muted-foreground"> · {r.pendentes} aguardando</span> : null}{r.devolucoes ? <span className="text-xs text-muted-foreground"> · {r.devolucoes} não jogaram</span> : null}</p>
+      <p className="mt-2 text-foreground">Lucro apostando 1 unidade (R$ 25,00) em cada (odd estimada): <strong className={r.lucro > 0 ? "text-primary" : r.lucro < 0 ? "text-destructive" : ""}>{r.lucro > 0 ? "+" : ""}{String(r.lucro).replace(".", ",")} un. ({emReais(r.lucro)})</strong> · ROI <strong>{r.roi === null ? "—" : `${r.roi > 0 ? "+" : ""}${String(r.roi).replace(".", ",")}%`}</strong>{r.pendentes ? <span className="text-xs text-muted-foreground"> · {r.pendentes} aguardando</span> : null}{r.devolucoes ? <span className="text-xs text-muted-foreground"> · {r.devolucoes} não jogaram</span> : null}</p>
       <p className="mt-1 text-xs text-muted-foreground">Acerto em verde = perto do que o app prometeu (ou mais). {r.palpites < 60 ? "Com menos de 60 palpites conferidos, ainda pode ser sorte." : ""}</p>
     </>}
   </section>;
@@ -225,7 +226,7 @@ function HistoricoCalculadora() {
   const r = resumoCalculadora(q.data);
   const linha = (nome: string, l: ReturnType<typeof resumoCalculadora>["todos"]) => <tr className="border-t border-border text-foreground"><td className="py-1.5 pr-3 font-medium">{nome}</td><td className="pr-3 text-right">{l.acertos}/{l.palpites}</td>
     <td className={`pr-3 text-right font-semibold ${l.acerto !== null && l.chanceMedia !== null ? (l.acerto >= l.chanceMedia - 3 ? "text-primary" : "text-destructive") : ""}`}>{l.acerto === null ? "—" : `${n(l.acerto)}%`}</td>
-    <td className="pr-3 text-right">{l.chanceMedia === null ? "—" : `${n(l.chanceMedia)}%`}</td><td className={`pr-3 text-right ${l.lucro > 0 ? "text-primary" : l.lucro < 0 ? "text-destructive" : ""}`}>{l.lucro > 0 ? "+" : ""}{n(l.lucro)} un.</td><td className="text-right">{l.roi === null ? "—" : `${l.roi > 0 ? "+" : ""}${n(l.roi)}%`}</td></tr>;
+    <td className="pr-3 text-right">{l.chanceMedia === null ? "—" : `${n(l.chanceMedia)}%`}</td><td className={`pr-3 text-right ${l.lucro > 0 ? "text-primary" : l.lucro < 0 ? "text-destructive" : ""}`}>{l.lucro > 0 ? "+" : ""}{n(l.lucro)} un. <span className="text-xs">({emReais(l.lucro)})</span></td><td className="text-right">{l.roi === null ? "—" : `${l.roi > 0 ? "+" : ""}${n(l.roi)}%`}</td></tr>;
   return <div className="space-y-4">
     <section className="rounded-xl border-2 border-primary/50 bg-card p-4 text-sm">
       <h2 className="font-semibold text-foreground">Acerto da calculadora</h2>

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { emReais } from "@/lib/apostas";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
@@ -43,14 +44,14 @@ function Conteudo() {
           <td className="py-2 pr-3 text-right">{l.acertos}/{l.resolvidos}</td>
           <td className={`py-2 pr-3 text-right font-semibold ${l.acerto !== null && l.chanceMedia !== null ? (l.acerto >= l.chanceMedia - 3 ? "text-primary" : "text-destructive") : ""}`}>{pct(l.acerto)}</td>
           <td className="py-2 pr-3 text-right">{pct(l.chanceMedia)}</td>
-          <td className={`py-2 pr-3 text-right ${l.lucro > 0 ? "text-primary" : l.lucro < 0 ? "text-destructive" : ""}`}>{l.comOdd ? `${l.lucro > 0 ? "+" : ""}${num(l.lucro)} un.` : "—"}</td>
+          <td className={`py-2 pr-3 text-right ${l.lucro > 0 ? "text-primary" : l.lucro < 0 ? "text-destructive" : ""}`}>{l.comOdd ? `${l.lucro > 0 ? "+" : ""}${num(l.lucro)} un. (${emReais(l.lucro)})` : "—"}</td>
           <td className="py-2 pr-3 text-right font-semibold">{l.roi === null ? "—" : `${l.roi > 0 ? "+" : ""}${num(l.roi)}%`}</td>
           <td className="py-2 text-right"><span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${SELO[l.veredito].cls}`}>{SELO[l.veredito].texto}</span></td>
         </tr>)}</tbody>
       </table></div>
       {sem.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Sem histórico guardado (não dá para medir): {sem.map((l) => l.secao).join(" · ")}.</p>}
     </section>
-    <p className="text-xs text-muted-foreground">Lucro e ROI = apostando 1 unidade em cada palpite conferido, na odd guardada (99play) ou, onde a casa não mostra odd para o app (jogadores da NBA), na odd estimada pela chance — então é aproximado. Acerto em verde = perto do que o app prometeu (ou mais). Veredito só com {AMOSTRA_MINIMA_DESEMPENHO}+ palpites conferidos; com menos de 100, ainda pode ser sorte. Os palpites antigos foram feitos com o filtro EV &gt; 0; a partir de 10/12/2026 o app só mostra EV de 5% ou mais. Atualizado às {new Date(q.data.geradoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}.</p>
+    <p className="text-xs text-muted-foreground">Lucro e ROI = apostando 1 unidade (R$ 25,00) em cada palpite conferido, na odd guardada (99play) ou, onde a casa não mostra odd para o app (jogadores da NBA), na odd estimada pela chance — então é aproximado. Acerto em verde = perto do que o app prometeu (ou mais). Veredito só com {AMOSTRA_MINIMA_DESEMPENHO}+ palpites conferidos; com menos de 100, ainda pode ser sorte. Os palpites antigos foram feitos com o filtro EV &gt; 0; a partir de 10/12/2026 o app só mostra EV de 5% ou mais. Atualizado às {new Date(q.data.geradoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}.</p>
   </div>;
 }
 

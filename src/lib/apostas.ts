@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 
-export const UNIDADE_CENTAVOS = 2222;
+/** Valor de 1 unidade: R$ 25,00 (pedido do usuário em 13/12/2026; antes R$ 22,22). Apostas antigas guardam o valor da unidade delas. */
+export const UNIDADE_CENTAVOS = 2500;
 export const statusAposta = z.enum(["pendente", "ganhou", "perdeu", "anulada"]);
 export const apostaSchema = z.object({
   fixture_id: z.number().int().positive(),
@@ -22,6 +23,8 @@ export type SelecaoAposta = Pick<Aposta, "fixture_id" | "jogo" | "mercado" | "pr
 export type StatusAposta = z.infer<typeof statusAposta>;
 export const nomesStatus: Record<StatusAposta, string> = { pendente: "Pendente", ganhou: "Ganhou", perdeu: "Perdeu", anulada: "Anulada" };
 export const dinheiro = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+/** Unidades em reais (1 unidade = R$ 25,00), com sinal: "+R$ 60,00". */
+export const emReais = (unidades: number) => `${unidades > 0 ? "+" : ""}${dinheiro(Math.round(unidades * UNIDADE_CENTAVOS))}`;
 export function valorAposta(unidades: number, unidadeCentavos = UNIDADE_CENTAVOS) {
   return Math.round(unidades * unidadeCentavos);
 }

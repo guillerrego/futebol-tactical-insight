@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { emReais } from "@/lib/apostas";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Prob } from "@/components/Prob";
@@ -30,7 +31,7 @@ function Tabela({ titulo, linhas }: { titulo: string; linhas: LinhaDesempenho[] 
         <td className="pr-3 text-right">{l.acertos}/{l.resolvidos}</td>
         <td className={`pr-3 text-right font-semibold ${l.acerto !== null && l.chanceMedia !== null && l.acerto >= l.chanceMedia - 3 ? "text-primary" : "text-destructive"}`}>{pct(l.acerto)}</td>
         <td className="pr-3 text-right">{pct(l.chanceMedia)}</td>
-        <td className={`pr-3 text-right ${l.lucro > 0 ? "text-primary" : l.lucro < 0 ? "text-destructive" : ""}`}>{l.comOdd ? `${l.lucro > 0 ? "+" : ""}${num(l.lucro)} un.` : "—"}</td>
+        <td className={`pr-3 text-right ${l.lucro > 0 ? "text-primary" : l.lucro < 0 ? "text-destructive" : ""}`}>{l.comOdd ? `${l.lucro > 0 ? "+" : ""}${num(l.lucro)} un. (${emReais(l.lucro)})` : "—"}</td>
         <td className="text-right">{l.roi === null ? "—" : `${l.roi > 0 ? "+" : ""}${num(l.roi)}%`}</td>
       </tr>)}</tbody>
     </table></div>
@@ -54,13 +55,13 @@ function Conteudo() {
     <Tabela titulo="Geral" linhas={[geral]} />
     <Tabela titulo="Por tipo de mercado" linhas={porTipo} />
     <Tabela titulo="Por chance do app" linhas={porChance} />
-    <p className="text-xs text-muted-foreground">Acerto em verde = perto do que o app prometeu (ou mais). Lucro apostando 1 unidade em cada palpite, com a odd da 99play de quando foi guardado. {pendentes ? `${pendentes} aguardando resultado.` : ""} {geral.resolvidos < 60 ? "Com menos de 60 palpites conferidos, ainda pode ser sorte." : ""}</p>
+    <p className="text-xs text-muted-foreground">Acerto em verde = perto do que o app prometeu (ou mais). Lucro apostando 1 unidade (R$ 25,00) em cada palpite, com a odd da 99play de quando foi guardado. {pendentes ? `${pendentes} aguardando resultado.` : ""} {geral.resolvidos < 60 ? "Com menos de 60 palpites conferidos, ainda pode ser sorte." : ""}</p>
     <section className="rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold text-foreground">Dia a dia</h2>
       <div className="mt-2 space-y-2">{q.data.dias.map((d) => { const s = resumo("dia", d.itens); return (
         <details key={d.data} className="rounded-lg border border-border">
           <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-2 text-sm"><span className="font-medium text-foreground">{diaBR(d.data)} <span className="text-xs text-muted-foreground">· {d.itens.length} palpites</span></span>
-            <span className="text-foreground">{s.resolvidos ? `${s.acertos}/${s.resolvidos} acertos · ${s.lucro > 0 ? "+" : ""}${num(s.lucro)} un.` : "Aguardando"}</span></summary>
+            <span className="text-foreground">{s.resolvidos ? `${s.acertos}/${s.resolvidos} acertos · ${s.lucro > 0 ? "+" : ""}${num(s.lucro)} un. (${emReais(s.lucro)})` : "Aguardando"}</span></summary>
           <ul className="divide-y divide-border border-t border-border">{d.itens.map((x) => <li key={`${x.fixture}-${x.mercado}`} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-sm">
             <div className="min-w-0"><p className="text-foreground"><strong>{x.mercado}</strong> <span className="text-[11px] text-muted-foreground">· {x.tipo}</span></p><p className="text-xs text-muted-foreground">{x.jogo} · odd {num(x.odd)} · EV +{x.ev}%</p></div>
             <span className="flex items-center gap-2"><Prob prob={Math.round(x.chance)} /><span className={x.resultado === "ganhou" ? "font-semibold text-primary" : x.resultado === "perdeu" ? "font-semibold text-destructive" : "text-xs text-muted-foreground"}>{x.resultado === "ganhou" ? "✓" : x.resultado === "perdeu" ? "✗" : x.resultado === "anulada" ? "anulada" : "aguardando"}</span></span>
