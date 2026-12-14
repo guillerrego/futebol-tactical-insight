@@ -27,7 +27,7 @@ Em "Quem deve vencer": a chance de vitória de cada time e, se houver na lista, 
 Em "O que pode mudar o jogo": sinais contrários e riscos (desfalques em dúvida, jogo seguido, variação alta).
 Em "Palpites mais coerentes": se houver multiplaDoApp, liste EXATAMENTE as 3 pernas dela (nome copiado e chance), diga que juntas formam uma múltipla de odd total oddTotal e chance de acertar tudo chanceDeAcertarTudo, e explique em uma frase por que cada perna combina com o panorama (ou alerte se alguma não combina). Se multiplaDoApp for null, escolha até 3 mercados SOMENTE da lista mercados (nome copiado e chance) e avise que não houve combinação com odd total entre 1,85 e 2,00. Não cite outras odds nem prometa acerto.`;
 
-type Resposta = { texto: string; geradoEm: string; jogo: string; palpites?: { mercado: string; chance: number }[]; multipla?: import("./panorama-nba").MultiplaPanoramaNBA | null };
+type Resposta = { texto: string; geradoEm: string; jogo: string; palpites?: { mercado: string; chance: number; odd?: number; oddEstimada?: boolean }[]; multipla?: import("./panorama-nba").MultiplaPanoramaNBA | null };
 
 export const panoramaNBAIA = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -122,7 +122,8 @@ export const panoramaNBAIA = createServerFn({ method: "POST" })
       if (!texto) return { erro: "A IA não devolveu o panorama. Tente de novo." };
       const { palpitesDoPanorama } = await import("./panorama-futebol");
       // Com a múltipla do app, os palpites são as 3 pernas dela; sem ela, os que a IA escolheu.
-      const palpites = multipla ? multipla.pernas.map((p) => ({ mercado: p.mercado, chance: p.chance })) : palpitesDoPanorama(texto, contexto.mercados);
+      const palpites = multipla ? multipla.pernas.map((p) => ({ mercado: p.mercado, chance: p.chance, odd: p.odd, ...(p.oddEstimada ? { oddEstimada: true } : {}) }))
+        : palpitesDoPanorama(texto, contexto.mercados).map((x) => { const m = mercados.find((y) => y.nome === x.mercado); return m?.odd ? { ...x, odd: m.odd, ...(m.oddEstimada ? { oddEstimada: true } : {}) } : x; });
       const resposta: Resposta = { texto, geradoEm: new Date().toISOString(), jogo: `${j.fora.nome} @ ${j.casa.nome}`, palpites, multipla };
       const agora = new Date().toISOString();
       const linhas = [{ chave, resposta: resposta as unknown as Json, atualizado_em: agora }, { chave: ultima, resposta: resposta as unknown as Json, atualizado_em: agora }];

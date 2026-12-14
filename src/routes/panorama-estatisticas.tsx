@@ -7,6 +7,7 @@ import { historicoPanorama, historicoPanoramaNBA } from "@/lib/palpites-dia.func
 import { linhaDesempenho, type LinhaDesempenho } from "@/lib/desempenho";
 import { TIPOS_MERCADO, tipoMercado } from "@/lib/mercados-dia";
 import { linkEvento99 } from "@/lib/odds-99play";
+import { emReais } from "@/lib/apostas";
 
 export const Route = createFileRoute("/panorama-estatisticas")({
   validateSearch: (s: Record<string, unknown>): { esporte?: "nba" } => (s["esporte"] === "nba" ? { esporte: "nba" } : {}),
@@ -20,21 +21,33 @@ const tipoNBA = (m: string) => (/ · \d+\+ /.test(m) ? "Jogadores" : /^Vitória 
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const pct = (n: number | null) => (n === null ? "—" : `${num(n)}%`);
 const diaBR = (d: string) => { const t = new Date(`${d}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); };
-type Item = { chance: number; resultado: "ganhou" | "perdeu" | "anulada" | null; evento99?: number };
+type Item = { chance: number; resultado: "ganhou" | "perdeu" | "anulada" | null; evento99?: number; odd?: number; oddEstimada?: boolean };
 const res = (r: Item["resultado"]) => (r === "ganhou" ? true : r === "perdeu" ? false : null);
-const resumo = (nome: string, xs: Item[]) => linhaDesempenho(nome, "futebol", xs.map((x) => ({ prob: x.chance, ok: res(x.resultado) })));
+const resumo = (nome: string, xs: Item[]) => linhaDesempenho(nome, "futebol", xs.map((x) => ({ prob: x.chance, ok: res(x.resultado), odd: x.odd ?? null })));
+/** NBA: os palpites de cada jogo como uma múltipla (todos com odd): acerta se nenhum perde; anulada conta odd 1. */
+function multiplas(itens: (Item & { fixture: number })[]) {
+  const por = new Map<number, Item[]>();
+  for (const x of itens) por.set(x.fixture, [...(por.get(x.fixture) ?? []), x]);
+  return [...por.values()].filter((xs) => xs.length >= 2 && xs.every((x) => x.odd)).map((xs) => {
+    const perdeu = xs.some((x) => x.resultado === "perdeu"), pendente = xs.some((x) => x.resultado === null);
+    const odd = xs.reduce((o, x) => o * (x.resultado === "anulada" ? 1 : x.odd!), 1);
+    return { chance: Math.round(xs.reduce((p, x) => p * x.chance / 100, 1) * 1000) / 10, odd, resultado: (perdeu ? "perdeu" : pendente ? null : "ganhou") as Item["resultado"] };
+  });
+}
 
 function Tabela({ titulo, linhas }: { titulo: string; linhas: LinhaDesempenho[] }) {
   if (!linhas.length) return null;
   return <section className="rounded-xl border border-border bg-card p-4">
     <h2 className="font-semibold text-foreground">{titulo}</h2>
-    <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[340px] text-left text-sm">
-      <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3"></th><th className="pr-3 text-right">Acertos</th><th className="pr-3 text-right">Acerto</th><th className="text-right">Chance prometida</th></tr></thead>
+    <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm">
+      <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3"></th><th className="pr-3 text-right">Acertos</th><th className="pr-3 text-right">Acerto</th><th className="pr-3 text-right">Chance prometida</th><th className="pr-3 text-right">Lucro (1 un. = R$ 25)</th><th className="text-right">ROI</th></tr></thead>
       <tbody>{linhas.map((l) => <tr key={l.secao} className="border-t border-border text-foreground">
         <td className="py-1.5 pr-3 font-medium">{l.secao}</td>
         <td className="pr-3 text-right">{l.acertos}/{l.resolvidos}</td>
         <td className={`pr-3 text-right font-semibold ${l.acerto !== null && l.chanceMedia !== null && l.acerto >= l.chanceMedia - 3 ? "text-primary" : "text-destructive"}`}>{pct(l.acerto)}</td>
-        <td className="text-right">{pct(l.chanceMedia)}</td>
+        <td className="pr-3 text-right">{pct(l.chanceMedia)}</td>
+        <td className={`pr-3 text-right ${l.lucro > 0 ? "text-primary" : l.lucro < 0 ? "text-destructive" : ""}`}>{l.comOdd ? <>{l.lucro > 0 ? "+" : ""}{num(l.lucro)} un. <span className="text-xs">({emReais(l.lucro)})</span></> : "—"}</td>
+        <td className="text-right">{l.roi === null ? "—" : `${l.roi > 0 ? "+" : ""}${num(l.roi)}%`}</td>
       </tr>)}</tbody>
     </table></div>
   </section>;
@@ -55,10 +68,10 @@ function Conteudo({ nba }: { nba: boolean }) {
   const porChance = faixas.map(([de, ate]) => resumo(ate > 100 ? `${de}%+` : de === 0 ? `até ${ate - 1}%` : `${de}–${ate - 1}%`, todos.filter((x) => x.chance >= de && x.chance < ate))).filter((l) => l.resolvidos > 0);
   const pendentes = todos.filter((x) => x.resultado === null).length;
   return <div className="space-y-4">
-    <Tabela titulo="Geral" linhas={[geral]} />
+    <Tabela titulo="Geral" linhas={[geral, ...(nba ? [linhaDesempenho("Múltipla do panorama (3 juntos)", "nba", multiplas(todos).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd })))].filter((l) => l.resolvidos > 0) : [])]} />
     <Tabela titulo="Por tipo de mercado" linhas={porTipo} />
     <Tabela titulo="Por chance do app" linhas={porChance} />
-    <p className="text-xs text-muted-foreground">Acerto em verde = perto do que o app prometeu (ou mais). Conta o último panorama feito antes de cada jogo (até 3 palpites por jogo). {pendentes ? `${pendentes} aguardando resultado.` : ""} {geral.resolvidos < 60 ? "Com menos de 60 palpites conferidos, ainda pode ser sorte." : ""}</p>
+    <p className="text-xs text-muted-foreground">Acerto em verde = perto do que o app prometeu (ou mais). Lucro = 1 unidade (R$ 25,00) em cada palpite, na odd da 99play de quando o panorama foi feito (panoramas antigos não têm odd e ficam só no acerto){nba ? "; odd de jogador é estimada" : ""}. Conta o último panorama feito antes de cada jogo (até 3 palpites por jogo). {pendentes ? `${pendentes} aguardando resultado.` : ""} {geral.resolvidos < 60 ? "Com menos de 60 palpites conferidos, ainda pode ser sorte." : ""}</p>
     <section className="rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold text-foreground">Dia a dia</h2>
       <div className="mt-2 space-y-2">{q.data.dias.map((d) => { const s = resumo("dia", d.itens); return (
@@ -73,7 +86,7 @@ function Conteudo({ nba }: { nba: boolean }) {
                   <a href={xs.find((x) => x.evento99)?.evento99 ? linkEvento99(xs.find((x) => x.evento99)!.evento99!) : "https://99play.io/sports"} target="_blank" rel="noreferrer" className="rounded border border-accent/60 px-1.5 py-0.5 font-semibold text-accent hover:bg-accent/10">99play ↗</a></span></p>
               <ul className="divide-y divide-border">{xs.map((x) => <li key={x.mercado} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-sm">
                 <p className="min-w-0 text-foreground"><strong>{x.mercado}</strong> <span className="text-[11px] text-muted-foreground">· {tipo(x.mercado)}</span></p>
-                <span className="flex items-center gap-2"><Prob prob={Math.round(x.chance)} /><span className={x.resultado === "ganhou" ? "font-semibold text-primary" : x.resultado === "perdeu" ? "font-semibold text-destructive" : "text-xs text-muted-foreground"}>{x.resultado === "ganhou" ? "✓" : x.resultado === "perdeu" ? "✗" : x.resultado === "anulada" ? "anulada" : "aguardando"}</span></span>
+                <span className="flex items-center gap-2">{x.odd ? <span className="text-xs text-muted-foreground">odd {x.odd.toFixed(2).replace(".", ",")}{x.oddEstimada ? "*" : ""}</span> : null}<Prob prob={Math.round(x.chance)} /><span className={x.resultado === "ganhou" ? "font-semibold text-primary" : x.resultado === "perdeu" ? "font-semibold text-destructive" : "text-xs text-muted-foreground"}>{x.resultado === "ganhou" ? "✓" : x.resultado === "perdeu" ? "✗" : x.resultado === "anulada" ? "anulada" : "aguardando"}</span></span>
               </li>)}</ul>
             </div>); })}</div>
         </details>); })}</div>

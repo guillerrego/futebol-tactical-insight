@@ -165,6 +165,15 @@ export function oportunidadesEV(jogos: JogoEV[], lista: Odd99[], corrigir?: (pro
 
 /** Todos os mercados do app com odd na 99play, já com a chance ajustada pela odd da casa (sem cortes de chance ou EV). */
 /** `corrigir`: correção da chance pelo histórico de acertos (calibração), aplicada depois da mistura com a casa. */
+/** Odd da 99play de um mercado pelo nome usado no app ("Vitória Time", "Empate", "Time ou empate", "Mais de 2.5 gols"…). */
+export function oddDoMercado99(o: Odd99, casa: string, fora: string, nome: string): number | undefined {
+  if (nome === `Vitória ${casa}`) return o.um || undefined;
+  if (nome === "Empate") return o.empate || undefined;
+  if (nome === `Vitória ${fora}`) return o.dois || undefined;
+  for (const [k, v] of Object.entries(o.mercados ?? {})) if (k.replaceAll("{C}", casa).replaceAll("{F}", fora) === nome && v > 1) return v;
+  return undefined;
+}
+
 export function candidatos99(jogos: JogoEV[], lista: Odd99[], corrigir?: (prob: number) => number): OportunidadeEV[] {
   return jogos.flatMap((j) => {
     const o = j.placar ? null : oddsDoJogo(lista, j.casa, j.fora);

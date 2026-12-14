@@ -909,13 +909,15 @@ export const historicoMelhoresMercados = createServerFn({ method: "GET" })
  * cada jogo (`pan:{fixture}`), conferidos pelo placar. Panoramas feitos antes desta estatística (só `panorama-pre:{fixture}`)
  * entram lendo o texto com os mercados do jogo. 5 minutos de cache.
  */
-export type ItemPanorama = { fixture: number; jogo: string; hora: string; mercado: string; chance: number; resultado: ResultadoDia; evento99?: number };
+export type ItemPanorama = { fixture: number; jogo: string; hora: string; mercado: string; chance: number; resultado: ResultadoDia; evento99?: number;
+  /** Odd da 99play quando o panorama foi feito (NBA: jogador com odd estimada). */
+  odd?: number; oddEstimada?: boolean };
 export async function carregarHistoricoPanorama(): Promise<{ dias: { data: string; itens: ItemPanorama[] }[] }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const CHAVE = "pan-historico-v3";
+  const CHAVE = "pan-historico-v4";
   const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
   if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: ItemPanorama[] }[] };
-  type Guardado = { fixture: number; jogo: string; hora: string; palpites: { mercado: string; chance: number }[]; evento99?: number };
+  type Guardado = { fixture: number; jogo: string; hora: string; palpites: { mercado: string; chance: number; odd?: number; oddEstimada?: boolean }[]; evento99?: number };
   const [{ data: pan }, { data: pre }] = await Promise.all([
     supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "pan:%").order("atualizado_em", { ascending: false }).limit(600),
     supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "panorama-pre:%").order("atualizado_em", { ascending: false }).limit(600),
@@ -951,9 +953,11 @@ export async function carregarHistoricoPanorama(): Promise<{ dias: { data: strin
     } catch (e) { console.error("99play no panorama", e); }
   }
   const ev99 = new Map(lista.filter((g) => g.evento99).map((g) => [g.fixture, g.evento99!]));
+  const extra = new Map(lista.flatMap((g) => g.palpites.map((p) => [`${g.fixture}|${p.mercado}`, p] as const)));
   const conf = await conferir(lista.flatMap((g) => g.palpites.map((p) => ({ tipo: "simples" as const, odd: 0, chance: p.chance,
     pernas: [{ esporte: "futebol" as const, fixture: g.fixture, jogo: g.jogo, hora: g.hora, mercado: p.mercado, chance: p.chance, odd: 0, ev: 0 }] }))), supabaseAdmin);
-  const itens: ItemPanorama[] = conf.map((x) => { const p = x.pernas[0]!; const ev = ev99.get(p.fixture); return { fixture: p.fixture, jogo: p.jogo, hora: p.hora, mercado: p.mercado, chance: p.chance, resultado: x.resultado, ...(ev ? { evento99: ev } : {}) }; });
+  const itens: ItemPanorama[] = conf.map((x) => { const p = x.pernas[0]!; const ev = ev99.get(p.fixture); const e = extra.get(`${p.fixture}|${p.mercado}`);
+    return { fixture: p.fixture, jogo: p.jogo, hora: p.hora, mercado: p.mercado, chance: p.chance, resultado: x.resultado, ...(ev ? { evento99: ev } : {}), ...(e?.odd ? { odd: e.odd } : {}) }; });
   const dataBR = (h: string) => new Date(h).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const porDia = new Map<string, ItemPanorama[]>();
   for (const it of itens) porDia.set(dataBR(it.hora), [...(porDia.get(dataBR(it.hora)) ?? []), it]);
@@ -969,10 +973,10 @@ export const historicoPanorama = createServerFn({ method: "GET" })
 /** Histórico do "🧠 Panorama da partida" da NBA (`pannba:{eventoId}`), conferido pelo boxscore final. 5 minutos de cache. */
 export async function carregarHistoricoPanoramaNBA(): Promise<{ dias: { data: string; itens: ItemPanorama[] }[] }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const CHAVE = "pannba-historico-v3";
+  const CHAVE = "pannba-historico-v4";
   const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
   if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: ItemPanorama[] }[] };
-  type Guardado = { fixture: number; jogo: string; hora: string; palpites: { mercado: string; chance: number }[]; evento99?: number };
+  type Guardado = { fixture: number; jogo: string; hora: string; palpites: { mercado: string; chance: number; odd?: number; oddEstimada?: boolean }[]; evento99?: number };
   const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").like("chave", "pannba:%").order("atualizado_em", { ascending: false }).limit(600);
   const lista = (rows ?? []).map((r) => r.resposta as unknown as Guardado).filter((g) => g?.fixture && g.palpites?.length);
   // Jogos sem o id da 99play: procura pelos nomes nas linhas da NBA da 99play (só os que ainda não acabaram).
@@ -991,10 +995,12 @@ export async function carregarHistoricoPanoramaNBA(): Promise<{ dias: { data: st
     } catch (e) { console.error("99play no panorama NBA", e); }
   }
   const ev99 = new Map(lista.filter((g) => g.evento99).map((g) => [g.fixture, g.evento99!]));
+  const extra = new Map(lista.flatMap((g) => g.palpites.map((p) => [`${g.fixture}|${p.mercado}`, p] as const)));
   const conf = await conferir(lista.flatMap((g) => g.palpites.map((p) => ({ tipo: "simples" as const, odd: 0, chance: p.chance,
     pernas: [{ esporte: "nba" as const, fixture: g.fixture, jogo: g.jogo, hora: g.hora, mercado: p.mercado, chance: p.chance, odd: 0, ev: 0 }] }))), supabaseAdmin);
-  const itens: ItemPanorama[] = conf.map((x) => { const p = x.pernas[0]!; const ev = ev99.get(p.fixture);
-    return { fixture: p.fixture, jogo: p.jogo, hora: p.hora, mercado: p.mercado, chance: p.chance, resultado: x.resultado, ...(ev ? { evento99: ev } : {}) }; });
+  const itens: ItemPanorama[] = conf.map((x) => { const p = x.pernas[0]!; const ev = ev99.get(p.fixture); const e = extra.get(`${p.fixture}|${p.mercado}`);
+    return { fixture: p.fixture, jogo: p.jogo, hora: p.hora, mercado: p.mercado, chance: p.chance, resultado: x.resultado, ...(ev ? { evento99: ev } : {}),
+      ...(e?.odd ? { odd: e.odd } : {}), ...(e?.oddEstimada ? { oddEstimada: true } : {}) }; });
   const dataBR = (h: string) => new Date(h).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const porDia = new Map<string, ItemPanorama[]>();
   for (const it of itens) porDia.set(dataBR(it.hora), [...(porDia.get(dataBR(it.hora)) ?? []), it]);
