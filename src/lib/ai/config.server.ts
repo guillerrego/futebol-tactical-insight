@@ -1,5 +1,5 @@
 // Configuração da IA (antes: gateway do Lovable).
-// Ordem: GEMINI_API_KEY (Google Gemini, plano gratuito) → OPENAI_API_KEY (OpenAI).
+// Ordem: OPENAI_API_KEY (OpenAI) → GEMINI_API_KEY (Google Gemini, reserva). IA_PROVEDOR=gemini inverte.
 // Opcionais: GEMINI_MODEL, OPENAI_MODEL, OPENAI_BASE_URL.
 import { createOpenAI } from "@ai-sdk/openai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
@@ -8,7 +8,19 @@ import type { LanguageModel } from "ai";
 export type ConfigIA = { provedor: "gemini" | "openai"; apiKey: string; baseURL: string; model: string };
 
 export function configIA(): ConfigIA | null {
+  // Preferência: OPENAI_API_KEY (mesmo modelo usado no Lovable); GEMINI_API_KEY fica de reserva.
+  // IA_PROVEDOR=gemini força o Gemini mesmo com a chave da OpenAI cadastrada.
+  const openai = process.env["OPENAI_API_KEY"]?.trim();
   const gemini = process.env["GEMINI_API_KEY"]?.trim();
+  const forcaGemini = process.env["IA_PROVEDOR"]?.trim().toLowerCase() === "gemini";
+  if (openai && !forcaGemini) {
+    return {
+      provedor: "openai",
+      apiKey: openai,
+      baseURL: process.env["OPENAI_BASE_URL"] || "https://api.openai.com/v1",
+      model: process.env["OPENAI_MODEL"] || "gpt-6.1-sol",
+    };
+  }
   if (gemini) {
     return {
       provedor: "gemini",
@@ -17,14 +29,7 @@ export function configIA(): ConfigIA | null {
       model: process.env["GEMINI_MODEL"]?.trim() || "gemini-3.6-flash",
     };
   }
-  const apiKey = process.env["OPENAI_API_KEY"]?.trim();
-  if (!apiKey) return null;
-  return {
-    provedor: "openai",
-    apiKey,
-    baseURL: process.env["OPENAI_BASE_URL"] || "https://api.openai.com/v1",
-    model: process.env["OPENAI_MODEL"] || "gpt-6.1-sol",
-  };
+  return null;
 }
 
 /** Modelo pronto para o AI SDK, do provedor configurado. */
