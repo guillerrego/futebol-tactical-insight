@@ -969,12 +969,25 @@ export const historicoPanorama = createServerFn({ method: "GET" })
 /** Histórico do "🧠 Panorama da partida" da NBA (`pannba:{eventoId}`), conferido pelo boxscore final. 5 minutos de cache. */
 export async function carregarHistoricoPanoramaNBA(): Promise<{ dias: { data: string; itens: ItemPanorama[] }[] }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const CHAVE = "pannba-historico-v1";
+  const CHAVE = "pannba-historico-v2";
   const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
   if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: ItemPanorama[] }[] };
   type Guardado = { fixture: number; jogo: string; hora: string; palpites: { mercado: string; chance: number }[]; evento99?: number };
   const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").like("chave", "pannba:%").order("atualizado_em", { ascending: false }).limit(600);
   const lista = (rows ?? []).map((r) => r.resposta as unknown as Guardado).filter((g) => g?.fixture && g.palpites?.length);
+  // Jogos sem o id da 99play: procura pelos nomes nas linhas da NBA da 99play (só os que ainda não acabaram).
+  const faltam = lista.filter((g) => !g.evento99 && Date.parse(g.hora) > Date.now() - 4 * 3600_000);
+  if (faltam.length) {
+    try {
+      const [{ carregarTotaisNBA99 }, { mesmoTime }] = await Promise.all([import("./odds-99play-nba.functions"), import("./odds-99play")]);
+      const t = await carregarTotaisNBA99();
+      if ("totais" in t) for (const g of faltam) {
+        const [fora = "", casa = ""] = g.jogo.split(" @ ");
+        const e = t.totais.find((z) => (mesmoTime(z.casa, casa) && mesmoTime(z.fora, fora)) || (mesmoTime(z.casa, fora) && mesmoTime(z.fora, casa)));
+        if (e) g.evento99 = e.eventoId;
+      }
+    } catch (e) { console.error("99play no panorama NBA", e); }
+  }
   const ev99 = new Map(lista.filter((g) => g.evento99).map((g) => [g.fixture, g.evento99!]));
   const conf = await conferir(lista.flatMap((g) => g.palpites.map((p) => ({ tipo: "simples" as const, odd: 0, chance: p.chance,
     pernas: [{ esporte: "nba" as const, fixture: g.fixture, jogo: g.jogo, hora: g.hora, mercado: p.mercado, chance: p.chance, odd: 0, ev: 0 }] }))), supabaseAdmin);
