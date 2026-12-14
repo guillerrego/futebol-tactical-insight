@@ -18,6 +18,7 @@ import { historicoPalpitesDia, palpitesDoDia } from "@/lib/palpites-dia.function
 import { chaveAposta, chaveSelecoes } from "@/lib/palpites-dia";
 import { valorSugerido } from "@/lib/stake";
 import { ControleBanca, useBanca } from "@/components/ControleBanca";
+import { EscolherMercado } from "@/components/EscolherMercado";
 
 const CHAVE_BANCA = "craque-banca";
 function lerBanca() { try { return localStorage.getItem(CHAVE_BANCA) ?? ""; } catch { return ""; } }
@@ -152,7 +153,8 @@ function Conteudo() {
         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => cupom.remover(x)} aria-label={`Tirar ${x.mercado}`}>Tirar</Button>
       </li>)}</ul>}
       {selecoes.length > 1 && chanceJunta > 0 && <p className="mt-1 text-xs text-muted-foreground">Chance de bater tudo pelo app (se fossem independentes): <strong className="text-foreground">{decimal(chanceJunta, 1)}%</strong></p>}
-      <details className="mt-3" open={selecoes.length === 0}>
+      <EscolherMercado />
+      <details className="mt-3">
         <summary className="cursor-pointer text-sm text-accent">+ Adicionar seleção à mão{filtro === "nba" ? " (NBA)" : " (futebol)"}</summary>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           <label className="text-xs text-muted-foreground sm:col-span-2">Jogo<Input value={jogo} onChange={(e) => setJogo(e.target.value)} placeholder="Ex.: Hawks @ Celtics" /></label>
