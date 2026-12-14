@@ -46,7 +46,7 @@ export default defineConfig(({ command, mode }) => {
             nitro({
               preset: "cloudflare-module",
               output: { dir: "dist", serverDir: "dist/server", publicDir: "dist/client" },
-              cloudflare: { nodeCompat: true, deployConfig: true, wrangler: { name: "craque-ia", observability: { logs: { enabled: true, invocation_logs: true } } } },
+              cloudflare: { nodeCompat: true, deployConfig: true, wrangler: { name: "craque-ia", limits: { subrequests: 10000, cpu_ms: 60000 }, observability: { logs: { enabled: true, invocation_logs: true } } } },
             }),
           ]
         : []),
