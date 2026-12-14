@@ -27,7 +27,7 @@ export function ValorPinnacle({ esporte, data }: { esporte: "futebol" | "nba"; d
     {!userId ? <div className="mt-3"><EntrarApostas /></div>
       : q.isLoading ? <p className="mt-2 animate-pulse text-sm text-muted-foreground">Comparando com a Pinnacle…</p>
       : q.isError ? <p role="alert" className="mt-2 text-sm text-destructive">Não foi possível comparar agora. Tente de novo mais tarde.</p>
-      : q.data && "semChave" in q.data ? <p className="mt-2 text-sm text-muted-foreground">Falta a chave da The Odds API: crie a conta grátis em the-odds-api.com e guarde a chave nos Secrets do Lovable com o nome <strong>ODDS_API_KEY</strong>.</p>
+      : q.data && "semChave" in q.data ? <p className="mt-2 text-sm text-muted-foreground">Falta a chave da The Odds API: crie a conta grátis em the-odds-api.com e guarde a chave nos secrets da Cloudflare com o nome <strong>ODDS_API_KEY</strong>.</p>
       : r && <>
         {avisos.length > 0 && <p className="mt-2 text-xs text-amber-500">{avisos.join(" ")}</p>}
         {lista.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhuma odd da 99play 5%+ acima da Pinnacle agora ({r.comparados} mercados comparados nos dois esportes).</p>

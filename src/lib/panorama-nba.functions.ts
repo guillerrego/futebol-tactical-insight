@@ -113,10 +113,10 @@ export const panoramaNBAIA = createServerFn({ method: "POST" })
       const chave = `panorama-nba:${data.eventoId}:${Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, "0")).join("").slice(0, 24)}`;
       const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
       if (c) return c.resposta as unknown as Resposta;
-      const apiKey = process.env["LOVABLE_API_KEY"];
-      if (!apiKey) return { erro: "A conexão com Lovable AI não está configurada." };
+      const apiKey = (await import("./ai/config.server.ts")).configIA()?.apiKey;
+      if (!apiKey) return { erro: "A IA não está configurada: falta a chave OPENAI_API_KEY." };
       const { createTextCall } = await import("./ai/responses.server.ts");
-      const result = createTextCall(new Request("https://craque-ia.internal/panorama-nba"), { apiKey, baseURL: "https://ai.gateway.lovable.dev/v1", model: "openai/gpt-6.1-sol" },
+      const result = createTextCall(new Request("https://craque-ia.internal/panorama-nba"), (await import("./ai/config.server.ts")).configIA()!,
         [{ role: "user", content: JSON.stringify(contexto) }], instrucoes);
       const texto = (await result.text).trim();
       if (!texto) return { erro: "A IA não devolveu o panorama. Tente de novo." };

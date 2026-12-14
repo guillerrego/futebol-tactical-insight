@@ -69,8 +69,8 @@ export const panoramaFutebolIA = createServerFn({ method: "POST" })
       const chave = `panorama:${data.fixture}:${Math.floor(jogo.minuto / 5)}:${jogo.gc}-${jogo.gf}:${jogo.eventos.filter((e) => e.tipo === "vermelho").length}`;
       const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
       if (c) return { ...(c.resposta as unknown as { texto: string; minuto: number; geradoEm: string }), reutilizado: true };
-      const apiKey = process.env["LOVABLE_API_KEY"];
-      if (!apiKey) return { erro: "A conexão com Lovable AI não está configurada." };
+      const apiKey = (await import("./ai/config.server.ts")).configIA()?.apiKey;
+      if (!apiKey) return { erro: "A IA não está configurada: falta a chave OPENAI_API_KEY." };
       const contexto = {
         jogo: { casa: jogo.casa, fora: jogo.fora, placar: `${jogo.gc} × ${jogo.gf}`, minuto: jogo.minuto, status: jogo.status },
         eventos: jogo.eventos.filter((e) => e.tipo !== "outro").map((e) => `${e.minuto}' ${e.tipo} ${e.time === "casa" ? jogo.casa : jogo.fora} ${e.texto}`),
@@ -80,7 +80,7 @@ export const panoramaFutebolIA = createServerFn({ method: "POST" })
           mercadosPreJogo: (pre.mercados ?? []).slice(0, 8), desfalques: { casa: pre.desfalques?.casa?.length ?? 0, fora: pre.desfalques?.fora?.length ?? 0 } },
       };
       const { createTextCall } = await import("./ai/responses.server.ts");
-      const result = createTextCall(new Request("https://craque-ia.internal/panorama"), { apiKey, baseURL: "https://ai.gateway.lovable.dev/v1", model: "openai/gpt-6.1-sol" },
+      const result = createTextCall(new Request("https://craque-ia.internal/panorama"), (await import("./ai/config.server.ts")).configIA()!,
         [{ role: "user", content: JSON.stringify(contexto) }], instrucoes);
       const texto = (await result.text).trim();
       if (!texto) return { erro: "A IA não devolveu o panorama. Tente de novo." };

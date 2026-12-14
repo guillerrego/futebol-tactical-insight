@@ -221,8 +221,8 @@ export const palpiteIAOddsAltas = createServerFn({ method: "POST" })
       if (c) return { ...(c.resposta as unknown as RespostaIAOddsAltas), reutilizado: true };
       const { data: bloqueio } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", "gateway-bloqueado").maybeSingle();
       if (bloqueio) return bloqueio.resposta as unknown as { erro: string };
-      const apiKey = process.env["LOVABLE_API_KEY"];
-      if (!apiKey) return { erro: "A conexão com Lovable AI não está configurada." };
+      const apiKey = (await import("./ai/config.server.ts")).configIA()?.apiKey;
+      if (!apiKey) return { erro: "A IA não está configurada: falta a chave OPENAI_API_KEY." };
       const { data: prev } = await supabaseAdmin.from("previsoes").select("fixture_id, payload").in("fixture_id", [...new Set(lista.map((x) => x.fixture))]);
       type Pre = { percent?: unknown; lc?: number; lf?: number; liga?: string; pilares?: { nome: string; texto: string; efeito: string }[]; desfalques?: { casa?: unknown[]; fora?: unknown[] } };
       const pre = new Map((prev ?? []).map((r) => [r.fixture_id as number, r.payload as unknown as Pre]));
@@ -235,7 +235,7 @@ export const palpiteIAOddsAltas = createServerFn({ method: "POST" })
           desfalques: { casa: p.desfalques?.casa?.length ?? 0, fora: p.desfalques?.fora?.length ?? 0 } }])),
       };
       const { createTextCall } = await import("./ai/responses.server.ts");
-      const result = createTextCall(new Request("https://craque-ia.internal/odds-altas"), { apiKey, baseURL: "https://ai.gateway.lovable.dev/v1", model: "openai/gpt-6.1-sol" },
+      const result = createTextCall(new Request("https://craque-ia.internal/odds-altas"), (await import("./ai/config.server.ts")).configIA()!,
         [{ role: "user", content: JSON.stringify(contexto) }], instrucoesIAOddsAltas);
       const lido = lerRespostaIA((await result.text).trim(), lista.length);
       if (!lido) return { erro: "A IA não devolveu um palpite válido. Tente de novo." };
@@ -380,14 +380,14 @@ export const coberturaIAOddsAltas = createServerFn({ method: "POST" })
       if (c) return { ...(c.resposta as unknown as { principal: { pernas: string[]; odd: number; chance: number }; coberturas: CoberturaIA[]; geradoEm: string }), reutilizado: true };
       const { data: bloqueio } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", "gateway-bloqueado").maybeSingle();
       if (bloqueio) return bloqueio.resposta as unknown as { erro: string };
-      const apiKey = process.env["LOVABLE_API_KEY"];
-      if (!apiKey) return { erro: "A conexão com Lovable AI não está configurada." };
+      const apiKey = (await import("./ai/config.server.ts")).configIA()?.apiKey;
+      if (!apiKey) return { erro: "A IA não está configurada: falta a chave OPENAI_API_KEY." };
       const contexto = {
         principal: { pernas: principal.pernas.map((p) => ({ perna: nomePerna(p), odd: p.odd, chanceApp: Math.round(p.chance) })), odd: principal.odd, chanceApp: principal.chance },
         opcoes: opcoes.map((x, i) => ({ id: i + 1, jogo: x.jogo, mercado: x.mercado, odd: x.odd, chanceApp: Math.round(x.chance), cobre: x.cobre, estatisticas: x.detalhe })),
       };
       const { createTextCall } = await import("./ai/responses.server.ts");
-      const result = createTextCall(new Request("https://craque-ia.internal/cobertura"), { apiKey, baseURL: "https://ai.gateway.lovable.dev/v1", model: "openai/gpt-6.1-sol" },
+      const result = createTextCall(new Request("https://craque-ia.internal/cobertura"), (await import("./ai/config.server.ts")).configIA()!,
         [{ role: "user", content: JSON.stringify(contexto) }], instrucoesCobertura);
       const lido = lerCoberturasIA((await result.text).trim(), opcoes.length, (id) => opcoes[id - 1]!.cobre.length > 0);
       if (!lido) return { erro: "A IA não devolveu coberturas válidas. Tente de novo." };
@@ -786,8 +786,8 @@ export const palpitesIADoDia = createServerFn({ method: "POST" })
       if (data.data < hoje) return { erro: "Os palpites da IA só podem ser gerados para hoje ou para os próximos dias." };
       const { data: bloqueio } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", "gateway-bloqueado").maybeSingle();
       if (bloqueio) return bloqueio.resposta as unknown as { erro: string };
-      const apiKey = process.env["LOVABLE_API_KEY"];
-      if (!apiKey) return { erro: "A conexão com Lovable AI não está configurada." };
+      const apiKey = (await import("./ai/config.server.ts")).configIA()?.apiKey;
+      if (!apiKey) return { erro: "A IA não está configurada: falta a chave OPENAI_API_KEY." };
       const { mercadoOddsAltas, lerEscolhaIA } = await import("./palpites-dia");
       const comPrazo = <T,>(p: Promise<T[]>) => Promise.race([p.catch(() => [] as T[]), new Promise<T[]>((ok) => setTimeout(() => ok([]), 25_000))]);
       const [base, altas] = await Promise.all([comPrazo(candidatosDoDia(data.data, 55, false)), comPrazo(candidatosOddsAltas(data.data))]);
@@ -806,7 +806,7 @@ export const palpitesIADoDia = createServerFn({ method: "POST" })
           liga: p.liga, chances1x2: p.percent, golsEsperados: { casa: p.lc, fora: p.lf }, pontos: p.pilares?.map((q) => `${q.nome}: ${q.efeito}`) }])),
       };
       const { createTextCall } = await import("./ai/responses.server.ts");
-      const result = createTextCall(new Request("https://craque-ia.internal/ia-dia"), { apiKey, baseURL: "https://ai.gateway.lovable.dev/v1", model: "openai/gpt-6.1-sol" },
+      const result = createTextCall(new Request("https://craque-ia.internal/ia-dia"), (await import("./ai/config.server.ts")).configIA()!,
         [{ role: "user", content: JSON.stringify(contexto) }], instrucoesIADia);
       const lido = lerEscolhaIA((await result.text).trim(), lista.length, 10);
       if (!lido) return { erro: "A IA não devolveu palpites válidos. Tente de novo." };
