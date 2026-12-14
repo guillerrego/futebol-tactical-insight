@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ContaApostasProvider } from "@/components/ContaApostas";
 import { AnalisesProvider } from "@/components/AnalisesProvider";
 import { InstalarApp } from "@/components/InstalarApp";
+import { AtualizarApp } from "@/components/AtualizarApp";
 
 function NotFoundComponent() {
   return (
@@ -137,7 +138,7 @@ function RootComponent() {
   // Não guarda jogos, odds nem análises, para nunca exibir dados desatualizados.
   useEffect(() => {
     if (!("serviceWorker" in navigator) || import.meta.env.DEV) return;
-    navigator.serviceWorker.register("/sw.js").catch(() => {
+    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {
       /* sem service worker o app segue funcionando normalmente */
     });
   }, []);
@@ -147,6 +148,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <ContaApostasProvider><AnalisesProvider><Outlet /></AnalisesProvider></ContaApostasProvider>
       <InstalarApp />
+      <AtualizarApp />
     </QueryClientProvider>
   );
 }
