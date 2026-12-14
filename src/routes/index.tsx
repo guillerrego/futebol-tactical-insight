@@ -78,7 +78,7 @@ function Index() {
               <p className="mb-4 text-center text-sm text-muted-foreground">Escolha um jogo de futebol e a IA cruza todos os dados dele para mostrar o que pode acontecer. <Link to="/panorama-estatisticas" className="text-accent underline">📊 Estatísticas →</Link></p>
               {carregando ? <p className="text-center text-muted-foreground">Conferindo sua conta…</p>
                 : !userId ? <div className="mx-auto max-w-md space-y-3"><p className="text-center text-sm text-muted-foreground">Entre na sua conta para usar o panorama (ele usa crédito de IA).</p><EntrarApostas /></div>
-                : <><PanoramaPartida /><Top8Panoramas /></>}
+                : <><PanoramaPartida /><Top8Panoramas esporte="futebol" /></>}
             </> : sub === "panorama-nba" ? <>
               <p className="mb-4 text-center text-sm text-muted-foreground">Escolha um jogo da NBA e a IA cruza todos os dados dele. <Link to="/panorama-estatisticas" search={{ esporte: "nba" }} className="text-accent underline">📊 Estatísticas →</Link></p>
               <PanoramaNBAComData />

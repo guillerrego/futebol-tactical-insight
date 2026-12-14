@@ -11,16 +11,17 @@ const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-d
 const num = (n: number) => String(n).replace(".", ",");
 
 /** "🏆 As 8 mais favoráveis dos panoramas de hoje": a IA escolhe entre os palpites de todos os panoramas do dia. */
-export function Top8Panoramas() {
+export function Top8Panoramas({ esporte = "futebol" }: { esporte?: "futebol" | "nba" }) {
   const data = hoje();
+  const nomeEsporte = esporte === "nba" ? "🏀 NBA" : "⚽ Futebol";
   const ler = useServerFn(top8Panoramas);
-  const guardado = useQuery({ queryKey: ["top8", data], queryFn: () => ler({ data: { data, gerar: false } }) });
-  const gerar = useMutation({ mutationFn: () => ler({ data: { data, gerar: true } }), onSuccess: () => void guardado.refetch() });
+  const guardado = useQuery({ queryKey: ["top8", esporte, data], queryFn: () => ler({ data: { data, gerar: false, esporte } }) });
+  const gerar = useMutation({ mutationFn: () => ler({ data: { data, gerar: true, esporte } }), onSuccess: () => void guardado.refetch() });
   const r = gerar.data && "itens" in gerar.data ? gerar.data : guardado.data && "itens" in guardado.data ? guardado.data : null;
   const erro = gerar.data && "erro" in gerar.data ? gerar.data.erro : gerar.isError ? "Não foi possível escolher agora. Tente de novo." : "";
   return <section className="mt-6 rounded-xl border-2 border-accent/60 bg-card p-4" aria-label="As 8 mais favoráveis dos panoramas">
-    <h2 className="font-semibold text-foreground">🏆 As 8 mais favoráveis dos panoramas de hoje</h2>
-    <p className="text-xs text-muted-foreground">Depois de gerar os panoramas dos jogos (futebol e NBA), a IA olha todos os palpites deles e escolhe os 8 mais favoráveis, pesando o que mais está acertando de verdade em cada tipo de mercado (panoramas, Certeiras e Melhores mercados). Só jogos que ainda não começaram.</p>
+    <h2 className="font-semibold text-foreground">🏆 As 8 mais favoráveis dos panoramas de hoje · {nomeEsporte}</h2>
+    <p className="text-xs text-muted-foreground">Depois de gerar os panoramas dos jogos {esporte === "nba" ? "da NBA" : "de futebol"}, a IA olha todos os palpites deles e escolhe os 8 mais favoráveis, pesando o que mais está acertando de verdade em cada tipo de mercado (panoramas, Certeiras e Melhores mercados). Só jogos que ainda não começaram.</p>
     <Button className="mt-3" disabled={gerar.isPending} onClick={() => gerar.mutate()}>{gerar.isPending ? "A IA está escolhendo… (até 1 minuto)" : r ? "Escolher de novo com os panoramas atuais" : "🏆 Escolher as 8 mais favoráveis"}</Button>
     {erro && <p role="alert" className="mt-2 text-sm text-destructive">{erro}</p>}
     {r && <>

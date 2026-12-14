@@ -54,7 +54,7 @@ export function PanoramaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
           <p className="mt-4 text-[11px] text-muted-foreground">Panorama feito pela IA com os dados do app. É uma leitura, não uma certeza. Sem garantia de acerto.</p>
         </div>}
         <PanoramasFeitos esporte="nba" data={data} onAbrir={(fx) => { setEscolhido(String(fx)); gerar.reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
-        <Top8Panoramas />
+        <Top8Panoramas esporte="nba" />
       </>}
   </section>;
 }
