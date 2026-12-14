@@ -5,6 +5,7 @@ import { CupomFlutuante } from "@/components/CupomFlutuante";
 import { PalpitesDoDia } from "@/components/PalpitesDoDia";
 import { PanoramaPartida } from "@/components/PanoramaPartida";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
+import { BancaResumo } from "@/components/ControleBanca";
 
 type Aba = "futebol" | "nba" | "dia";
 
@@ -37,6 +38,7 @@ function Index() {
           <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-7xl">Jogos de hoje</h1>
           <Link to="/desempenho" className="mt-3 inline-block rounded-md border border-primary/50 px-3 py-1 text-sm font-semibold text-primary hover:bg-primary/10">📊 O que está dando lucro →</Link>
         </header>
+        <div className="mx-auto max-w-2xl"><BancaResumo /></div>
         <div className="mx-auto mb-8 grid max-w-2xl grid-cols-4 gap-1 rounded-xl border border-border bg-card p-1">
           <div role="tablist" aria-label="Esporte" className="col-span-3 grid grid-cols-3 gap-1">
             {abas.map(([valor, nome]) => (

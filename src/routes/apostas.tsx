@@ -17,6 +17,7 @@ import { useCalibracao } from "@/lib/use-calibracao";
 import { historicoPalpitesDia, palpitesDoDia } from "@/lib/palpites-dia.functions";
 import { chaveAposta, chaveSelecoes } from "@/lib/palpites-dia";
 import { valorSugerido } from "@/lib/stake";
+import { ControleBanca, useBanca } from "@/components/ControleBanca";
 
 const CHAVE_BANCA = "craque-banca";
 function lerBanca() { try { return localStorage.getItem(CHAVE_BANCA) ?? ""; } catch { return ""; } }
@@ -74,6 +75,9 @@ function Conteudo() {
   const [valor, setValor] = useState("");
   const [prob, setProb] = useState("");
   const [banca, setBanca] = useState("");
+  // Com o controle de banca configurado, a banca do valor sugerido (Kelly) vem dele (banca atual).
+  const { resumo: resumoBanca } = useBanca();
+  useEffect(() => { if (resumoBanca) setBanca((resumoBanca.bancaAtual / 100).toFixed(2).replace(".", ",")); }, [resumoBanca?.bancaAtual]);
   useEffect(() => { setBanca(lerBanca()); }, []);
   const cal = useCalibracao();
   const fechar = useServerFn(fechamentoApostas);
@@ -139,6 +143,7 @@ function Conteudo() {
   const rClv = resumoCLV(clvs);
 
   return <div className="space-y-6">
+    <ControleBanca />
     <section className="rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold text-foreground">Registrar aposta</h2>
       <p className="text-xs text-muted-foreground">Junte uma ou várias seleções (jogadores, mercados, jogos). Com duas ou mais, ela é salva como múltipla.</p>
