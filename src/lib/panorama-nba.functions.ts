@@ -23,7 +23,7 @@ Em "Como cada time chega": campanha, média de pontos, menor e maior pontuação
 Em "Ritmo e estilo do jogo": ritmo de cada time (posses), ataque e defesa (pontos a cada 100 posses e nível) e o que isso indica para o jogo.
 Em "Pontos": total esperado e pontos de cada time pela calculadora, a variação, e como isso se compara às linhas da 99play.
 Em "Jogadores em destaque": os jogadores da lista com a função, a nota (último jogo, média dos últimos 5 e se está em alta ou em baixa) e o mercado de maior chance.
-Em "Quem deve vencer": a chance de vitória de cada time.
+Em "Quem deve vencer": a chance de vitória de cada time e, se houver na lista, o handicap (diferença de pontos) mais coerente.
 Em "O que pode mudar o jogo": sinais contrários e riscos (desfalques em dúvida, jogo seguido, variação alta).
 Em "Palpites mais coerentes": até 3 mercados SOMENTE da lista mercados, copiando o nome exatamente e a chance, os que mais combinam com o panorama. Não cite odds nem prometa acerto.`;
 
@@ -72,6 +72,14 @@ export const panoramaNBAIA = createServerFn({ method: "POST" })
           }
         }
       }
+      // Handicap (spread) da 99play: chance pela diferença de pontos da calculadora (variação de 13 pontos) ou pelo modelo antigo.
+      for (const h of t?.handicaps ?? []) {
+        const lado = mesmoTime(h.nome, j.casa.nome) ? "casa" : mesmoTime(h.nome, j.fora.nome) ? "fora" : null;
+        if (!lado || Number.isInteger(h.linha)) continue;
+        const outro = lado === "casa" ? "fora" : "casa";
+        const m = proj ? pont.chanceMaisNBA(proj[lado].pontos - proj[outro].pontos, nba.DESVIO_MARGEM, -h.linha) : nba.chanceHandicap(j, lado, h.linha) * 100;
+        mercados.push({ nome: `Handicap ${j[lado].nome} ${h.linha > 0 ? "+" : ""}${h.linha}`, prob: r1(m) });
+      }
       const jogadores = dados && !("erro" in dados.r) ? dados.r.mercados.filter((m) => !m.duvida).slice(0, 15) : [];
       for (const m of jogadores) mercados.push({ nome: `${m.jogador} · ${m.nome}`, prob: r1(m.prob) });
       const notas = dados?.d ? notasJogadoresNBA({ id: j.id, hora: j.hora, casa: j.casa.nome, fora: j.fora.nome }, dados.d.jogadores, new Set()).slice(0, 10) : [];
@@ -83,7 +91,8 @@ export const panoramaNBAIA = createServerFn({ method: "POST" })
           ataqueDefesa: proj.ataqueDefesa, desfalquesTiram: { casa: proj.perdaCasa, fora: proj.perdaFora } },
         desfalques: des && { casa: des.casa.lista, fora: des.fora.lista },
         confrontoDireto: (j.confrontos ?? []).slice(0, 5),
-        linhas99play: t ? { total: t.linha, variacoes: (t.variacoes ?? []).map((v) => v.linha), times: (t.times ?? []).map((x) => ({ nome: x.nome, linha: x.linha })) } : null,
+        linhas99play: t ? { total: t.linha, variacoes: (t.variacoes ?? []).map((v) => v.linha), times: (t.times ?? []).map((x) => ({ nome: x.nome, linha: x.linha })),
+          handicaps: (t.handicaps ?? []).map((h) => ({ time: h.nome, linha: h.linha })) } : null,
         jogadores: jogadores.map((m) => ({ jogador: m.jogador, time: m.time, funcao: m.funcao && `${m.funcao.posicao ?? ""} ${m.funcao.rotulo}`.trim(), mercado: m.nome, chance: m.prob,
           nota: m.nota && { ultima: m.nota.ultima, media5: m.nota.media5, temporada: m.nota.temporada, tendencia: m.nota.tendencia } })),
         notasDosJogadores: notas.map((x) => ({ jogador: x.jogador, time: x.time, ultima: x.ultima, media5: x.media5, temporada: x.temporada, tendencia: x.tendencia })),

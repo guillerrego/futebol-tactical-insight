@@ -15,8 +15,8 @@ export const Route = createFileRoute("/panorama-estatisticas")({
 });
 
 const num = (n: number) => String(n).replace(".", ",");
-const TIPOS_NBA = ["Jogadores", "Total do jogo", "Pontos do time", "Vencedor"] as const;
-const tipoNBA = (m: string) => (/ · \d+\+ /.test(m) ? "Jogadores" : /^Vitória /.test(m) ? "Vencedor" : /^.+: (Mais|Menos) de/i.test(m) ? "Pontos do time" : "Total do jogo");
+const TIPOS_NBA = ["Jogadores", "Total do jogo", "Pontos do time", "Vencedor", "Handicap"] as const;
+const tipoNBA = (m: string) => (/ · \d+\+ /.test(m) ? "Jogadores" : /^Vitória /.test(m) ? "Vencedor" : /^Handicap /.test(m) ? "Handicap" : /^.+: (Mais|Menos) de/i.test(m) ? "Pontos do time" : "Total do jogo");
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const pct = (n: number | null) => (n === null ? "—" : `${num(n)}%`);
 const diaBR = (d: string) => { const t = new Date(`${d}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); };
