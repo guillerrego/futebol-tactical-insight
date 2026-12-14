@@ -4,7 +4,7 @@ import { dataCalendario, dataNBAPermitida, dataResultadoNBA, chaveAcessoCLV } fr
 const mocks = vi.hoisted(() => ({ placar: vi.fn(), from: vi.fn(), claims: vi.fn() }));
 vi.mock("./nba-jogadores.server", () => ({ placarNBA: mocks.placar }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: mocks.from, auth: { getClaims: mocks.claims } } }));
-import { validarPalpitesNBA, eventoNBAReconhecido, podeAtualizarFonte } from "./seguranca-esportes.server";
+import { validarPalpitesNBA, eventoNBAReconhecido, jogoJogadoresNBAReconhecido, podeAtualizarFonte } from "./seguranca-esportes.server";
 
 beforeEach(() => { vi.clearAllMocks(); });
 describe("proteção das consultas esportivas", () => {
@@ -34,6 +34,16 @@ describe("proteção das consultas esportivas", () => {
     expect(await podeAtualizarFonte(new Request("https://local/api/jogos", { headers: { Authorization: "Bearer invalid.test.token" } }))).toBe(false);
     mocks.claims.mockResolvedValue({ error: null, data: { claims: { sub: "owner" } } });
     expect(await podeAtualizarFonte(new Request("https://local/api/jogos", { headers: { Authorization: "Bearer valid.test.token" } }))).toBe(true);
+  });
+  it("só permite consultar jogadores de jogos futuros com times oficiais válidos", async () => {
+    const jogo = { eventoId: "401234567", casaId: "2", foraId: "14", casa: "Boston", fora: "Miami", hora: new Date(Date.now() + 3600_000).toISOString(), iniciado: false };
+    mocks.placar.mockResolvedValue([jogo]);
+    expect(await jogoJogadoresNBAReconhecido(jogo.eventoId)).toEqual(jogo);
+    expect(await jogoJogadoresNBAReconhecido("999999999")).toBeNull();
+    for (const alteracao of [{ iniciado: true }, { hora: "2099-inválido" }, { hora: new Date(Date.now() - 3600_000).toISOString() }, { casaId: "9999999" }, { foraId: "2" }]) {
+      mocks.placar.mockResolvedValue([{ ...jogo, ...alteracao }]);
+      expect(await jogoJogadoresNBAReconhecido(jogo.eventoId)).toBeNull();
+    }
   });
   it("o direito de acesso às odds de fechamento pertence à conta", () => {
     expect(chaveAcessoCLV("owner", "fecha99:123")).not.toBe(chaveAcessoCLV("other", "fecha99:123"));

@@ -18,8 +18,11 @@ export const jogadoresNBA = createServerFn({ method: "GET" })
     foraId: z.string().regex(/^\d{1,6}$/), fora: z.string().max(80),
   }).parse(d))
   .handler(async ({ data }) => {
+    const { jogoJogadoresNBAReconhecido } = await import("./seguranca-esportes.server");
+    const jogo = await jogoJogadoresNBAReconhecido(data.eventoId);
+    if (!jogo) return { erro: "Jogo fora da programação atual da NBA ou já iniciado." };
     const { mercadosJogadoresDoJogo } = await import("./nba-jogadores.server");
-    return mercadosJogadoresDoJogo(data);
+    return mercadosJogadoresDoJogo(jogo);
   });
 
 /** Histórico público dos mercados de jogadores, conferido com o boxscore final da ESPN. */
@@ -62,9 +65,12 @@ export const destaquesJogadoresNBA = createServerFn({ method: "GET" })
     foraId: z.string().regex(/^\d{1,6}$/), fora: z.string().max(80),
   }).parse(d))
   .handler(async ({ data }) => {
+    const { jogoJogadoresNBAReconhecido } = await import("./seguranca-esportes.server");
+    const jogo = await jogoJogadoresNBAReconhecido(data.eventoId);
+    if (!jogo) return { erro: "Jogo fora da programação atual da NBA ou já iniciado." };
     const { dadosJogoNBA } = await import("./nba-jogadores.server");
     const { destaquesDoJogoNBA } = await import("./nba-destaques");
-    const { r, d } = await dadosJogoNBA(data);
+    const { r, d } = await dadosJogoNBA(jogo);
     if ("erro" in r) return { erro: r.erro };
     if (!d) return { erro: "Não foi possível calcular os destaques agora." };
     return { destaques: destaquesDoJogoNBA(r.mercados, d) };

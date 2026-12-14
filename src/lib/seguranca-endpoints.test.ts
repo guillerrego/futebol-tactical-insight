@@ -1,15 +1,16 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ from: vi.fn(), live: vi.fn(), recognised: vi.fn(), games: vi.fn(), repeated: vi.fn(), fetch: vi.fn(), upsert: vi.fn() }));
+const m = vi.hoisted(() => ({ from: vi.fn(), live: vi.fn(), recognised: vi.fn(), playerGame: vi.fn(), playerData: vi.fn(), playerMarkets: vi.fn(), games: vi.fn(), repeated: vi.fn(), fetch: vi.fn(), upsert: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   const chain = { middleware: () => chain, inputValidator: () => chain, handler: (fn: unknown) => fn }; return chain;
 } }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: m.from } }));
-vi.mock("./seguranca-esportes.server", () => ({ eventoNBAReconhecido: m.recognised, jogosNBAReconhecidos: m.games }));
+vi.mock("./seguranca-esportes.server", () => ({ eventoNBAReconhecido: m.recognised, jogosNBAReconhecidos: m.games, jogoJogadoresNBAReconhecido: m.playerGame }));
+vi.mock("./nba-jogadores.server", () => ({ dadosJogoNBA: m.playerData, mercadosJogadoresDoJogo: m.playerMarkets }));
 vi.mock("./nba-intervalo.server", () => ({ jogoAoVivoNBA: m.live }));
 vi.mock("./repetidos-seguros.server", () => ({ repetidosVerificados: m.repeated }));
 vi.mock("./ultimos.server", () => ({ IDS: [], salvarResultados: vi.fn(), buscarUltimos: vi.fn(), ultimosDosTimes: vi.fn() }));
-import { aoVivoNBA } from "./nba.functions";
+import { aoVivoNBA, destaquesJogadoresNBA, jogadoresNBA } from "./nba.functions";
 import { linhasAoVivoNBA99 } from "./odds-99play-nba.functions";
 import { salvarRepetidos } from "./palpites-dia.functions";
 import { fechamentoApostas } from "./apostas.functions";
@@ -21,6 +22,26 @@ function query(data: unknown) {
   return q;
 }
 beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal("fetch", m.fetch); m.upsert.mockResolvedValue({ error: null }); });
+it.each([destaquesJogadoresNBA, jogadoresNBA])("recusa consultas de jogadores fora da programação antes de ler times ou boxscores", async (handler) => {
+  m.playerGame.mockResolvedValue(null);
+  const run = handler as unknown as (p: { data: unknown }) => Promise<unknown>;
+  expect(await run({ data: { eventoId: "999999999", casaId: "999", foraId: "888", hora: "2099-01-01T00:00:00Z" } }))
+    .toEqual({ erro: "Jogo fora da programação atual da NBA ou já iniciado." });
+  expect(m.playerData).not.toHaveBeenCalled();
+  expect(m.playerMarkets).not.toHaveBeenCalled();
+  expect(m.fetch).not.toHaveBeenCalled();
+});
+it.each([destaquesJogadoresNBA, jogadoresNBA])("usa times, nomes e horário oficiais mesmo quando o visitante envia outros", async (handler) => {
+  const jogo = { eventoId: "401234567", casaId: "2", foraId: "14", casa: "Boston Celtics", fora: "Miami Heat", hora: "2026-12-15T00:00:00Z", iniciado: false };
+  m.playerGame.mockResolvedValue(jogo);
+  m.playerData.mockResolvedValue({ r: { erro: "Sem amostra" } });
+  m.playerMarkets.mockResolvedValue({ erro: "Sem amostra" });
+  const run = handler as unknown as (p: { data: unknown }) => Promise<unknown>;
+  await run({ data: { eventoId: jogo.eventoId, casaId: "999", foraId: "888", casa: "Inventado", fora: "Falso", hora: "2099-01-01T00:00:00Z" } });
+  expect(m.playerGame).toHaveBeenCalledExactlyOnceWith(jogo.eventoId);
+  const consulta = handler === destaquesJogadoresNBA ? m.playerData : m.playerMarkets;
+  expect(consulta).toHaveBeenCalledExactlyOnceWith(jogo);
+});
 it("o acompanhamento ao vivo recusa jogos fora da programação sem buscar o resumo", async () => {
   m.recognised.mockResolvedValue(null);
   const run = aoVivoNBA as unknown as (p: { data: { eventoId: string } }) => Promise<unknown>;

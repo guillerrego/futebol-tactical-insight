@@ -23,6 +23,14 @@ export async function eventoNBAReconhecido(eventoId: string) {
   return jogos.find((j) => j.eventoId === eventoId) ?? null;
 }
 
+/** Player lookups use only upcoming scoreboard metadata, never caller-selected teams or seasons. */
+export async function jogoJogadoresNBAReconhecido(eventoId: string) {
+  const jogo = await eventoNBAReconhecido(eventoId);
+  if (!jogo || jogo.iniciado || !Number.isFinite(Date.parse(jogo.hora)) || Date.parse(jogo.hora) <= Date.now()
+    || !/^\d{1,6}$/.test(jogo.casaId) || !/^\d{1,6}$/.test(jogo.foraId) || jogo.casaId === jogo.foraId) return null;
+  return jogo;
+}
+
 /** Rebuild date and kickoff from the provider; submitted metadata never controls later result reads. */
 export async function validarPalpitesNBA<T extends { id: string; data: string; hora: string; jogo: string }>(palpites: T[]) {
   const { placarNBA } = await import("./nba-jogadores.server");
