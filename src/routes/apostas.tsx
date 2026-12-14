@@ -107,6 +107,12 @@ function Conteudo() {
   }
 
   const selecoes = cupom.lista;
+  // Tipo da aposta escolhido pelo usuário (pedido de 13/12/2026): simples (1 seleção) ou múltipla (2+).
+  const [tipoAposta, setTipoAposta] = useState<"simples" | "multipla">("simples");
+  useEffect(() => { if (selecoes.length > 1) setTipoAposta("multipla"); }, [selecoes.length]);
+  const multiplaIncompleta = tipoAposta === "multipla" && selecoes.length < 2;
+  const simplesDemais = tipoAposta === "simples" && selecoes.length > 1;
+  const jogosRepetidos = selecoes.length > 1 && new Set(selecoes.map((x) => x.fixture_id)).size < selecoes.length;
   const chanceJunta = selecoes.length ? (selecoes.every((x) => x.probabilidade > 0) ? probMultipla(selecoes) : 0) : 0;
   // Chance corrigida pelo histórico de acertos de cada tipo (calibração), usada no valor e no valor sugerido.
   const chanceCorrigida = selecoes.length && selecoes.every((x) => x.probabilidade > 0)
@@ -154,7 +160,16 @@ function Conteudo() {
     <ControleBanca />
     <section className="rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold text-foreground">Registrar aposta</h2>
-      <p className="text-xs text-muted-foreground">Junte uma ou várias seleções (jogadores, mercados, jogos). Com duas ou mais, ela é salva como múltipla.</p>
+      <div role="tablist" aria-label="Tipo da aposta" className="mt-2 inline-grid grid-cols-2 gap-1 rounded-lg border border-border p-1">
+        {([["simples", "🎯 Simples"], ["multipla", "🔗 Múltipla"]] as const).map(([v, t]) => <button key={v} type="button" role="tab" aria-selected={tipoAposta === v} onClick={() => setTipoAposta(v)}
+          className={`rounded-md px-3 py-1.5 text-sm font-semibold ${tipoAposta === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{t}</button>)}
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">{tipoAposta === "multipla"
+        ? `Múltipla: adicione 2 ou mais seleções (de um ou vários jogos) e informe a odd total. ${selecoes.length ? `${selecoes.length} ${selecoes.length === 1 ? "seleção" : "seleções"} até agora.` : ""}`
+        : "Simples: uma seleção só, com a odd dela."}</p>
+      {multiplaIncompleta && <p className="mt-1 text-xs text-amber-500">Falta{selecoes.length ? " mais 1 seleção" : "m 2 seleções"} para a múltipla.</p>}
+      {simplesDemais && <p className="mt-1 text-xs text-amber-500">Você tem {selecoes.length} seleções: mude para 🔗 Múltipla ou tire as que sobram.</p>}
+      {jogosRepetidos && <p className="mt-1 text-xs text-muted-foreground">Atenção: há seleções do mesmo jogo. Elas tendem a dar certo ou errado juntas, e algumas casas não aceitam.</p>}
       {selecoes.length > 0 && <ul className="mt-3 divide-y divide-border rounded-lg border border-border">{selecoes.map((x) => <li key={`${x.fixture_id}|${x.mercado}`} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
         <div className="min-w-0"><p className="text-foreground">{x.mercado}</p><p className="text-xs text-muted-foreground">{x.jogo}{x.probabilidade > 0 && <> · app <Prob prob={x.probabilidade} /></>}</p></div>
         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => cupom.remover(x)} aria-label={`Tirar ${x.mercado}`}>Tirar</Button>
@@ -186,7 +201,7 @@ function Conteudo() {
       {numero(odd) > 1 && <p className="mt-2 text-xs text-muted-foreground">Com odd {decimal(numero(odd))}, você precisa acertar mais de <strong className="text-foreground">{decimal(100 / numero(odd), 1)}%</strong> das vezes para ter lucro.{chanceCorrigida > 0 && (() => { const c = chanceCorrigida; const bruta = selecoes.length > 1 ? chanceJunta : selecoes[0]?.probabilidade ?? 0; return <> O app diz {decimal(bruta, 1)}%{Math.abs(bruta - c) >= 0.5 ? <> (corrigida pelo histórico: <strong className="text-foreground">{decimal(c, 1)}%</strong>)</> : null}: {c > 100 / numero(odd) ? <span className="text-primary">aposta com valor (EV+), se a chance estiver certa.</span> : <span className="text-destructive">a odd paga menos do que a chance vale.</span>}</>; })()}</p>}
       {erro && <p role="alert" className="mt-2 text-sm text-destructive">{erro}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button disabled={nova.isPending || !selecoes.length} onClick={() => nova.mutate()}>{nova.isPending ? "Salvando…" : selecoes.length > 1 ? `Salvar múltipla (${selecoes.length} seleções)` : "Salvar aposta"}</Button>
+        <Button disabled={nova.isPending || !selecoes.length || multiplaIncompleta || simplesDemais} onClick={() => nova.mutate()}>{nova.isPending ? "Salvando…" : tipoAposta === "multipla" ? `Salvar múltipla (${selecoes.length} seleções)` : "Salvar aposta simples"}</Button>
         {selecoes.length > 0 && <Button variant="ghost" onClick={cupom.limpar}>Limpar seleções</Button>}
       </div>
     </section>
