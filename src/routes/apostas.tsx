@@ -11,7 +11,13 @@ import { dinheiro, nomesStatus, probMultipla, resultadoAposta, UNIDADE_CENTAVOS,
 import { useCupom } from "@/lib/cupom";
 import { apostaNoEsporte, esporteDaAposta, ID_MANUAL, type Esporte } from "@/lib/esporte-aposta";
 import { analiseApostas } from "@/lib/calibracao";
-import { lucroPorTipo, lucroPorTipoNBA, tipoMercadoFutebol } from "@/lib/lucro-por-tipo";
+import { lucroPorTipo, tipoMercadoFutebol, tipoMercadoNBA } from "@/lib/lucro-por-tipo";
+
+/** Mercado escrito à mão (que o app não reconhece) entra nas estatísticas pelo próprio texto. */
+const comTexto = (classificar: (m: string, pernas?: unknown) => string) => (m: string, pernas?: unknown) => {
+  const t = classificar(m, pernas);
+  return t === "Outros" ? `✍️ ${m.trim().replace(/\s+/g, " ")}` : t;
+};
 import { clvPct, resumoCLV } from "@/lib/clv";
 import { useCalibracao } from "@/lib/use-calibracao";
 import { historicoPalpitesDia, palpitesDoDia } from "@/lib/palpites-dia.functions";
@@ -138,7 +144,8 @@ function Conteudo() {
   const pendentes = apostas.filter((x) => x.status === "pendente");
   const paraTipo = apostas.map((x) => ({ mercado: x.mercado, pernas: x.pernas, odd: x.odd, valor: resultadoAposta(x).valor, status: x.status }));
   const porTipo = doDia ? lucroPorTipo(paraTipo, (_m, pernas) => (Array.isArray(pernas) && pernas.length > 1 ? "Múltiplas" : "Simples"))
-    : filtro === "nba" ? lucroPorTipoNBA(paraTipo) : filtro === "futebol" ? lucroPorTipo(paraTipo, tipoMercadoFutebol) : [];
+    : filtro === "nba" ? lucroPorTipo(paraTipo, comTexto(tipoMercadoNBA)) : filtro === "futebol" ? lucroPorTipo(paraTipo, comTexto(tipoMercadoFutebol))
+    : lucroPorTipo(paraTipo, comTexto((m, p) => { const f = tipoMercadoFutebol(m, p); return f !== "Outros" ? f : tipoMercadoNBA(m, p); }));
   const fech = qFech.data ?? {};
   const clvs = apostas.flatMap((x) => { const f = fech[x.id]; return f?.final ? [clvPct(x.odd, f.odd)] : []; });
   const rClv = resumoCLV(clvs);
@@ -202,7 +209,7 @@ function Conteudo() {
         </section>
         {porTipo.length > 0 && <section className="rounded-xl border border-border bg-card p-4">
           <h2 className="font-semibold text-foreground">Lucro por tipo de mercado</h2>
-          <p className="text-xs text-muted-foreground">Mostra onde você ganha e onde perde. Tipos com prejuízo e 30+ apostas são candidatos a cortar. Só apostas resolvidas (sem anuladas).</p>
+          <p className="text-xs text-muted-foreground">Mostra onde você ganha e onde perde. Tipos com prejuízo e 30+ apostas são candidatos a cortar. Só apostas resolvidas (sem anuladas). Mercado escrito à mão que o app não reconhece aparece com ✍️ e o próprio texto.</p>
           <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[440px] text-left text-sm">
             <thead className="text-xs text-muted-foreground"><tr><th className="py-2 pr-3">Tipo</th><th className="pr-3 text-right">Apostas</th><th className="pr-3 text-right">Acerto</th><th className="pr-3 text-right">Lucro</th><th className="text-right">ROI</th></tr></thead>
             <tbody>{porTipo.map((g) => <tr key={g.tipo} className="border-t border-border text-foreground">

@@ -22,6 +22,7 @@ export function EscolherMercado() {
   const [data, setData] = useState(hoje);
   const [jogoId, setJogoId] = useState("");
   const [busca, setBusca] = useState("");
+  const [escrito, setEscrito] = useState(""), [chanceEscrita, setChanceEscrita] = useState("");
   const fut = useQuery({
     queryKey: ["escolher", "futebol", data], enabled: esporte === "futebol", staleTime: 5 * 60_000,
     queryFn: async () => {
@@ -75,6 +76,16 @@ export function EscolherMercado() {
     </label>}
     {jogoId && <>
       <Input className="mt-2" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar mercado (ex.: gols, escanteios, pontos, nome do jogador)" />
+      {/* Mercado escrito à mão, ligado ao jogo escolhido (pedido do usuário): entra nas estatísticas pelo texto escrito. */}
+      <div className="mt-2 flex flex-wrap items-end gap-2 rounded-lg border border-dashed border-border p-2">
+        <label className="min-w-[12rem] flex-1 text-xs text-muted-foreground">Ou escreva o mercado<Input value={escrito} onChange={(e) => setEscrito(e.target.value)} placeholder="Ex.: Flamengo vence o 1º tempo" /></label>
+        <label className="w-24 text-xs text-muted-foreground">Chance (%)<Input inputMode="decimal" value={chanceEscrita} onChange={(e) => setChanceEscrita(e.target.value)} placeholder="opcional" /></label>
+        <Button size="sm" variant="outline" disabled={!escrito.trim()} onClick={() => {
+          const p = Number(chanceEscrita.replace(",", "."));
+          cupom.adicionar([{ fixture_id: fixture, jogo: nomeJogo, mercado: escrito.trim().slice(0, 300), probabilidade: p >= 0 && p <= 100 ? Math.round(p) : 0 }]);
+          setEscrito(""); setChanceEscrita("");
+        }}>Adicionar</Button>
+      </div>
       {esporte === "nba" && jog.isLoading && <p className="mt-1 animate-pulse text-xs text-muted-foreground">Carregando os jogadores… (na primeira vez pode demorar)</p>}
       {!mercados.length ? <p className="mt-2 text-xs text-muted-foreground">Nenhum mercado {busca ? "com esse nome" : "do app para este jogo"}.</p>
         : <ul className="mt-2 max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border">{mercados.map((m) => <li key={m.nome} className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm">
