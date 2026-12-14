@@ -12,7 +12,7 @@ export const painelDesempenho = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<{ linhas: LinhaDesempenho[]; geradoEm: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const CHAVE = "painel-desempenho-v1";
+    const CHAVE = "painel-desempenho-v2";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
     if (c && Date.now() - Date.parse(c.atualizado_em) < 10 * 60_000) return c.resposta as unknown as { linhas: LinhaDesempenho[]; geradoEm: string };
     const { linhaDesempenho, semHistorico, ordenarDesempenho } = await import("./desempenho");
@@ -104,8 +104,6 @@ export const painelDesempenho = createServerFn({ method: "GET" })
     })().catch(falhou("As 8 mais favoráveis dos panoramas", "futebol")));
     const linhas = (await Promise.all(tarefas)).flat();
     linhas.push(
-      semHistorico("Cotações 1,45–1,65", "futebol", "Não guarda histórico (só a melhor do momento)."),
-      semHistorico("Odds de 1,80 a 2,20", "futebol", "Não guarda histórico."),
       semHistorico("Múltipla odd 3 a 5", "futebol", "Não guarda histórico."),
       semHistorico("NBA · Cruzamento dos jogadores", "nba", "Não guarda histórico."),
     );
