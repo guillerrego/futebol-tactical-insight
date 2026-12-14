@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Prob } from "@/components/Prob";
 import { EntrarApostas, SairApostas, useContaApostas } from "@/components/ContaApostas";
-import { alterarResultado, excluirAposta, excluirApostasAte, fechamentoApostas, listarApostas, salvarAposta, salvarMultipla } from "@/lib/apostas.functions";
+import { alterarResultado, excluirAposta, fechamentoApostas, listarApostas, salvarAposta, salvarMultipla } from "@/lib/apostas.functions";
 import { dinheiro, nomesStatus, probMultipla, resultadoAposta, UNIDADE_CENTAVOS, type StatusAposta } from "@/lib/apostas";
 import { useCupom } from "@/lib/cupom";
 import { apostaNoEsporte, esporteDaAposta, ID_MANUAL, type Esporte } from "@/lib/esporte-aposta";
@@ -233,7 +233,6 @@ function Conteudo() {
             })}</ul>}
           <p className="mt-2 text-xs text-muted-foreground">Apostas postas no cupom pelos jogos do app são conferidas sozinhas: futebol duas horas após o início, NBA assim que a ESPN marca o jogo como encerrado (simples e múltiplas do mesmo esporte). As lançadas à mão, as que misturam futebol e NBA e múltiplas com jogador que não entrou em quadra você marca como Ganhou, Perdeu ou Anulada.</p>
         </section>
-        <ApagarAte todas={q.data ?? []} aoApagar={() => void atualizar()} />
         <div className="text-center"><SairApostas /></div>
       </>}
   </div>;
@@ -247,25 +246,3 @@ function Cartao({ titulo, valor, detalhe, cor = "" }: { titulo: string; valor: s
   </div>;
 }
 
-/** Apagar de vez as apostas registradas até uma data (com confirmação, sem desfazer). */
-function ApagarAte({ todas, aoApagar }: { todas: { criado_em: string }[]; aoApagar: () => void }) {
-  const ontem = new Date(Date.now() - 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const [ate, setAte] = useState(ontem);
-  const [confirmar, setConfirmar] = useState(false);
-  const apagarAte = useServerFn(excluirApostasAte);
-  const m = useMutation({ mutationFn: () => apagarAte({ data: { ate } }), onSuccess: () => { setConfirmar(false); aoApagar(); } });
-  const dia = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const quantas = todas.filter((a) => dia(a.criado_em) <= ate).length;
-  const br = ate.split("-").reverse().join("/");
-  return <section className="rounded-xl border border-destructive/40 bg-card p-4">
-    <h2 className="font-semibold text-foreground">Apagar apostas antigas</h2>
-    <p className="mt-1 text-xs text-muted-foreground">Apaga de vez as apostas registradas até o fim do dia escolhido (horário de Brasília). Não dá para desfazer.</p>
-    <div className="mt-2 flex flex-wrap items-end gap-2">
-      <label className="text-xs text-muted-foreground">Até o dia<Input type="date" value={ate} max={ontem} onChange={(e) => { setAte(e.target.value); setConfirmar(false); }} className="w-44" /></label>
-      {!confirmar ? <Button variant="outline" disabled={!quantas} onClick={() => setConfirmar(true)}>Apagar {quantas} {quantas === 1 ? "aposta" : "apostas"}</Button>
-        : <><Button variant="destructive" disabled={m.isPending} onClick={() => m.mutate()}>{m.isPending ? "Apagando…" : `Sim, apagar ${quantas} até ${br}`}</Button><Button variant="ghost" onClick={() => setConfirmar(false)}>Cancelar</Button></>}
-    </div>
-    {m.data && <p className="mt-2 text-sm text-primary">{m.data.apagadas} {m.data.apagadas === 1 ? "aposta apagada" : "apostas apagadas"}.</p>}
-    {m.isError && <p role="alert" className="mt-2 text-sm text-destructive">Não foi possível apagar agora. Tente de novo.</p>}
-  </section>;
-}
