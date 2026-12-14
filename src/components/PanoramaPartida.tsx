@@ -10,7 +10,7 @@ const hoje = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/S
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 /** Mostra o texto da IA: linhas "## " viram títulos, "- " viram itens, "**x**" vira negrito. */
-function Texto({ texto }: { texto: string }) {
+export function TextoPanorama({ texto }: { texto: string }) {
   const negrito = (t: string) => t.split(/\*\*(.+?)\*\*/g).map((p, i) => (i % 2 ? <strong key={i}>{p}</strong> : p));
   return <div className="space-y-2">{texto.split("\n").filter((l) => l.trim()).map((l, i) => {
     const t = l.trim();
@@ -58,7 +58,7 @@ export function PanoramaPartida({ inicial }: { inicial?: number }) {
     {resposta && <section className="rounded-xl border-2 border-primary/50 bg-card p-4" aria-label="Panorama da IA">
       <h2 className="font-display text-2xl text-foreground">{jogo ? `${jogo.casa} × ${jogo.fora}` : resposta.jogo}</h2>
       <p className="text-xs text-muted-foreground">{jogo ? `${jogo.liga} · ${hora(jogo.hora)} · ` : ""}gerado às {hora(resposta.geradoEm)}</p>
-      <Texto texto={resposta.texto} />
+      <TextoPanorama texto={resposta.texto} />
       <p className="mt-4 text-[11px] text-muted-foreground">Panorama feito pela IA com os dados do app (chances, gols esperados, últimos jogos, mando, confronto direto, desfalques, análise em pontos, escanteios e cartões). É uma leitura, não uma certeza. Sem garantia de acerto.</p>
     </section>}
   </div>;

@@ -20,6 +20,7 @@ import { MultiplaNBA } from "@/components/MultiplaNBA";
 import { MultiplaOdd50NBA } from "@/components/MultiplaOdd50NBA";
 import { DoisJogosNBA } from "@/components/DoisJogosNBA";
 import { NotasNBA } from "@/components/NotasNBA";
+import { PanoramaNBA } from "@/components/PanoramaNBA";
 import { PontuacaoNBA } from "@/components/PontuacaoNBA";
 import { ValorPinnacle } from "@/components/ValorPinnacle";
 import { DestaquesNBA } from "@/components/DestaquesNBA";
@@ -35,7 +36,7 @@ const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10
 /** Página da NBA. `inicio`: dentro da tela inicial (sem o link "Craque IA" e sem o título grande). */
 export function ConteudoNBA({ inicio = false }: { inicio?: boolean }) {
   const [data, setData] = useState(hoje);
-  const [secao, setSecao] = useState<"jogos" | "jogadores" | "pontuacao">("jogos");
+  const [secao, setSecao] = useState<"jogos" | "jogadores" | "pontuacao" | "panorama">("jogos");
   const q = useQuery({ queryKey: ["nba", "ultimos15", data], queryFn: () => jogosNBA({ data: { data } }), refetchInterval: 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true });
   return (
     <>
@@ -47,7 +48,7 @@ export function ConteudoNBA({ inicio = false }: { inicio?: boolean }) {
         <div className="mx-auto mt-4 w-48"><Input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} /></div>
       </header>
       <div role="tablist" aria-label="Seções da NBA" className="mx-auto mb-6 grid max-w-sm grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1">
-        {([["jogos", "Jogos e pontos"], ["jogadores", "Jogadores"], ["pontuacao", "Pontuação"]] as const).map(([valor, nome]) => (
+        {([["jogos", "Jogos e pontos"], ["jogadores", "Jogadores"], ["pontuacao", "Pontuação"], ["panorama", "🧠 Panorama (IA)"]] as const).map(([valor, nome]) => (
           <button key={valor} type="button" role="tab" aria-selected={secao === valor} onClick={() => setSecao(valor)}
             className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${secao === valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{nome}</button>
         ))}
@@ -55,7 +56,7 @@ export function ConteudoNBA({ inicio = false }: { inicio?: boolean }) {
       {q.isLoading && <p className="text-center text-muted-foreground">Carregando jogos…</p>}
       {q.isError && <p className="text-center text-destructive">Não foi possível carregar os jogos da NBA.</p>}
       {q.data?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo da NBA nesta data.</p>}
-      {secao === "pontuacao" ? <PontuacaoNBA data={data} /> : secao === "jogos" ? <section role="tabpanel" aria-label="Jogos e pontos">
+      {secao === "panorama" ? <PanoramaNBA jogos={q.data ?? []} data={data} /> : secao === "pontuacao" ? <PontuacaoNBA data={data} /> : secao === "jogos" ? <section role="tabpanel" aria-label="Jogos e pontos">
         <ValorPinnacle esporte="nba" data={data} />
         {q.data && q.data.length > 0 && <CombinadaNBA jogos={q.data} data={data} />}
         <TotaisNBA jogos={q.data ?? []} data={data} />

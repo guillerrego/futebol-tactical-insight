@@ -3,17 +3,20 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Prob } from "@/components/Prob";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
-import { historicoPanorama } from "@/lib/palpites-dia.functions";
+import { historicoPanorama, historicoPanoramaNBA } from "@/lib/palpites-dia.functions";
 import { linhaDesempenho, type LinhaDesempenho } from "@/lib/desempenho";
 import { TIPOS_MERCADO, tipoMercado } from "@/lib/mercados-dia";
 import { linkEvento99 } from "@/lib/odds-99play";
 
 export const Route = createFileRoute("/panorama-estatisticas")({
+  validateSearch: (s: Record<string, unknown>): { esporte?: "nba" } => (s["esporte"] === "nba" ? { esporte: "nba" } : {}),
   head: () => ({ meta: [{ title: "Estatísticas · Panorama da partida — Craque IA" }, { name: "description", content: "Acerto e chance prometida dos palpites do Panorama da partida (IA), por tipo de mercado." }] }),
   component: Pagina,
 });
 
 const num = (n: number) => String(n).replace(".", ",");
+const TIPOS_NBA = ["Jogadores", "Total do jogo", "Pontos do time", "Vencedor"] as const;
+const tipoNBA = (m: string) => (/ · \d+\+ /.test(m) ? "Jogadores" : /^Vitória /.test(m) ? "Vencedor" : /^.+: (Mais|Menos) de/i.test(m) ? "Pontos do time" : "Total do jogo");
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const pct = (n: number | null) => (n === null ? "—" : `${num(n)}%`);
 const diaBR = (d: string) => { const t = new Date(`${d}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -37,15 +40,16 @@ function Tabela({ titulo, linhas }: { titulo: string; linhas: LinhaDesempenho[] 
   </section>;
 }
 
-function Conteudo() {
-  const ler = useServerFn(historicoPanorama);
-  const q = useQuery({ queryKey: ["panorama", "historico"], queryFn: () => ler(), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true });
+function Conteudo({ nba }: { nba: boolean }) {
+  const lerFut = useServerFn(historicoPanorama), lerNBA = useServerFn(historicoPanoramaNBA);
+  const q = useQuery({ queryKey: ["panorama", "historico", nba ? "nba" : "futebol"], queryFn: () => (nba ? lerNBA() : lerFut()), refetchInterval: 5 * 60_000, refetchOnWindowFocus: true });
   if (q.isLoading) return <p className="text-center text-muted-foreground animate-pulse">Conferindo os palpites…</p>;
   if (q.isError || !q.data) return <p role="alert" className="text-center text-destructive">Não foi possível carregar agora. Tente de novo.</p>;
   const todos = q.data.dias.flatMap((d) => d.itens);
   if (!todos.length) return <p className="text-center text-muted-foreground">Nenhum palpite guardado ainda. Eles entram aqui quando um panorama é gerado antes do jogo.</p>;
   const geral = resumo("Todos", todos);
-  const porTipo = TIPOS_MERCADO.map((t) => resumo(t, todos.filter((x) => tipoMercado(x.mercado) === t))).filter((l) => l.resolvidos > 0)
+  const tipo = (m: string) => (nba ? tipoNBA(m) : tipoMercado(m));
+  const porTipo = (nba ? [...TIPOS_NBA] : [...TIPOS_MERCADO]).map((t) => resumo(t, todos.filter((x) => tipo(x.mercado) === t))).filter((l) => l.resolvidos > 0)
     .sort((a, b) => ((b.acerto ?? 0) - (b.chanceMedia ?? 0)) - ((a.acerto ?? 0) - (a.chanceMedia ?? 0)) || b.resolvidos - a.resolvidos);
   const faixas = [[0, 60], [60, 70], [70, 80], [80, 101]] as const;
   const porChance = faixas.map(([de, ate]) => resumo(ate > 100 ? `${de}%+` : de === 0 ? `até ${ate - 1}%` : `${de}–${ate - 1}%`, todos.filter((x) => x.chance >= de && x.chance < ate))).filter((l) => l.resolvidos > 0);
@@ -67,7 +71,7 @@ function Conteudo() {
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">{hora(xs[0]!.hora)} · {sj.resolvidos ? `${sj.acertos}/${sj.resolvidos} acertos` : "aguardando"}
                   {xs.find((x) => x.evento99)?.evento99 && <a href={linkEvento99(xs.find((x) => x.evento99)!.evento99!)} target="_blank" rel="noreferrer" className="rounded border border-accent/60 px-1.5 py-0.5 font-semibold text-accent hover:bg-accent/10">99play ↗</a>}</span></p>
               <ul className="divide-y divide-border">{xs.map((x) => <li key={x.mercado} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-sm">
-                <p className="min-w-0 text-foreground"><strong>{x.mercado}</strong> <span className="text-[11px] text-muted-foreground">· {tipoMercado(x.mercado)}</span></p>
+                <p className="min-w-0 text-foreground"><strong>{x.mercado}</strong> <span className="text-[11px] text-muted-foreground">· {tipo(x.mercado)}</span></p>
                 <span className="flex items-center gap-2"><Prob prob={Math.round(x.chance)} /><span className={x.resultado === "ganhou" ? "font-semibold text-primary" : x.resultado === "perdeu" ? "font-semibold text-destructive" : "text-xs text-muted-foreground"}>{x.resultado === "ganhou" ? "✓" : x.resultado === "perdeu" ? "✗" : x.resultado === "anulada" ? "anulada" : "aguardando"}</span></span>
               </li>)}</ul>
             </div>); })}</div>
@@ -77,15 +81,21 @@ function Conteudo() {
 }
 
 function Pagina() {
+  const { esporte } = Route.useSearch();
+  const nba = esporte === "nba";
   const { userId, carregando } = useContaApostas();
   return <main className="mx-auto max-w-3xl px-4 py-8">
     <header className="mb-6 text-center">
       <Link to="/" className="font-display text-sm tracking-[0.3em] text-accent">← CRAQUE IA</Link>
-      <h1 className="mt-2 font-display text-4xl text-foreground">Estatísticas · 🧠 Panorama da partida</h1>
+      <h1 className="mt-2 font-display text-4xl text-foreground">Estatísticas · 🧠 Panorama da partida{nba ? " · NBA" : " · Futebol"}</h1>
+      <div className="mt-3 inline-flex gap-1 rounded-lg border border-border p-1 text-sm">
+        <Link to="/panorama-estatisticas" className={`rounded px-3 py-1 ${!nba ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>⚽ Futebol</Link>
+        <Link to="/panorama-estatisticas" search={{ esporte: "nba" }} className={`rounded px-3 py-1 ${nba ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>🏀 NBA</Link>
+      </div>
       <p className="mt-1 text-sm text-muted-foreground">Os "Palpites mais coerentes" que a IA deu no panorama de cada jogo, conferidos pelo placar.</p>
     </header>
     {carregando ? <p className="text-center text-muted-foreground">Conferindo sua conta…</p>
       : !userId ? <div className="mx-auto max-w-md space-y-3"><p className="text-center text-sm text-muted-foreground">Entre na sua conta para ver as estatísticas.</p><EntrarApostas /></div>
-      : <Conteudo />}
+      : <Conteudo nba={nba} />}
   </main>;
 }
