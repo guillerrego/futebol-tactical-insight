@@ -698,6 +698,17 @@ function lerValoresPinnacle(data: string): Promise<{ valores: import("./pinnacle
         }
       })().catch((e) => { console.error("Pinnacle NBA", e); avisos.push("Não foi possível comparar a NBA agora."); }),
     ]);
+    // Guarda a primeira vez de cada palpite com valor (EV 5%+), antes do jogo, para as estatísticas da Pinnacle —
+    // a seção saiu da tela (13/12/2026), mas a comparação continua nas Certeiras.
+    const lista = pin.comValorPinnacle(valores);
+    if (lista.length) {
+      const chave = `pin:${data}`;
+      const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
+      const antes = ((c?.resposta as unknown as { itens?: import("./pinnacle").ValorPinnacle[] } | null)?.itens) ?? [];
+      const vistos = new Set(antes.map((x) => `${x.esporte}|${x.fixture}|${x.mercado}`));
+      const novos = lista.filter((x) => Date.parse(x.hora) > Date.now() && !vistos.has(`${x.esporte}|${x.fixture}|${x.mercado}`));
+      if (novos.length) await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: { itens: [...antes, ...novos] } as unknown as Json, atualizado_em: new Date().toISOString() });
+    }
     return { valores, avisos };
   })();
   cacheValoresPin.set(data, { expira: Date.now() + 10 * 60_000, valor });
@@ -714,15 +725,6 @@ export const valorPinnacle = createServerFn({ method: "POST" })
     const pin = await import("./pinnacle");
     const { valores, avisos } = await lerValoresPinnacle(data.data);
     const lista = pin.comValorPinnacle(valores);
-    // Guarda a primeira vez de cada palpite com valor, antes do jogo (estatísticas).
-    if (lista.length) {
-      const chave = `pin:${data.data}`;
-      const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
-      const antes = ((c?.resposta as unknown as { itens?: import("./pinnacle").ValorPinnacle[] } | null)?.itens) ?? [];
-      const vistos = new Set(antes.map((x) => `${x.esporte}|${x.fixture}|${x.mercado}`));
-      const novos = lista.filter((x) => Date.parse(x.hora) > Date.now() && !vistos.has(`${x.esporte}|${x.fixture}|${x.mercado}`));
-      if (novos.length) await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: { itens: [...antes, ...novos] } as unknown as Json, atualizado_em: new Date().toISOString() });
-    }
     const { data: cota } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", "pinnacle-cota").maybeSingle();
     return { lista, comparados: valores.length, cotaRestante: (cota?.resposta as unknown as { restante?: number } | null)?.restante ?? null, avisos, lidoEm: new Date().toISOString() };
   });

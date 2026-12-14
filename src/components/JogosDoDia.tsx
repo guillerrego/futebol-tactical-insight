@@ -15,7 +15,6 @@ import { registrarEV } from "@/lib/ev-palpites.functions";
 import { useCalibracao } from "@/lib/use-calibracao";
 import { EscanteiosJogo } from "@/components/EscanteiosJogo";
 import { OddsAltas } from "@/components/OddsAltas";
-import { ValorPinnacle } from "@/components/ValorPinnacle";
 import { MultiplaOdd3a5 } from "@/components/MultiplaOdd3a5";
 import { MelhoresMercados } from "@/components/MelhoresMercados";
 import { GolsPorTime } from "@/components/GolsPorTime";
@@ -191,7 +190,6 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
             </li>)}</ul></article>)}</div> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
           </section>); })()}
         <MelhoresMercados data={data} />
-        <ValorPinnacle esporte="futebol" data={data} />
         <OddsAltas esporte="futebol" data={data} />
         <MultiplaOdd3a5 data={data} />
         {jogos && <GolsPorTime jogos={jogos} />}
