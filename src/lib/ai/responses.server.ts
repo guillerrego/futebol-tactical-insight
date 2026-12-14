@@ -1,21 +1,17 @@
-import { createOpenAI } from "@ai-sdk/openai";
+import { modeloIA, opcoesIA, type ConfigIA } from "./config.server";
 import { streamText, Output, type ModelMessage } from "ai";
 import { respostaAnaliseSchema } from "../analise-futebol";
 
 
 export function createResponsesCall(
   request: Request,
-  config: { baseURL: string; apiKey: string; model: string },
+  config: { baseURL: string; apiKey: string; model: string; provedor?: ConfigIA["provedor"] },
   messages: ModelMessage[],
   instructions?: string,
 ) {
-  const provider = createOpenAI({
-    baseURL: `${config.baseURL.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1`,
-    apiKey: config.apiKey,
-  });
   const reasoning = config.model !== "openai/chat-latest";
   const result = streamText({
-    model: provider.responses(config.model),
+    model: modeloIA(config),
     output: Output.object({ schema: respostaAnaliseSchema }),
     maxRetries: 0,
     maxOutputTokens: 2500,
@@ -23,19 +19,14 @@ export function createResponsesCall(
     ...(instructions ? { instructions } : {}),
     messages,
     abortSignal: request.signal,
-    providerOptions: {
-      openai: {
-        store: false,
-        ...(reasoning
-          ? {
-              forceReasoning: true,
-              reasoningEffort: "low",
-              reasoningSummary: "auto",
-              include: ["reasoning.encrypted_content"],
-            }
-          : {}),
-      },
-    },
+    providerOptions: opcoesIA(config, reasoning
+      ? {
+          forceReasoning: true,
+          reasoningEffort: "low",
+          reasoningSummary: "auto",
+          include: ["reasoning.encrypted_content"],
+        }
+      : {}) as any,
   });
   return {
     result,
@@ -47,22 +38,18 @@ export function createResponsesCall(
 /** Chamada de texto livre (sem formato estruturado), para resumos curtos como o panorama ao vivo. */
 export function createTextCall(
   request: Request,
-  config: { baseURL: string; apiKey: string; model: string },
+  config: { baseURL: string; apiKey: string; model: string; provedor?: ConfigIA["provedor"] },
   messages: ModelMessage[],
   instructions: string,
 ) {
-  const provider = createOpenAI({
-    baseURL: `${config.baseURL.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1`,
-    apiKey: config.apiKey,
-  });
   return streamText({
-    model: provider.responses(config.model),
+    model: modeloIA(config),
     maxRetries: 0,
     maxOutputTokens: 1200,
     // Mesmo formato da chamada estruturada acima (AI SDK com `instructions`).
     ...{ instructions },
     messages,
     abortSignal: request.signal,
-    providerOptions: { openai: { store: false, forceReasoning: true, reasoningEffort: "low" } },
+    providerOptions: opcoesIA(config, { forceReasoning: true, reasoningEffort: "low" }) as any,
   });
 }
