@@ -24,6 +24,7 @@ import { Route as RepetidosEstatisticasRouteImport } from './routes/repetidos-es
 import { Route as ApiAcertosRouteImport } from './routes/api/acertos'
 import { Route as ApiJogosRouteImport } from './routes/api/jogos'
 import { Route as ApiPublicJobsAtualizarJogosRouteImport } from './routes/api/public/jobs/atualizar-jogos'
+import { Route as ApiPublicJobsTestarIaRouteImport } from './routes/api/public/jobs/testar-ia'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -101,6 +102,11 @@ const ApiPublicJobsAtualizarJogosRoute =
     path: '/api/public/jobs/atualizar-jogos',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsTestarIaRoute = ApiPublicJobsTestarIaRouteImport.update({
+  id: '/api/public/jobs/testar-ia',
+  path: '/api/public/jobs/testar-ia',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
+  '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -135,6 +142,7 @@ export interface FileRoutesByTo {
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
+  '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -153,6 +161,7 @@ export interface FileRoutesById {
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
+  '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -172,6 +181,7 @@ export interface FileRouteTypes {
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
+    | '/api/public/jobs/testar-ia'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -189,6 +199,7 @@ export interface FileRouteTypes {
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
+    | '/api/public/jobs/testar-ia'
   id:
     | '__root__'
     | '/'
@@ -206,6 +217,7 @@ export interface FileRouteTypes {
     | '/api/acertos'
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
+    | '/api/public/jobs/testar-ia'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -224,6 +236,7 @@ export interface RootRouteChildren {
   ApiAcertosRoute: typeof ApiAcertosRoute
   ApiJogosRoute: typeof ApiJogosRoute
   ApiPublicJobsAtualizarJogosRoute: typeof ApiPublicJobsAtualizarJogosRoute
+  ApiPublicJobsTestarIaRoute: typeof ApiPublicJobsTestarIaRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -333,6 +346,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsAtualizarJogosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/testar-ia': {
+      id: '/api/public/jobs/testar-ia'
+      path: '/api/public/jobs/testar-ia'
+      fullPath: '/api/public/jobs/testar-ia'
+      preLoaderRoute: typeof ApiPublicJobsTestarIaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -352,6 +372,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAcertosRoute: ApiAcertosRoute,
   ApiJogosRoute: ApiJogosRoute,
   ApiPublicJobsAtualizarJogosRoute: ApiPublicJobsAtualizarJogosRoute,
+  ApiPublicJobsTestarIaRoute: ApiPublicJobsTestarIaRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
