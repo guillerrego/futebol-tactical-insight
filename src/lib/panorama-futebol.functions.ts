@@ -77,7 +77,7 @@ export const panoramaPartidaIA = createServerFn({ method: "POST" })
       const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
       if (c) return c.resposta as unknown as { texto: string; geradoEm: string; jogo: string };
       const apiKey = (await import("./ai/config.server.ts")).configIA()?.apiKey;
-      if (!apiKey) return { erro: "A IA não está configurada: falta a chave OPENAI_API_KEY." };
+      if (!apiKey) return { erro: "A IA não está configurada: falta a chave GEMINI_API_KEY (ou OPENAI_API_KEY)." };
       const { createTextCall } = await import("./ai/responses.server.ts");
       const result = createTextCall(new Request("https://craque-ia.internal/panorama-pre"), (await import("./ai/config.server.ts")).configIA()!,
         [{ role: "user", content: JSON.stringify(contexto) }], instrucoes);

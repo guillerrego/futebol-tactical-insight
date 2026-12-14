@@ -14,7 +14,7 @@ export function createResponsesCall(
     model: modeloIA(config),
     output: Output.object({ schema: respostaAnaliseSchema }),
     maxRetries: 0,
-    maxOutputTokens: 2500,
+    maxOutputTokens: config.provedor === "gemini" ? 8000 : 2500,
     // AI SDK 6 lacks `instructions`: rename this key to `system` there.
     ...(instructions ? { instructions } : {}),
     messages,
@@ -45,7 +45,8 @@ export function createTextCall(
   return streamText({
     model: modeloIA(config),
     maxRetries: 0,
-    maxOutputTokens: 1200,
+    // No Gemini o raciocínio conta dentro do limite: folga para o texto não sair cortado.
+    maxOutputTokens: config.provedor === "gemini" ? 6000 : 1200,
     // Mesmo formato da chamada estruturada acima (AI SDK com `instructions`).
     ...{ instructions },
     messages,

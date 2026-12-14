@@ -70,7 +70,7 @@ export const panoramaFutebolIA = createServerFn({ method: "POST" })
       const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
       if (c) return { ...(c.resposta as unknown as { texto: string; minuto: number; geradoEm: string }), reutilizado: true };
       const apiKey = (await import("./ai/config.server.ts")).configIA()?.apiKey;
-      if (!apiKey) return { erro: "A IA não está configurada: falta a chave OPENAI_API_KEY." };
+      if (!apiKey) return { erro: "A IA não está configurada: falta a chave GEMINI_API_KEY (ou OPENAI_API_KEY)." };
       const contexto = {
         jogo: { casa: jogo.casa, fora: jogo.fora, placar: `${jogo.gc} × ${jogo.gf}`, minuto: jogo.minuto, status: jogo.status },
         eventos: jogo.eventos.filter((e) => e.tipo !== "outro").map((e) => `${e.minuto}' ${e.tipo} ${e.time === "casa" ? jogo.casa : jogo.fora} ${e.texto}`),

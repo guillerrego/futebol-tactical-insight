@@ -59,7 +59,7 @@ export async function executarAnalise(id: number, supabase: SupabaseClient<Datab
   const { data: cache } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
   if (cache) return { ...(cache.resposta as unknown as { analise: RespostaAnalise; mercados: Mercado[]; geradaEm: string }), reutilizada: true };
   const apiKey = (await import("./ai/config.server.ts")).configIA()?.apiKey;
-  if (!apiKey) return { erro: "A IA não está configurada: falta a chave OPENAI_API_KEY." };
+  if (!apiKey) return { erro: "A IA não está configurada: falta a chave GEMINI_API_KEY (ou OPENAI_API_KEY)." };
   try {
     const request = new Request("https://craque-ia.internal/analise");
     const { result } = createResponsesCall(request, (await import("./ai/config.server.ts")).configIA()!, [{ role: "user", content: JSON.stringify(contexto) }], instrucoes);
