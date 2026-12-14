@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { TextoPanorama } from "@/components/PanoramaPartida";
+import { Top8Panoramas } from "@/components/Top8Panoramas";
 import { panoramaNBAIA } from "@/lib/panorama-nba.functions";
 import type { JogoNBA } from "@/lib/nba";
 
@@ -48,6 +49,7 @@ export function PanoramaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
           <TextoPanorama texto={resposta.texto} />
           <p className="mt-4 text-[11px] text-muted-foreground">Panorama feito pela IA com os dados do app. É uma leitura, não uma certeza. Sem garantia de acerto.</p>
         </div>}
+        <Top8Panoramas />
       </>}
   </section>;
 }

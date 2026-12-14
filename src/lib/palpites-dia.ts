@@ -414,6 +414,7 @@ export const MIN_RESOLVIDOS_PAUSA = 15, QUEDA_PAUSA = 10;
 /** Tipo do mercado para as estatísticas (futebol pelo ranking dos Melhores mercados; NBA por grupo). */
 export function tipoCerteira(c: { esporte: Esporte; mercado: string }, tipoFutebol: (m: string) => string): string {
   if (c.esporte === "futebol") return tipoFutebol(c.mercado);
+  if (/ · \d+\+ /.test(c.mercado)) return "NBA: jogadores";
   if (/^Vitória /.test(c.mercado)) return "NBA: vencedor";
   if (/^Handicap /.test(c.mercado)) return "NBA: handicap";
   if (/^.+?:\s*(mais|menos) de/i.test(c.mercado) && !/^total do jogo/i.test(c.mercado)) return "NBA: pontos do time";
@@ -442,4 +443,20 @@ export function filtrarCertas(cands: CandidatoDia[], pausados: Set<string>, pinn
     if (p === undefined) return [c];
     return c.chance - p > DIFERENCA_MAX_PINNACLE ? [] : [{ ...c, pinnacle: p }];
   });
+}
+
+/** Acerto, chance prometida e ROI por tipo de mercado (para a IA dar peso ao que mais acerta). */
+export type DesempenhoTipo = { tipo: string; resolvidos: number; acerto: number; chanceMedia: number; roi: number | null };
+export function desempenhoPorTipo(itens: { esporte: Esporte; mercado: string; chance: number; odd?: number; resultado: "ganhou" | "perdeu" | "anulada" | null }[], tipoFutebol: (m: string) => string): DesempenhoTipo[] {
+  const por = new Map<string, { ok: number; n: number; soma: number; lucro: number; comOdd: number }>();
+  for (const x of itens) {
+    if (x.resultado !== "ganhou" && x.resultado !== "perdeu") continue;
+    const t = tipoCerteira(x, tipoFutebol), a = por.get(t) ?? { ok: 0, n: 0, soma: 0, lucro: 0, comOdd: 0 };
+    a.n++; a.soma += x.chance;
+    if (x.resultado === "ganhou") a.ok++;
+    if (x.odd && x.odd > 1) { a.comOdd++; a.lucro += x.resultado === "ganhou" ? x.odd - 1 : -1; }
+    por.set(t, a);
+  }
+  return [...por].map(([tipo, a]) => ({ tipo, resolvidos: a.n, acerto: Math.round(a.ok / a.n * 1000) / 10, chanceMedia: Math.round(a.soma / a.n * 10) / 10,
+    roi: a.comOdd ? Math.round(a.lucro / a.comOdd * 1000) / 10 : null })).sort((a, b) => (b.acerto - b.chanceMedia) - (a.acerto - a.chanceMedia));
 }

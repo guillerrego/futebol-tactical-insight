@@ -4,6 +4,7 @@ import { ConteudoNBA } from "@/components/NBA";
 import { CupomFlutuante } from "@/components/CupomFlutuante";
 import { PalpitesDoDia } from "@/components/PalpitesDoDia";
 import { PanoramaPartida } from "@/components/PanoramaPartida";
+import { Top8Panoramas } from "@/components/Top8Panoramas";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { BancaResumo } from "@/components/ControleBanca";
 
@@ -76,7 +77,7 @@ function Index() {
               <p className="mb-4 text-center text-sm text-muted-foreground">Escolha um jogo de futebol e a IA cruza todos os dados dele para mostrar o que pode acontecer. <Link to="/panorama-estatisticas" className="text-accent underline">📊 Estatísticas →</Link></p>
               {carregando ? <p className="text-center text-muted-foreground">Conferindo sua conta…</p>
                 : !userId ? <div className="mx-auto max-w-md space-y-3"><p className="text-center text-sm text-muted-foreground">Entre na sua conta para usar o panorama (ele usa crédito de IA).</p><EntrarApostas /></div>
-                : <PanoramaPartida />}
+                : <><PanoramaPartida /><Top8Panoramas /></>}
             </> : <PalpitesDoDia key={data ?? "hoje"} dataInicial={data} />}
           </section>
         ) : (

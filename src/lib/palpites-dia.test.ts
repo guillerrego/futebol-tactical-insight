@@ -227,3 +227,19 @@ describe("filtros extras das Certeiras", () => {
     expect(tipoCerteira({ esporte: "nba", mercado: "Mais de 224.5 pontos" }, tipo)).toBe("NBA: total do jogo");
   });
 });
+
+describe("desempenho por tipo de mercado", () => {
+  it("acerto, chance e ROI por tipo; jogador NBA no próprio grupo", async () => {
+    const { desempenhoPorTipo } = await import("./palpites-dia");
+    const tipo = (m: string) => (m.startsWith("Escanteios") ? "Escanteios" : "Gols do jogo");
+    const r = desempenhoPorTipo([
+      { esporte: "futebol", mercado: "Mais de 1.5 gols", chance: 80, odd: 1.3, resultado: "ganhou" },
+      { esporte: "futebol", mercado: "Mais de 1.5 gols", chance: 80, odd: 1.3, resultado: "perdeu" },
+      { esporte: "nba", mercado: "Fulano · 20+ pontos", chance: 82, resultado: "ganhou" },
+      { esporte: "nba", mercado: "Fulano · 20+ pontos", chance: 82, resultado: null },
+    ], tipo);
+    const g = r.find((x) => x.tipo === "Gols do jogo")!;
+    expect([g.resolvidos, g.acerto, g.chanceMedia, g.roi]).toEqual([2, 50, 80, -35]);
+    expect(r.find((x) => x.tipo === "NBA: jogadores")?.resolvidos).toBe(1);
+  });
+});
