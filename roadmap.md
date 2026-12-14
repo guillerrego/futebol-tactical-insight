@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Corrigir carregamento dos jogos: dados guardados aparecem enquanto a fonte atualiza e permanecem quando ela falha; verificado conectado à conta
 - [x] Corrigir os sete problemas de segurança selecionados e verificar os testes
 - [x] Incluir Copa do Rei (Espanha) e DFB-Pokal (Alemanha)
 - [x] NBA: registrar variações recomendadas e conferir acertos por período, sem contar devoluções como perdas

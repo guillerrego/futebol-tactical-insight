@@ -937,7 +937,7 @@ export async function carregarHistoricoPanorama(): Promise<{ dias: { data: strin
       for (const x of parte) {
         const pv = prev?.find((y) => y.fixture_id === x.fixture);
         const pl = pv?.payload as { casa?: string; fora?: string; mercados?: { nome: string; prob: number }[]; principais?: { nome: string; prob: number }[] } | undefined;
-        if (!pv || !pl || !(Date.parse(x.r.geradoEm ?? "") < Date.parse(pv.hora))) continue;
+        if (!pv || !pv.hora || !pl || !(Date.parse(x.r.geradoEm ?? "") < Date.parse(pv.hora))) continue;
         const palpites = palpitesDoPanorama(x.r.texto!, [...(pl.mercados ?? []), ...(pl.principais ?? [])]);
         if (palpites.length) jogos.set(x.fixture, { fixture: x.fixture, jogo: x.r.jogo ?? `${pl.casa} × ${pl.fora}`, hora: pv.hora, palpites });
       }

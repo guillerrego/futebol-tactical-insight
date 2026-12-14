@@ -92,11 +92,28 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   }, []);
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const [data, setData] = useState(hoje);
+  const { userId, carregando: carregandoConta } = useContaApostas();
+  type RespostaJogos = { data: string; jogos: Jogo[]; salvo?: boolean; aviso?: string };
+  // A leitura sem credenciais usa apenas os jogos guardados, sem consultar a fonte.
+  // Ela não precisa esperar pela atualização autenticada, que pode levar mais tempo.
+  const guardados = useQuery({
+    queryKey: ["jogos-guardados", data],
+    queryFn: async ({ signal }) => {
+      const r = await fetch(`/api/jogos?data=${data}`, { signal });
+      const j = await r.json();
+      if (j.erro) throw new Error(j.erro);
+      return j as RespostaJogos;
+    },
+    staleTime: INTERVALO_JOGOS_MS,
+    ...opcoesDeAtualizacao,
+    retry: 1,
+  });
 
   // A lista se renova sozinha a cada 30s enquanto a aba está aberta, e sempre ao
   // voltar para ela ou reconectar a internet.
   const consulta = useQuery({
     queryKey: ["jogos", data],
+    enabled: !!userId && !carregandoConta,
     queryFn: async () => {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data: sessao } = await supabase.auth.getSession();
@@ -104,14 +121,14 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
       const r = await fetch(`/api/jogos?data=${data}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const j = await r.json();
       if (j.erro) throw new Error(j.erro);
-      return j as { data: string; jogos: Jogo[]; salvo?: boolean; aviso?: string };
+      return j as RespostaJogos;
     },
     refetchInterval: (q) => intervaloDe(q.state.data),
     ...opcoesDeAtualizacao,
     retry: 1,
   });
-  const jogos = consulta.data?.jogos && agora !== null ? consulta.data.jogos.filter((j) => jogoVisivel(j, agora)) : null;
-  const { userId, carregando: carregandoConta } = useContaApostas();
+  const respostaJogos = consulta.data ?? guardados.data;
+  const jogos = respostaJogos?.jogos && agora !== null ? respostaJogos.jogos.filter((j) => jogoVisivel(j, agora)) : null;
   const lerOdds = useServerFn(buscarOdds99);
   const queryClient = useQueryClient();
   const times99 = (jogos ?? []).filter((j) => !j.placar).map((j) => ({ casa: j.casa, fora: j.fora, fixture: j.id }));
@@ -154,9 +171,10 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
     if (evAtuais.length) gravarEV({ data: { itens: evAtuais.slice(0, 300).map(({ probBruta, ...o }) => ({ ...o, prob: probBruta ?? o.prob })) } }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assinaturaEV]);
-  const erro = consulta.isError
-    ? consulta.error instanceof Error && consulta.error.message
-      ? consulta.error.message
+  const falhaJogos = consulta.error ?? guardados.error;
+  const erro = falhaJogos
+    ? falhaJogos instanceof Error && falhaJogos.message
+      ? falhaJogos.message
       : "Erro de conexão."
     : "";
 
@@ -196,9 +214,12 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
         {userId && jogos && <PalpitesRepetidos data={data} jogos={jogos} lista99={lista99} corrigir={corrigirFut} />}
         {userId && agora !== null && <CotacoesFutebol carregando={odds99.isPending} candidatos={jogos ? candidatos99(jogos.filter((j) => !j.placar && Date.parse(j.hora) > agora), lista99, corrigirFut) : []} />}
         {erro &&<p role="alert" className="text-center text-destructive">{erro}</p>}
-        {consulta.data?.aviso && <p role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-center text-sm text-amber-200">{consulta.data.aviso}</p>}
+        {userId && !consulta.data && guardados.data && consulta.isFetching && <p role="status" className="mb-3 text-center text-sm text-muted-foreground">Mostrando jogos guardados enquanto a fonte é atualizada…</p>}
+        {(consulta.data?.aviso || (!userId && guardados.data?.aviso)) && <p role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-center text-sm text-amber-200">{consulta.data?.aviso ?? guardados.data?.aviso}</p>}
         {!jogos && !erro && <p className="animate-pulse text-center text-muted-foreground">Calculando probabilidades…</p>}
-        {jogos?.length === 0 && <p className="text-center text-muted-foreground">Nenhum jogo dos seus campeonatos nesta data.</p>}
+        {jogos?.length === 0 && (userId && consulta.isFetching
+          ? <p role="status" className="text-center text-muted-foreground">Buscando os jogos desta data na fonte…</p>
+          : <p className="text-center text-muted-foreground">Nenhum jogo dos seus campeonatos nesta data.</p>)}
         <div className="space-y-3">
           {jogos?.map((j) => {
             const opcoes = [["casa", j.casa], ["empate", "Empate"], ["fora", j.fora]] as const;

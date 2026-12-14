@@ -18,6 +18,8 @@ import { Route as JogosRouteImport } from './routes/jogos'
 import { Route as MercadosEstatisticasRouteImport } from './routes/mercados-estatisticas'
 import { Route as NbaRouteImport } from './routes/nba'
 import { Route as NbaAcertosRouteImport } from './routes/nba-acertos'
+import { Route as PanoramaRouteImport } from './routes/panorama'
+import { Route as PanoramaEstatisticasRouteImport } from './routes/panorama-estatisticas'
 import { Route as RepetidosEstatisticasRouteImport } from './routes/repetidos-estatisticas'
 import { Route as ApiAcertosRouteImport } from './routes/api/acertos'
 import { Route as ApiJogosRouteImport } from './routes/api/jogos'
@@ -68,6 +70,16 @@ const NbaAcertosRoute = NbaAcertosRouteImport.update({
   path: '/nba-acertos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PanoramaRoute = PanoramaRouteImport.update({
+  id: '/panorama',
+  path: '/panorama',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PanoramaEstatisticasRoute = PanoramaEstatisticasRouteImport.update({
+  id: '/panorama-estatisticas',
+  path: '/panorama-estatisticas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RepetidosEstatisticasRoute = RepetidosEstatisticasRouteImport.update({
   id: '/repetidos-estatisticas',
   path: '/repetidos-estatisticas',
@@ -100,6 +112,8 @@ export interface FileRoutesByFullPath {
   '/mercados-estatisticas': typeof MercadosEstatisticasRoute
   '/nba': typeof NbaRoute
   '/nba-acertos': typeof NbaAcertosRoute
+  '/panorama': typeof PanoramaRoute
+  '/panorama-estatisticas': typeof PanoramaEstatisticasRoute
   '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
@@ -115,6 +129,8 @@ export interface FileRoutesByTo {
   '/mercados-estatisticas': typeof MercadosEstatisticasRoute
   '/nba': typeof NbaRoute
   '/nba-acertos': typeof NbaAcertosRoute
+  '/panorama': typeof PanoramaRoute
+  '/panorama-estatisticas': typeof PanoramaEstatisticasRoute
   '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
@@ -131,6 +147,8 @@ export interface FileRoutesById {
   '/mercados-estatisticas': typeof MercadosEstatisticasRoute
   '/nba': typeof NbaRoute
   '/nba-acertos': typeof NbaAcertosRoute
+  '/panorama': typeof PanoramaRoute
+  '/panorama-estatisticas': typeof PanoramaEstatisticasRoute
   '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
@@ -148,6 +166,8 @@ export interface FileRouteTypes {
     | '/mercados-estatisticas'
     | '/nba'
     | '/nba-acertos'
+    | '/panorama'
+    | '/panorama-estatisticas'
     | '/repetidos-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
@@ -163,6 +183,8 @@ export interface FileRouteTypes {
     | '/mercados-estatisticas'
     | '/nba'
     | '/nba-acertos'
+    | '/panorama'
+    | '/panorama-estatisticas'
     | '/repetidos-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
@@ -178,6 +200,8 @@ export interface FileRouteTypes {
     | '/mercados-estatisticas'
     | '/nba'
     | '/nba-acertos'
+    | '/panorama'
+    | '/panorama-estatisticas'
     | '/repetidos-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
@@ -194,6 +218,8 @@ export interface RootRouteChildren {
   MercadosEstatisticasRoute: typeof MercadosEstatisticasRoute
   NbaRoute: typeof NbaRoute
   NbaAcertosRoute: typeof NbaAcertosRoute
+  PanoramaRoute: typeof PanoramaRoute
+  PanoramaEstatisticasRoute: typeof PanoramaEstatisticasRoute
   RepetidosEstatisticasRoute: typeof RepetidosEstatisticasRoute
   ApiAcertosRoute: typeof ApiAcertosRoute
   ApiJogosRoute: typeof ApiJogosRoute
@@ -265,6 +291,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NbaAcertosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/panorama': {
+      id: '/panorama'
+      path: '/panorama'
+      fullPath: '/panorama'
+      preLoaderRoute: typeof PanoramaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/panorama-estatisticas': {
+      id: '/panorama-estatisticas'
+      path: '/panorama-estatisticas'
+      fullPath: '/panorama-estatisticas'
+      preLoaderRoute: typeof PanoramaEstatisticasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/repetidos-estatisticas': {
       id: '/repetidos-estatisticas'
       path: '/repetidos-estatisticas'
@@ -306,6 +346,8 @@ const rootRouteChildren: RootRouteChildren = {
   MercadosEstatisticasRoute: MercadosEstatisticasRoute,
   NbaRoute: NbaRoute,
   NbaAcertosRoute: NbaAcertosRoute,
+  PanoramaRoute: PanoramaRoute,
+  PanoramaEstatisticasRoute: PanoramaEstatisticasRoute,
   RepetidosEstatisticasRoute: RepetidosEstatisticasRoute,
   ApiAcertosRoute: ApiAcertosRoute,
   ApiJogosRoute: ApiJogosRoute,
