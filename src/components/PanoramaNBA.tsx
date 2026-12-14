@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -7,6 +6,8 @@ import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { TextoPanorama } from "@/components/PanoramaPartida";
 import { Top8Panoramas } from "@/components/Top8Panoramas";
 import { panoramaNBAIA } from "@/lib/panorama-nba.functions";
+import { jogosNBA } from "@/lib/nba.functions";
+import { Input } from "@/components/ui/input";
 import type { JogoNBA } from "@/lib/nba";
 
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
@@ -23,7 +24,7 @@ export function PanoramaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
   const resposta = gerar.data && "texto" in gerar.data ? gerar.data : guardado.data && "texto" in guardado.data ? guardado.data : null;
   const erro = gerar.data && "erro" in gerar.data ? gerar.data.erro : gerar.isError ? "Não foi possível gerar agora. Tente de novo." : "";
   return <section aria-label="Panorama da partida NBA" className="space-y-4">
-    <p className="text-center text-sm text-muted-foreground">Escolha um jogo e a IA cruza todos os dados dele: calculadora (ritmo, ataque × defesa, desfalques), pontuação da temporada, confronto direto, linhas da 99play, jogadores e notas. <Link to="/panorama-estatisticas" search={{ esporte: "nba" }} className="text-accent underline">📊 Estatísticas →</Link></p>
+    <p className="text-center text-xs text-muted-foreground">A IA usa a calculadora (ritmo, ataque × defesa, desfalques), pontuação da temporada, confronto direto, linhas da 99play, jogadores e notas.</p>
     {carregando ? <p className="text-center text-muted-foreground">Conferindo sua conta…</p>
       : !userId ? <div className="mx-auto max-w-md space-y-3"><p className="text-center text-sm text-muted-foreground">Entre na sua conta para usar o panorama (ele usa crédito de IA).</p><EntrarApostas /></div>
       : <>
@@ -52,4 +53,16 @@ export function PanoramaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
         <Top8Panoramas />
       </>}
   </section>;
+}
+
+/** Panorama da NBA com a escolha de data (aba "Certeiras e Panorama"). */
+export function PanoramaNBAComData() {
+  const [data, setData] = useState(() => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
+  const q = useQuery({ queryKey: ["nba", "ultimos15", data], queryFn: () => jogosNBA({ data: { data } }), refetchInterval: 60_000 });
+  return <div className="space-y-4">
+    <div className="mx-auto w-48"><Input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} /></div>
+    {q.isLoading ? <p className="text-center text-muted-foreground">Carregando jogos…</p>
+      : q.isError ? <p className="text-center text-destructive">Não foi possível carregar os jogos da NBA.</p>
+      : <PanoramaNBA jogos={q.data ?? []} data={data} />}
+  </div>;
 }
