@@ -1055,17 +1055,19 @@ export async function carregarHistoricoTop8(esporte: "futebol" | "nba") {
   type Guardado = import("./panorama-top.functions").ItemTop;
   type Item = Guardado & { resultado: ResultadoDia };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const CHAVE = `t8-historico-${esporte}-v1`;
+  const CHAVE = `t8-historico-${esporte}-v2`;
   const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
   if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: Item[] }[] };
-  const [{ data: novos }, { data: antigos }] = await Promise.all([
+  const [{ data: novos }, { data: ultimos }, { data: antigos }] = await Promise.all([
     supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", `t8:${esporte}:%`).order("chave", { ascending: false }).limit(120),
+    supabaseAdmin.from("analises_futebol_cache").select("chave, resposta, atualizado_em").like("chave", `top8:${esporte}:20%`).order("chave", { ascending: false }).limit(200),
     supabaseAdmin.from("analises_futebol_cache").select("chave, resposta, atualizado_em").like("chave", "top8:20%").order("chave", { ascending: false }).limit(60),
   ]);
   const porDia = new Map<string, Guardado[]>();
   for (const r of novos ?? []) porDia.set(r.chave.slice(`t8:${esporte}:`.length), (r.resposta as unknown as { itens?: Guardado[] } | null)?.itens ?? []);
-  for (const r of antigos ?? []) {
-    const dia = r.chave.slice(5);
+  // Sem `t8:` (Top 8 gerado antes de as estatísticas existirem): a última lista do esporte, e depois o Top 8 misto.
+  for (const r of [...(ultimos ?? []).map((x) => ({ ...x, dia: x.chave.slice(`top8:${esporte}:`.length) })), ...(antigos ?? []).map((x) => ({ ...x, dia: x.chave.slice(5) }))]) {
+    const dia = r.dia;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || porDia.has(dia)) continue;
     // Top 8 misto (antes de 14/12/2026): só os do esporte e de jogos que começaram depois de a lista ser feita.
     const feito = Date.parse(r.atualizado_em);
