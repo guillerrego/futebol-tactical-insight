@@ -67,6 +67,21 @@ export const excluirAposta = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível excluir a aposta.");
     return { ok: true };
   });
+/**
+ * Apaga de vez as apostas do próprio usuário registradas até o fim de uma data (horário de Brasília), pedido do
+ * usuário em 13/12/2026. A tela pede confirmação antes; não dá para desfazer.
+ */
+export const excluirApostasAte = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(input))
+  .handler(async ({ context, data }) => {
+    // Fim do dia em Brasília (UTC−3) = 03:00 UTC do dia seguinte.
+    const limite = new Date(Date.parse(`${data.ate}T03:00:00Z`) + 86_400_000).toISOString();
+    const { data: apagadas, error } = await context.supabase.from("apostas").delete().eq("user_id", context.userId).lt("criado_em", limite).select("id");
+    if (error) throw new Error("Não foi possível apagar as apostas.");
+    return { apagadas: apagadas?.length ?? 0 };
+  });
+
 /** Confere placares finais somente após duas horas do início de cada jogo. */
 async function liquidarPendentes(supabase: any, apostas: any[]) {
   const pend = apostas.filter((a) => a.status === "pendente");
