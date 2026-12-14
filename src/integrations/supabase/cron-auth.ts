@@ -2,8 +2,8 @@
 export async function authenticateCronRequest(
   request: Request,
 ): Promise<Response | null> {
-  const currentSecret = process.env['CRON_SECRET']
-  const previousSecret = process.env['CRON_SECRET_PREVIOUS']
+  const currentSecret = process.env['CRON_SECRET']?.trim()
+  const previousSecret = process.env['CRON_SECRET_PREVIOUS']?.trim()
 
   if (!currentSecret) {
     return new Response('Server configuration error', { status: 500 })
