@@ -23,23 +23,34 @@ export function EscolherMercado() {
   const [jogoId, setJogoId] = useState("");
   const [busca, setBusca] = useState("");
   const [escrito, setEscrito] = useState(""), [chanceEscrita, setChanceEscrita] = useState("");
+  const guardados = useQuery({
+    queryKey: ["jogos-guardados", data], enabled: esporte === "futebol", staleTime: 30_000, retry: 0,
+    queryFn: async ({ signal }) => {
+      const r = await fetch(`/api/jogos?data=${data}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]) });
+      const j = await r.json() as { jogos?: JogoFut[]; erro?: string };
+      if (!r.ok || j.erro) throw new Error(j.erro ?? "Não foi possível carregar os jogos.");
+      return j;
+    },
+  });
   const fut = useQuery({
-    queryKey: ["escolher", "futebol", data], enabled: esporte === "futebol", staleTime: 5 * 60_000,
-    queryFn: async () => {
+    queryKey: ["escolher", "futebol", data], enabled: esporte === "futebol", staleTime: 5 * 60_000, retry: 0,
+    queryFn: async ({ signal }) => {
       const { supabase } = await import("@/integrations/supabase/client");
       const token = (await supabase.auth.getSession()).data.session?.access_token;
-      const r = await fetch(`/api/jogos?data=${data}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-      const j = await r.json() as { jogos?: JogoFut[] };
+      const r = await fetch(`/api/jogos?data=${data}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]) });
+      const j = await r.json() as { jogos?: JogoFut[]; erro?: string };
+      if (!r.ok || j.erro) throw new Error(j.erro ?? "Não foi possível atualizar os jogos.");
       return (j.jogos ?? []).sort((a, b) => Date.parse(a.hora) - Date.parse(b.hora));
     },
   });
+  const listaFut = [...(fut.data ?? guardados.data?.jogos ?? [])].sort((a, b) => Date.parse(a.hora) - Date.parse(b.hora));
   const nba = useQuery({ queryKey: ["nba", "ultimos15", data], queryFn: () => jogosNBA({ data: { data } }), enabled: esporte === "nba", staleTime: 60_000 });
   const jogoNBA = nba.data?.find((j) => j.id === jogoId);
   const jog = useQuery({
     queryKey: ["nba", "jogadores", jogoId], enabled: esporte === "nba" && !!jogoNBA?.casa.id && !!jogoNBA?.fora.id,
     queryFn: () => jogadoresNBA({ data: { eventoId: jogoNBA!.id, hora: jogoNBA!.hora, casaId: jogoNBA!.casa.id ?? "", casa: jogoNBA!.casa.nome, foraId: jogoNBA!.fora.id ?? "", fora: jogoNBA!.fora.nome } }),
   });
-  const jogoFut = fut.data?.find((j) => String(j.id) === jogoId);
+  const jogoFut = listaFut.find((j) => String(j.id) === jogoId);
 
   // Mercados do jogo escolhido, maior chance primeiro, sem repetir.
   const mercados: { nome: string; prob: number }[] = (() => {
@@ -58,9 +69,9 @@ export function EscolherMercado() {
   const nomeJogo = esporte === "futebol" && jogoFut ? `${jogoFut.casa} × ${jogoFut.fora}` : jogoNBA ? `${jogoNBA.fora.nome} @ ${jogoNBA.casa.nome}` : "";
   const fixture = Number(jogoId);
   const noCupom = (nome: string) => cupom.lista.some((x) => x.fixture_id === fixture && x.mercado === nome);
-  const jogos: { id: string; texto: string }[] = esporte === "futebol" ? (fut.data ?? []).map((j) => ({ id: String(j.id), texto: `${hora(j.hora)} · ${j.casa} × ${j.fora} (${j.liga})${j.placar ? ` · ${j.placar}` : ""}` }))
+  const jogos: { id: string; texto: string }[] = esporte === "futebol" ? listaFut.map((j) => ({ id: String(j.id), texto: `${hora(j.hora)} · ${j.casa} × ${j.fora} (${j.liga})${j.placar ? ` · ${j.placar}` : ""}` }))
     : esporte === "nba" ? [...(nba.data ?? [])].sort((a, b) => Date.parse(a.hora) - Date.parse(b.hora)).map((j) => ({ id: j.id, texto: `${hora(j.hora)} · ${j.fora.nome} @ ${j.casa.nome}${j.encerrado ? " (encerrado)" : ""}` })) : [];
-  const carregando = esporte === "futebol" ? fut.isLoading : esporte === "nba" ? nba.isLoading : false;
+  const carregando = esporte === "futebol" ? !listaFut.length && (fut.isPending || guardados.isPending) : esporte === "nba" ? nba.isLoading : false;
 
   return <div className="mt-3 rounded-lg border border-border p-3">
     <p className="text-sm font-medium text-foreground">Escolher jogo e mercado</p>
@@ -74,6 +85,10 @@ export function EscolherMercado() {
         {jogos.map((j) => <option key={j.id} value={j.id}>{j.texto}</option>)}
       </select>
     </label>}
+    {esporte === "futebol" && fut.isError && <div role="alert" className="mt-2 text-xs text-destructive">
+      <p>{listaFut.length ? "Não foi possível atualizar a fonte. Os jogos guardados continuam disponíveis." : "Não foi possível carregar os jogos."}</p>
+      <Button size="sm" variant="outline" disabled={fut.isFetching || guardados.isFetching} onClick={() => { void fut.refetch(); void guardados.refetch(); }}>Tentar de novo</Button>
+    </div>}
     {jogoId && <>
       <Input className="mt-2" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar mercado (ex.: gols, escanteios, pontos, nome do jogador)" />
       {/* Mercado escrito à mão, ligado ao jogo escolhido (pedido do usuário): entra nas estatísticas pelo texto escrito. */}

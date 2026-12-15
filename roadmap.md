@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Impedir que Panorama e escolha de mercado esperem a fonte para mostrar jogos guardados; verificado com lentidão e falha
+- [x] Entrada na conta: Google/Lovable abrem, cancelamento libera os botões e bloqueio mostra orientação; espera visível, verificado na prévia incorporada
 - [x] Corrigir carregamento dos jogos: dados guardados aparecem enquanto a fonte atualiza e permanecem quando ela falha; verificado conectado à conta
 - [x] Corrigir os sete problemas de segurança selecionados e verificar os testes
 - [x] Incluir Copa do Rei (Espanha) e DFB-Pokal (Alemanha)
