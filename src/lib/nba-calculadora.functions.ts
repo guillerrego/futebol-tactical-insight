@@ -12,7 +12,10 @@ import type { PalpiteCalculadoraConferido, PalpiteCalculadoraNBA } from "./nba-p
 export const calculadoraDoDiaNBA = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
-  .handler(async ({ data }): Promise<{ palpites: PalpiteCalculadoraNBA[] }> => {
+  .handler(({ data }) => calcularDoDiaNBA(data));
+
+/** Calcula e guarda os palpites da calculadora de uma data (também chamado pela tarefa de hora em hora da NBA). */
+export async function calcularDoDiaNBA(data: { data: string }): Promise<{ palpites: PalpiteCalculadoraNBA[] }> {
     const [{ carregarNBA, pontuacaoTimesNBA }, { carregarTotaisNBA99 }, { projecaoJogoNBA, projecaoRecenteNBA, palpiteCalculadora }, { mesmoTime }, { supabaseAdmin }] = await Promise.all([
       import("./nba.server"), import("./odds-99play-nba.functions"), import("./nba-pontuacao"), import("./odds-99play"), import("@/integrations/supabase/client.server"),
     ]);
@@ -54,7 +57,7 @@ export const calculadoraDoDiaNBA = createServerFn({ method: "POST" })
       await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: p as unknown as Json, atualizado_em: new Date().toISOString() });
     }
     return { palpites };
-  });
+}
 
 /** Desfalques dos dois times escolhidos na calculadora (jogo de hoje ou dos próximos 2 dias). */
 export const desfalquesCalculadoraNBA = createServerFn({ method: "POST" })

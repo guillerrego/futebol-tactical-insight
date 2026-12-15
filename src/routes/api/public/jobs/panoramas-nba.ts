@@ -29,8 +29,11 @@ export const Route = createFileRoute("/api/public/jobs/panoramas-nba")({
             if (!j.encerrado && t > agora + DE_MS && t <= agora + ATE_MS && !porId.has(j.id)) porId.set(j.id, { id: j.id, data: d });
           }
         }
+        // Calculadora: guarda os palpites do dia (e a versão com fase recente) sem depender de alguém abrir a aba Pontuação.
+        const { calcularDoDiaNBA } = await import("@/lib/nba-calculadora.functions");
+        const calc = await Promise.all(datas.slice(0, 2).map((d) => calcularDoDiaNBA({ data: d }).then((r) => r.palpites.length).catch((e: unknown) => { console.error("Calculadora NBA (tarefa)", e); return 0; })));
         const candidatos = [...porId.values()];
-        if (!candidatos.length) return Response.json({ ok: true, candidatos: 0, gerados: 0 });
+        if (!candidatos.length) return Response.json({ ok: true, calculadora: calc, candidatos: 0, gerados: 0 });
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: feitos } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", candidatos.map((c) => `panorama-nba:${c.id}`));
         const recente = new Set((feitos ?? []).filter((r) => agora - Date.parse((r.resposta as { geradoEm?: string } | null)?.geradoEm ?? "") < REFAZER_MS).map((r) => r.chave.slice("panorama-nba:".length)));
@@ -45,7 +48,7 @@ export const Route = createFileRoute("/api/public/jobs/panoramas-nba")({
             if ("erro" in r && /crédito|bloque|chave|quota|configurad/i.test(r.erro)) lista.length = 0;
           }
         }));
-        return Response.json({ ok: true, candidatos: candidatos.length, jaTinham: recente.size, gerados: resultados.filter((x) => x.ok).length, falhas: resultados.filter((x) => !x.ok) });
+        return Response.json({ ok: true, calculadora: calc, candidatos: candidatos.length, jaTinham: recente.size, gerados: resultados.filter((x) => x.ok).length, falhas: resultados.filter((x) => !x.ok) });
       },
     },
   },
