@@ -529,3 +529,38 @@ export function resumoTres(dias: { data: string; multiplas: { odd: number; resul
   return { resolvidas, ganhas, acerto: resolvidas ? Math.round(ganhas / resolvidas * 1000) / 10 : null, lucro: r2(lucro), roi: resolvidas ? Math.round(lucro / resolvidas * 1000) / 10 : null,
     diasFechados, diasLucro, piorDia: r2(piorDia) };
 }
+
+/** Múltipla de 3 jogos com odd total 7,5+ (pedido do usuário, 15/12/2026), separada das 3 múltiplas. */
+export const ODD_MIN_ALTA = 7.5, ODD_MAX_ALTA = 12, CHANCE_PERNA_ALTA = 45, ODD_PERNA_ALTA_MIN = 1.6, ODD_PERNA_ALTA_MAX = 3.5;
+
+/**
+ * Exatamente 3 pernas de jogos diferentes, odd total 7,5–12, cada uma com chance 45%+, EV 5%+ e odd 1,60–3,50;
+ * escolhe a maior chance conjunta (busca completa entre até 3 pernas por jogo, 60 no total). Primeiro tenta sem os
+ * jogos de `evitar` (os das 3 múltiplas), depois com eles.
+ */
+export function montarMultiplaAlta(cands: CandidatoDia[], evitar: Set<string> = new Set()): PalpiteDia | null {
+  const chave = (c: CandidatoDia) => `${c.esporte}:${c.fixture}`;
+  const montar = (lista: CandidatoDia[]): PalpiteDia | null => {
+    const porJogo = new Map<string, CandidatoDia[]>();
+    for (const c of lista) {
+      if (c.odd < ODD_PERNA_ALTA_MIN || c.odd > ODD_PERNA_ALTA_MAX || c.chance < CHANCE_PERNA_ALTA || !temValor(c.ev)) continue;
+      porJogo.set(chave(c), [...(porJogo.get(chave(c)) ?? []), c]);
+    }
+    const pool = [...porJogo.values()].flatMap((v) => v.sort((a, b) => b.chance - a.chance).slice(0, 3)).sort((a, b) => b.chance - a.chance).slice(0, 60);
+    let melhor: { pernas: CandidatoDia[]; odd: number; chance: number } | null = null;
+    for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++) {
+      const a = pool[i]!, b = pool[j]!;
+      if (chave(a) === chave(b)) continue;
+      for (let k = j + 1; k < pool.length; k++) {
+        const c = pool[k]!;
+        if (chave(c) === chave(a) || chave(c) === chave(b)) continue;
+        const odd = Math.round(a.odd * b.odd * c.odd * 100) / 100;
+        if (odd < ODD_MIN_ALTA || odd > ODD_MAX_ALTA) continue;
+        const chance = a.chance * b.chance * c.chance / 10_000;
+        if (!melhor || chance > melhor.chance + 1e-9) melhor = { pernas: [a, b, c], odd, chance };
+      }
+    }
+    return melhor ? { tipo: "multipla", pernas: melhor.pernas, odd: melhor.odd, chance: Math.round(melhor.chance * 10) / 10 } : null;
+  };
+  return montar(cands.filter((c) => !evitar.has(chave(c)))) ?? montar(cands);
+}

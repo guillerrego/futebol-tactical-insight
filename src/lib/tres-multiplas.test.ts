@@ -24,3 +24,19 @@ describe("3 múltiplas", () => {
     expect(r.ganhas).toBe(2); expect(r.lucro).toBeCloseTo(1, 2); expect(r.diasLucro).toBe(1);
   });
 });
+
+import { montarMultiplaAlta } from "./palpites-dia";
+describe("múltipla odd 7,5+", () => {
+  it("3 jogos diferentes, odd total 7,5–12, evitando jogos já usados quando dá", () => {
+    const cands = [c(1, 2.0, 55), c(2, 2.1, 52), c(3, 1.95, 56), c(4, 2.2, 50), c(1, 1.7, 65), c(5, 2.05, 54)];
+    const m = montarMultiplaAlta(cands, new Set(["futebol:1"]))!;
+    expect(m.pernas.length).toBe(3);
+    expect(new Set(m.pernas.map((p) => p.fixture)).size).toBe(3);
+    expect(m.pernas.some((p) => p.fixture === 1)).toBe(false);
+    expect(m.odd).toBeGreaterThanOrEqual(7.5);
+    expect(m.odd).toBeLessThanOrEqual(12);
+  });
+  it("sem combinação na faixa, devolve null", () => {
+    expect(montarMultiplaAlta([c(1, 1.7, 60), c(2, 1.7, 60), c(3, 1.7, 60)])).toBeNull();
+  });
+});

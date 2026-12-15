@@ -8,7 +8,7 @@ import { Prob } from "@/components/Prob";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { useCupom } from "@/lib/cupom";
 import { historicoTres, tresMultiplas, type PalpiteDiaConferido, type ResultadoDia } from "@/lib/palpites-dia.functions";
-import { cenarioTres, resumoTres, CHANCE_PERNA_TRES, ODD_MAX_TRES, ODD_MIN_TRES } from "@/lib/palpites-dia";
+import { cenarioTres, resumoTres, CHANCE_PERNA_ALTA, CHANCE_PERNA_TRES, ODD_MAX_ALTA, ODD_MAX_TRES, ODD_MIN_ALTA, ODD_MIN_TRES } from "@/lib/palpites-dia";
 import { linkEvento99 } from "@/lib/odds-99play";
 import { emReais } from "@/lib/apostas";
 
@@ -64,9 +64,23 @@ export function TresMultiplas() {
           <p className="mt-2 text-[11px] text-muted-foreground">Pelas chances do app, como se os jogos fossem independentes. É uma estimativa, não garantia.</p>
         </section>}
         {lista.length === 0 ? <p className="text-center text-sm text-muted-foreground">Nenhuma múltipla nesta data.</p>
-          : <div className="space-y-3">{lista.map((p, i) => <article key={i} className={`rounded-xl border-2 p-4 ${p.resultado === "ganhou" ? "border-primary/70" : p.resultado === "perdeu" ? "border-destructive/60" : "border-border"} bg-card`}>
+          : <div className="space-y-3">{lista.map((p, i) => <CartaoMultipla key={i} p={p} titulo={`Múltipla ${i + 1}`} levar={levar} />)}</div>}
+        <section className="mt-6">
+          <h3 className="mb-1 text-center font-semibold text-foreground">🚀 Múltipla odd 7,5+ · 3 jogos</h3>
+          <p className="mb-3 text-center text-xs text-muted-foreground">Aposta à parte, para buscar um ganho maior: 3 jogos diferentes, odd total de {num(ODD_MIN_ALTA)} a {num(ODD_MAX_ALTA)}, cada palpite com chance {CHANCE_PERNA_ALTA}%+, valor (EV 5%+) e odd 1,60–3,50; usa jogos fora das 3 múltiplas quando dá. Bate bem menos vezes: aposte um valor menor (meia unidade ou menos).</p>
+          {q.data?.alta ? <CartaoMultipla p={q.data.alta} titulo="Odd alta" levar={levar} /> : <p className="text-center text-sm text-muted-foreground">{q.data?.avisoAlta ?? "Nenhuma múltipla de odd 7,5+ nesta data."}</p>}
+        </section>
+        {resolvidas.length > 0 && <p className="mt-4 text-center text-sm text-muted-foreground">Nesta data: <strong className="text-foreground">{resolvidas.filter((p) => p.resultado === "ganhou").length} de {resolvidas.length}</strong> bateram · <strong className={lucroDia >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(lucroDia * 100) / 100)}</strong></p>}
+        <HistoricoTres />
+        <p className="mt-4 text-center text-xs text-muted-foreground">Odds lidas da 99play na hora em que a múltipla saiu: confira na casa antes de apostar. Sem garantia de acerto.</p>
+      </>}
+  </div>;
+}
+
+function CartaoMultipla({ p, titulo, levar }: { p: PalpiteDiaConferido; titulo: string; levar: (p: PalpiteDiaConferido) => void }) {
+  return <article className={`rounded-xl border-2 p-4 ${p.resultado === "ganhou" ? "border-primary/70" : p.resultado === "perdeu" ? "border-destructive/60" : "border-border"} bg-card`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-semibold text-foreground">Múltipla {i + 1} · {p.pernas.length} jogos · odd <span className="text-primary">{odd(p.odd)}</span></h3>
+              <h3 className="font-semibold text-foreground">{titulo} · {p.pernas.length} jogos · odd <span className="text-primary">{odd(p.odd)}</span></h3>
               <span className="flex items-center gap-2"><Prob prob={Math.round(p.chance)} /><Selo r={p.resultado} /></span>
             </div>
             <ul className="mt-2 divide-y divide-border">{p.pernas.map((x) => <li key={`${x.esporte}-${x.fixture}-${x.mercado}`} className="py-2 text-sm">
@@ -78,12 +92,7 @@ export function TresMultiplas() {
               <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)}{x.confronto ? ` · ${x.confronto}` : ""}{x.pinnacle !== undefined ? ` · Pinnacle ${num(x.pinnacle)}%` : ""}</p>
             </li>)}</ul>
             {p.resultado === null && p.pernas.every((x) => Date.parse(x.hora) > Date.now()) && <Button size="sm" variant="outline" className="mt-2" onClick={() => levar(p)}>Levar para o cupom e registrar</Button>}
-          </article>)}</div>}
-        {resolvidas.length > 0 && <p className="mt-4 text-center text-sm text-muted-foreground">Nesta data: <strong className="text-foreground">{resolvidas.filter((p) => p.resultado === "ganhou").length} de {resolvidas.length}</strong> bateram · <strong className={lucroDia >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(lucroDia * 100) / 100)}</strong></p>}
-        <HistoricoTres />
-        <p className="mt-4 text-center text-xs text-muted-foreground">Odds lidas da 99play na hora em que a múltipla saiu: confira na casa antes de apostar. Sem garantia de acerto.</p>
-      </>}
-  </div>;
+          </article>;
 }
 
 function HistoricoTres() {
@@ -91,7 +100,7 @@ function HistoricoTres() {
   const q = useQuery({ queryKey: ["mult3", "historico"], queryFn: () => ler(), refetchInterval: 5 * 60_000 });
   if (!q.data?.dias.length) return null;
   const r = resumoTres(q.data.dias);
-  if (!r.resolvidas) return null;
+  if (!r.resolvidas && !q.data.dias.some((d) => d.alta?.resultado)) return null;
   return <section className="mt-6 rounded-xl border border-border bg-card p-4 text-sm">
     <h3 className="font-semibold text-foreground">📊 Histórico das 3 múltiplas</h3>
     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -103,6 +112,8 @@ function HistoricoTres() {
     <ul className="mt-3 divide-y divide-border">{q.data.dias.map((d) => { const rs = d.multiplas.filter((m) => m.resultado === "ganhou" || m.resultado === "perdeu"); const l = rs.reduce((s, m) => s + (m.resultado === "ganhou" ? m.odd - 1 : -1), 0); return (
       <li key={d.data} className="flex items-center justify-between py-1.5 text-xs"><span className="text-foreground">{dataBR(d.data)}</span>
         <span className="text-muted-foreground">{rs.length ? <>{rs.filter((m) => m.resultado === "ganhou").length}/{rs.length} · <span className={l >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(l * 100) / 100)}</span></> : "aguardando"}</span></li>); })}</ul>
+    {(() => { const as = q.data.dias.flatMap((d) => d.alta && (d.alta.resultado === "ganhou" || d.alta.resultado === "perdeu") ? [d.alta] : []); if (!as.length) return null; const l = as.reduce((t, m) => t + (m.resultado === "ganhou" ? m.odd - 1 : -1), 0);
+      return <p className="mt-3 text-xs text-muted-foreground">🚀 Odd 7,5+: <strong className="text-foreground">{as.filter((m) => m.resultado === "ganhou").length} de {as.length}</strong> bateram · <span className={l >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(l * 100) / 100)}</span></p>; })()}
     {r.resolvidas < 60 && <p className="mt-2 text-[11px] text-muted-foreground">Com menos de 60 múltiplas conferidas, o resultado ainda pode ser sorte.</p>}
   </section>;
 }
