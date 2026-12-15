@@ -107,3 +107,19 @@ describe("múltipla só pelas odds", () => {
     expect(m.odd).toBeGreaterThanOrEqual(7.5);
   });
 });
+
+import { cenarioEspelho, espelhoDaAlta } from "./palpites-dia";
+describe("múltipla espelho (exemplo do usuário)", () => {
+  const g = (mercado: string, odd: number, chance: number): CandidatoDia => ({ esporte: "futebol", fixture: 1, jogo: "Girona × Alavés", hora, mercado, chance, odd, ev: 0 });
+  const n1 = (mercado: string, odd: number, chance: number): CandidatoDia => ({ esporte: "nba", fixture: 11, jogo: "San Antonio Spurs @ Cleveland Cavaliers", hora, mercado, chance, odd, ev: 0 });
+  const n2 = (mercado: string, odd: number, chance: number): CandidatoDia => ({ esporte: "nba", fixture: 12, jogo: "Denver Nuggets @ Portland Trail Blazers", hora, mercado, chance, odd, ev: 0 });
+  it("vira o jogo de futebol e afrouxa as linhas da NBA", () => {
+    const alta = { tipo: "multipla" as const, pernas: [n1("Menos de 223.5 pontos", 1.86, 60.2), n2("Menos de 234.5 pontos", 1.86, 66.7), g("Vitória Alavés", 2.42, 38.3)], odd: 8.37, chance: 15.4 };
+    const cands = [n1("Menos de 229.5 pontos", 1.55, 74.2), n2("Menos de 240.5 pontos", 1.55, 75.6), g("Girona ou empate", 1.5, 61.7), g("Vitória Girona", 2.9, 33)];
+    const e = espelhoDaAlta(alta, cands)!;
+    expect(e.virada).toBe(2);
+    expect(e.pernas.map((x) => x.mercado)).toEqual(["Menos de 229.5 pontos", "Menos de 240.5 pontos", "Girona ou empate"]);
+    const c = cenarioEspelho(alta, e, 10, 10);
+    expect(c.chancePerderTudo).toBeCloseTo(50, 0);
+  });
+});

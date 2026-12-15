@@ -1100,13 +1100,16 @@ export const historicoTop8 = createServerFn({ method: "GET" })
 type CoberturaAlta = import("./palpites-dia").CoberturaAlta;
 type Mult3Salvo = { multiplas: PalpiteDia[]; alta?: PalpiteDia | undefined; coberturas?: CoberturaAlta[]; coberturasEm?: string;
   /** Múltipla odd 7,5+ só pelas odds (sem o modelo do app) e as coberturas dela. */
-  altaOdds?: PalpiteDia | undefined; coberturasOdds?: CoberturaAlta[]; coberturasOddsEm?: string; geradoEm: string };
+  altaOdds?: PalpiteDia | undefined; coberturasOdds?: CoberturaAlta[]; coberturasOddsEm?: string;
+  /** Múltipla espelho de cada uma (mesmos jogos, um virado e os outros mais seguros). */
+  espelho?: EspelhoAlta | undefined; espelhoOdds?: EspelhoAlta | undefined; geradoEm: string };
+type EspelhoAlta = import("./palpites-dia").EspelhoAlta;
 
 export const tresMultiplas = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
   .handler(async ({ data }): Promise<{ multiplas: PalpiteDiaConferido[]; alta: PalpiteDiaConferido | null; coberturas: CoberturaAlta[]; avisoAlta?: string;
-    altaOdds: PalpiteDiaConferido | null; coberturasOdds: CoberturaAlta[]; avisoAltaOdds?: string; geradoEm: string | null; aviso?: string }> => {
+    altaOdds: PalpiteDiaConferido | null; coberturasOdds: CoberturaAlta[]; avisoAltaOdds?: string; espelho: EspelhoAlta | null; espelhoOdds: EspelhoAlta | null; geradoEm: string | null; aviso?: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const lib = await import("./palpites-dia");
     const chave = `mult3:${data.data}`;
@@ -1114,9 +1117,9 @@ export const tresMultiplas = createServerFn({ method: "GET" })
     const s: Mult3Salvo = { multiplas: [], geradoEm: "", ...((c?.resposta as unknown as Mult3Salvo | null) ?? {}) };
     let aviso: string | undefined, avisoAlta: string | undefined, avisoAltaOdds: string | undefined;
     // Coberturas: calculadas com cada múltipla odd 7,5+ e tentadas de novo a cada 30 min enquanto faltarem e nenhum jogo dela começou.
-    const precisaCobrir = (a: PalpiteDia | undefined, cobs: CoberturaAlta[] | undefined, em: string | undefined) => !!a && (cobs?.length ?? 0) < a.pernas.length
+    const precisaCobrir = (a: PalpiteDia | undefined, cobs: CoberturaAlta[] | undefined, em: string | undefined, esp: EspelhoAlta | undefined) => !!a && ((cobs?.length ?? 0) < a.pernas.length || !esp)
       && a.pernas.every((p) => Date.parse(p.hora) > Date.now()) && (!em || Date.now() - Date.parse(em) > 30 * 60_000);
-    const falta = () => s.multiplas.length < lib.QTD_TRES || !s.alta || !s.altaOdds || precisaCobrir(s.alta, s.coberturas, s.coberturasEm) || precisaCobrir(s.altaOdds, s.coberturasOdds, s.coberturasOddsEm);
+    const falta = () => s.multiplas.length < lib.QTD_TRES || !s.alta || !s.altaOdds || precisaCobrir(s.alta, s.coberturas, s.coberturasEm, s.espelho) || precisaCobrir(s.altaOdds, s.coberturasOdds, s.coberturasOddsEm, s.espelhoOdds);
     if (falta() && data.data >= hojeBRT()) {
       try {
         const { tipoMercado } = await import("./mercados-dia");
@@ -1133,13 +1136,15 @@ export const tresMultiplas = createServerFn({ method: "GET" })
         if (!s.alta) s.alta = lib.montarMultiplaAlta(filtrados, jogos(s.multiplas)) ?? undefined;
         const pelasOdds = lib.chancesPelasOdds(cands, mapaPin);
         if (!s.altaOdds) s.altaOdds = lib.montarMultiplaAlta(pelasOdds, jogos([...s.multiplas, s.alta]), lib.REGRA_ALTA_ODDS) ?? undefined;
-        if (precisaCobrir(s.alta, s.coberturas, s.coberturasEm)) {
+        if (precisaCobrir(s.alta, s.coberturas, s.coberturasEm, s.espelho)) {
           const n = lib.coberturasDaAlta(s.alta!, cands);
+          s.espelho = lib.espelhoDaAlta(s.alta!, cands) ?? s.espelho;
           s.coberturasEm = new Date().toISOString();
           if (n.length >= (s.coberturas?.length ?? 0)) s.coberturas = n;
         }
-        if (precisaCobrir(s.altaOdds, s.coberturasOdds, s.coberturasOddsEm)) {
+        if (precisaCobrir(s.altaOdds, s.coberturasOdds, s.coberturasOddsEm, s.espelhoOdds)) {
           const n = lib.coberturasDaAlta(s.altaOdds!, pelasOdds);
+          s.espelhoOdds = lib.espelhoDaAlta(s.altaOdds!, pelasOdds) ?? s.espelhoOdds;
           s.coberturasOddsEm = new Date().toISOString();
           if (n.length >= (s.coberturasOdds?.length ?? 0)) s.coberturasOdds = n;
         }
@@ -1156,6 +1161,7 @@ export const tresMultiplas = createServerFn({ method: "GET" })
       }
     }
     let multiplas = s.multiplas, alta = s.alta ?? null, altaOdds = s.altaOdds ?? null, coberturas = s.coberturas ?? [], coberturasOdds = s.coberturasOdds ?? [];
+    let espelho = s.espelho ?? null, espelhoOdds = s.espelhoOdds ?? null;
     if (data.data >= hojeBRT()) {
       const com99 = async (ps: PalpiteDia[]) => completarEvento99(ps).catch(() => ps);
       multiplas = await com99(multiplas);
@@ -1169,9 +1175,13 @@ export const tresMultiplas = createServerFn({ method: "GET" })
       };
       coberturas = await cob(coberturas);
       coberturasOdds = await cob(coberturasOdds);
+      const esp = async (e: EspelhoAlta | null) => (e ? { ...e, pernas: (await com99([{ tipo: "multipla", pernas: e.pernas, odd: e.odd, chance: e.chance }]))[0]?.pernas ?? e.pernas } : e);
+      espelho = await esp(espelho);
+      espelhoOdds = await esp(espelhoOdds);
     }
     const um = async (p: PalpiteDia | null) => (p ? (await conferir([p], supabaseAdmin))[0] ?? null : null);
     return { multiplas: await conferir(multiplas, supabaseAdmin), alta: await um(alta), coberturas: alta ? coberturas : [], altaOdds: await um(altaOdds), coberturasOdds: altaOdds ? coberturasOdds : [],
+      espelho: alta ? espelho : null, espelhoOdds: altaOdds ? espelhoOdds : null,
       geradoEm: s.geradoEm || null, ...(aviso ? { aviso } : {}), ...(avisoAlta ? { avisoAlta } : {}), ...(avisoAltaOdds ? { avisoAltaOdds } : {}) };
   });
 
