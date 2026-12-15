@@ -22,11 +22,12 @@ export const buscarTotaisNBA99 = createServerFn({ method: "POST" })
   });
 
 /** Linhas de total e de pontos por time da NBA na 99play, com cache interno de 10 minutos (só no servidor). */
-export async function carregarTotaisNBA99(): Promise<{ totais: TotalNBA99[]; lidoEm: string } | { erro: string }> {
+export async function carregarTotaisNBA99(forcar = false): Promise<{ totais: TotalNBA99[]; lidoEm: string } | { erro: string }> {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const chave = "odds-99play-nba-totais-v5";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", chave).maybeSingle();
-    if (c && Date.now() - Date.parse(c.atualizado_em) < PRAZO_MS) return { totais: c.resposta as unknown as TotalNBA99[], lidoEm: c.atualizado_em };
+    // `forcar` (tarefa da odd de fechamento): no máximo uma leitura por minuto.
+    if (c && Date.now() - Date.parse(c.atualizado_em) < (forcar ? 60_000 : PRAZO_MS)) return { totais: c.resposta as unknown as TotalNBA99[], lidoEm: c.atualizado_em };
     const totais: TotalNBA99[] = [];
     const ids: IdNBA99[] = [];
     for (let page = 1; page <= 5; page++) {
