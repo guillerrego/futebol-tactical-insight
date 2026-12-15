@@ -12,13 +12,13 @@ export const painelDesempenho = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<{ linhas: LinhaDesempenho[]; geradoEm: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const CHAVE = "painel-desempenho-v2";
+    const CHAVE = "painel-desempenho-v3";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
     if (c && Date.now() - Date.parse(c.atualizado_em) < 10 * 60_000) return c.resposta as unknown as { linhas: LinhaDesempenho[]; geradoEm: string };
     const { linhaDesempenho, semHistorico, ordenarDesempenho } = await import("./desempenho");
     const { oddEstimadaNBA } = await import("./nba-multipla");
     const res = (r: string | null | undefined): boolean | null => (r === "ganhou" ? true : r === "perdeu" ? false : null);
-    const falhou = (secao: string, esporte: "futebol" | "nba") => (e: unknown) => { console.error("Painel", secao, e); return [semHistorico(secao, esporte, "Não foi possível ler o histórico agora.")]; };
+    const falhou = (secao: string, esporte: "futebol" | "nba" | "ambos") => (e: unknown) => { console.error("Painel", secao, e); return [semHistorico(secao, esporte, "Não foi possível ler o histórico agora.")]; };
 
     const tarefas: Promise<LinhaDesempenho[]>[] = [
       // Futebol: lista EV+ (palpites guardados antes do jogo, com a odd da 99play).
@@ -102,6 +102,11 @@ export const painelDesempenho = createServerFn({ method: "GET" })
       const it = (h: typeof f) => h.dias.flatMap((d) => d.itens).map((x) => ({ prob: x.chance, ok: res(x.resultado), odd: x.odd ?? null }));
       return [linhaDesempenho("As 8 mais favoráveis dos panoramas", "futebol", it(f)), linhaDesempenho("As 8 mais favoráveis dos panoramas", "nba", it(n))];
     })().catch(falhou("As 8 mais favoráveis dos panoramas", "futebol")));
+    tarefas.push((async () => {
+      const { carregarHistoricoTres } = await import("./palpites-dia.functions");
+      const h = await carregarHistoricoTres();
+      return [linhaDesempenho("💰 3 Múltiplas (odd 1,75+)", "ambos", h.dias.flatMap((d) => d.multiplas).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd })))];
+    })().catch(falhou("💰 3 Múltiplas (odd 1,75+)", "ambos")));
     const linhas = (await Promise.all(tarefas)).flat();
     linhas.push(
       semHistorico("Múltipla odd 3 a 5", "futebol", "Não guarda histórico."),

@@ -460,3 +460,72 @@ export function desempenhoPorTipo(itens: { esporte: Esporte; mercado: string; ch
   return [...por].map(([tipo, a]) => ({ tipo, resolvidos: a.n, acerto: Math.round(a.ok / a.n * 1000) / 10, chanceMedia: Math.round(a.soma / a.n * 10) / 10,
     roi: a.comOdd ? Math.round(a.lucro / a.comOdd * 1000) / 10 : null })).sort((a, b) => (b.acerto - b.chanceMedia) - (a.acerto - a.chanceMedia));
 }
+
+// ---------- "💰 3 Múltiplas" (pedido do usuário em 15/12/2026) ----------
+/**
+ * Três múltiplas por dia (futebol e NBA juntos) com odd total entre 1,75 e 2,30, de 2 ou 3 pernas, sem repetir jogo
+ * entre elas. Cada perna: chance do app (corrigida pela calibração) 70%+, EV 5%+, odd 1,15–1,60. Com odd 1,75+, acertar
+ * 2 das 3 já fecha o dia no lucro — a ideia é perder pouco nos dias ruins e ganhar com frequência.
+ */
+export const ODD_MIN_TRES = 1.75, ODD_MAX_TRES = 2.3, CHANCE_PERNA_TRES = 70, ODD_PERNA_TRES_MIN = 1.15, ODD_PERNA_TRES_MAX = 1.6, QTD_TRES = 3;
+
+export function montarTresMultiplas(cands: CandidatoDia[], existentes: PalpiteDia[] = []): PalpiteDia[] {
+  const out = [...existentes];
+  const chave = (c: Pick<CandidatoDia, "esporte" | "fixture">) => `${c.esporte}:${c.fixture}`;
+  const usados = new Set(out.flatMap((p) => p.pernas.map(chave)));
+  while (out.length < QTD_TRES) {
+    // A melhor perna de cada jogo livre (as 30 de maior chance), para a busca não explodir.
+    const porJogo = new Map<string, CandidatoDia>();
+    for (const c of cands) {
+      if (usados.has(chave(c)) || c.odd < ODD_PERNA_TRES_MIN || c.odd > ODD_PERNA_TRES_MAX || c.chance < CHANCE_PERNA_TRES || !temValor(c.ev)) continue;
+      const a = porJogo.get(chave(c));
+      if (!a || c.chance > a.chance) porJogo.set(chave(c), c);
+    }
+    const pool = [...porJogo.values()].sort((a, b) => b.chance - a.chance).slice(0, 30)
+      // multiplaNaFaixa separa jogos por `fixture`; ids da ESPN e da API-Football não colidem na prática, mas a chave junta o esporte.
+      .map((c) => ({ ...c, fixtureOriginal: c.fixture, fixture: c.esporte === "nba" ? -c.fixture : c.fixture }));
+    const m = multiplaNaFaixa(pool, ODD_MIN_TRES, ODD_MAX_TRES, 3);
+    if (!m) break;
+    const pernas = m.pernas.map(({ fixtureOriginal, ...c }) => ({ ...c, fixture: fixtureOriginal }));
+    for (const p of pernas) usados.add(chave(p));
+    out.push({ tipo: "multipla", pernas, odd: m.odd, chance: m.chance });
+  }
+  return out;
+}
+
+/**
+ * Cenário do dia apostando 1 unidade em cada múltipla (pernas independentes): chance de fechar no lucro, de perder
+ * as três, e o lucro esperado em unidades.
+ */
+export function cenarioTres(ms: { odd: number; chance: number }[]): { chanceLucro: number; chancePerderTudo: number; lucroEsperado: number } | null {
+  if (!ms.length) return null;
+  let dist = new Map<number, number>([[0, 1]]);
+  for (const m of ms) {
+    const p = m.chance / 100, prox = new Map<number, number>();
+    for (const [lucro, q] of dist) {
+      const g = Math.round((lucro + m.odd - 1) * 100) / 100, l = Math.round((lucro - 1) * 100) / 100;
+      prox.set(g, (prox.get(g) ?? 0) + q * p);
+      prox.set(l, (prox.get(l) ?? 0) + q * (1 - p));
+    }
+    dist = prox;
+  }
+  let lucro = 0, esperado = 0;
+  for (const [v, q] of dist) { if (v > 0) lucro += q; esperado += v * q; }
+  const perderTudo = ms.reduce((s, m) => s * (1 - m.chance / 100), 1);
+  return { chanceLucro: Math.round(lucro * 1000) / 10, chancePerderTudo: Math.round(perderTudo * 1000) / 10, lucroEsperado: Math.round(esperado * 100) / 100 };
+}
+
+/** Resumo do histórico por dia: dias no lucro, lucro total e ROI (1 unidade por múltipla; anuladas e pendentes fora). */
+export function resumoTres(dias: { data: string; multiplas: { odd: number; resultado: "ganhou" | "perdeu" | "anulada" | null }[] }[]) {
+  let resolvidas = 0, ganhas = 0, lucro = 0, diasFechados = 0, diasLucro = 0, piorDia = 0;
+  for (const d of dias) {
+    const r = d.multiplas.filter((m) => m.resultado === "ganhou" || m.resultado === "perdeu");
+    if (!r.length) continue;
+    const l = r.reduce((s, m) => s + (m.resultado === "ganhou" ? m.odd - 1 : -1), 0);
+    resolvidas += r.length; ganhas += r.filter((m) => m.resultado === "ganhou").length; lucro += l;
+    if (r.length === d.multiplas.filter((m) => m.resultado !== "anulada").length) { diasFechados++; if (l > 0) diasLucro++; piorDia = Math.min(piorDia, l); }
+  }
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  return { resolvidas, ganhas, acerto: resolvidas ? Math.round(ganhas / resolvidas * 1000) / 10 : null, lucro: r2(lucro), roi: resolvidas ? Math.round(lucro / resolvidas * 1000) / 10 : null,
+    diasFechados, diasLucro, piorDia: r2(piorDia) };
+}

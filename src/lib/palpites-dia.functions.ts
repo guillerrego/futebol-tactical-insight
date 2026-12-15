@@ -1090,3 +1090,67 @@ export const historicoTop8 = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ esporte: z.enum(["futebol", "nba"]) }))
   .handler(({ data }) => carregarHistoricoTop8(data.esporte));
+
+// ---------- "💰 3 Múltiplas" (pedido do usuário em 15/12/2026) ----------
+/**
+ * As 3 múltiplas do dia (futebol + NBA): as primeiras montadas ficam guardadas em `mult3:{data}` e só as vagas que
+ * faltam são completadas depois (nunca para datas passadas); mesmas fontes e filtros das Certeiras (calibração,
+ * pausas por mercado e Pinnacle). Devolve conferidas.
+ */
+export const tresMultiplas = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
+  .handler(async ({ data }): Promise<{ multiplas: PalpiteDiaConferido[]; geradoEm: string | null; aviso?: string }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const lib = await import("./palpites-dia");
+    const chave = `mult3:${data.data}`;
+    const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
+    const salvo = c?.resposta as unknown as { multiplas: PalpiteDia[]; geradoEm: string } | undefined;
+    let multiplas = salvo?.multiplas ?? [];
+    let geradoEm = salvo?.geradoEm ?? null;
+    let aviso: string | undefined;
+    if (multiplas.length < lib.QTD_TRES && data.data >= hojeBRT()) {
+      try {
+        const { tipoMercado } = await import("./mercados-dia");
+        const [cands, pausas, pin] = await Promise.all([
+          candidatosDoDia(data.data, 60, false),
+          pausasCerteiras().catch(() => []),
+          Promise.race([lerValoresPinnacle(data.data).then((r) => r.valores), new Promise<[]>((ok) => setTimeout(() => ok([]), 30_000))]).catch(() => []),
+        ]);
+        const mapaPin = new Map(pin.map((v) => [`${v.esporte}:${v.fixture}:${v.mercado}`, v.chance]));
+        const novas = lib.montarTresMultiplas(lib.filtrarCertas(cands, new Set(pausas.map((p) => p.tipo)), mapaPin, tipoMercado), multiplas);
+        if (novas.length !== multiplas.length) {
+          multiplas = novas;
+          geradoEm = geradoEm ?? new Date().toISOString();
+          await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: { multiplas, geradoEm } as unknown as Json, atualizado_em: new Date().toISOString() });
+        }
+        if (multiplas.length < lib.QTD_TRES) aviso = "Ainda não há pernas suficientes com chance 70%+, valor e odd na faixa para fechar as 3 múltiplas. As vagas são completadas quando aparecerem (odds e jogos mudam ao longo do dia).";
+      } catch (e) {
+        console.error("3 múltiplas", e);
+        aviso = "Não foi possível ler todas as fontes agora. Tente de novo em alguns minutos.";
+      }
+    }
+    if (data.data >= hojeBRT()) multiplas = await completarEvento99(multiplas).catch(() => multiplas);
+    return { multiplas: await conferir(multiplas, supabaseAdmin), geradoEm, ...(aviso ? { aviso } : {}) };
+  });
+
+/** Histórico das 3 múltiplas (até 120 dias, 5 minutos de cache), usado pela aba e pelo painel de desempenho. */
+export async function carregarHistoricoTres(): Promise<{ dias: { data: string; multiplas: PalpiteDiaConferido[] }[] }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const CHAVE = "mult3-historico-v1";
+  const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
+  if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; multiplas: PalpiteDiaConferido[] }[] };
+  const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "mult3:%").order("chave", { ascending: false }).limit(120);
+  const dias: { data: string; multiplas: PalpiteDiaConferido[] }[] = [];
+  for (const r of rows ?? []) {
+    const ms = (r.resposta as unknown as { multiplas?: PalpiteDia[] } | null)?.multiplas ?? [];
+    if (ms.length) dias.push({ data: r.chave.slice(6), multiplas: await conferir(ms, supabaseAdmin) });
+  }
+  const out = { dias };
+  await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
+  return out;
+}
+
+export const historicoTres = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(() => carregarHistoricoTres());

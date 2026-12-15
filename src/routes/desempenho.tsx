@@ -40,7 +40,7 @@ function Conteudo() {
       <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm">
         <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3">Seção</th><th className="pr-3 text-right">Conferidos</th><th className="pr-3 text-right">Acerto</th><th className="pr-3 text-right">Prometido</th><th className="pr-3 text-right">Lucro</th><th className="pr-3 text-right">ROI</th><th className="text-right"></th></tr></thead>
         <tbody>{comDados.map((l) => <tr key={l.secao} className="border-t border-border align-top text-foreground">
-          <td className="py-2 pr-3"><span className="font-medium">{l.esporte === "nba" ? "🏀" : "⚽"} {l.secao}</span>{l.oddEstimada && <span className="block text-[11px] text-muted-foreground">odd estimada pela chance</span>}{l.nota && <span className="block text-[11px] text-muted-foreground">{l.nota}</span>}</td>
+          <td className="py-2 pr-3"><span className="font-medium">{l.esporte === "nba" ? "🏀" : l.esporte === "ambos" ? "⚽🏀" : "⚽"} {l.secao}</span>{l.oddEstimada && <span className="block text-[11px] text-muted-foreground">odd estimada pela chance</span>}{l.nota && <span className="block text-[11px] text-muted-foreground">{l.nota}</span>}</td>
           <td className="py-2 pr-3 text-right">{l.acertos}/{l.resolvidos}</td>
           <td className={`py-2 pr-3 text-right font-semibold ${l.acerto !== null && l.chanceMedia !== null ? (l.acerto >= l.chanceMedia - 3 ? "text-primary" : "text-destructive") : ""}`}>{pct(l.acerto)}</td>
           <td className="py-2 pr-3 text-right">{pct(l.chanceMedia)}</td>

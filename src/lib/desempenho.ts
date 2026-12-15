@@ -4,7 +4,7 @@
 export type ItemDesempenho = { prob: number; ok: boolean | null; odd?: number | null };
 export type Veredito = "lucro" | "prejuizo" | "pouca-amostra" | "sem-odd" | "sem-historico";
 export type LinhaDesempenho = {
-  secao: string; esporte: "futebol" | "nba"; resolvidos: number; acertos: number; acerto: number | null; chanceMedia: number | null;
+  secao: string; esporte: "futebol" | "nba" | "ambos"; resolvidos: number; acertos: number; acerto: number | null; chanceMedia: number | null;
   comOdd: number; lucro: number; roi: number | null; oddEstimada: boolean; veredito: Veredito; nota?: string;
 };
 
@@ -12,7 +12,7 @@ export type LinhaDesempenho = {
 export const AMOSTRA_MINIMA_DESEMPENHO = 30;
 
 /** Resume uma seção: só palpites conferidos (ok verdadeiro/falso); lucro só dos que têm odd. */
-export function linhaDesempenho(secao: string, esporte: "futebol" | "nba", itens: ItemDesempenho[], oddEstimada = false): LinhaDesempenho {
+export function linhaDesempenho(secao: string, esporte: "futebol" | "nba" | "ambos", itens: ItemDesempenho[], oddEstimada = false): LinhaDesempenho {
   const r = itens.filter((x) => x.ok === true || x.ok === false);
   const acertos = r.filter((x) => x.ok).length;
   const comOdd = r.filter((x) => x.odd && x.odd > 1);
@@ -23,7 +23,7 @@ export function linhaDesempenho(secao: string, esporte: "futebol" | "nba", itens
     chanceMedia: r.length ? Math.round(r.reduce((s, x) => s + x.prob, 0) / r.length * 10) / 10 : null, comOdd: comOdd.length, lucro, roi, oddEstimada, veredito };
 }
 
-export const semHistorico = (secao: string, esporte: "futebol" | "nba", nota: string): LinhaDesempenho =>
+export const semHistorico = (secao: string, esporte: "futebol" | "nba" | "ambos", nota: string): LinhaDesempenho =>
   ({ secao, esporte, resolvidos: 0, acertos: 0, acerto: null, chanceMedia: null, comOdd: 0, lucro: 0, roi: null, oddEstimada: false, veredito: "sem-historico", nota });
 
 /** Ordem do painel: primeiro o que dá lucro (maior ROI), depois pouca amostra, depois o que perde, por último sem histórico. */

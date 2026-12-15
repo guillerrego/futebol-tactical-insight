@@ -1,3 +1,4 @@
+import { TresMultiplas } from "@/components/TresMultiplas";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { JogosDoDia } from "@/components/JogosDoDia";
 import { ConteudoNBA } from "@/components/NBA";
@@ -9,10 +10,11 @@ import { PanoramaNBAComData } from "@/components/PanoramaNBA";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { BancaResumo } from "@/components/ControleBanca";
 
-type Aba = "futebol" | "nba" | "dia";
+type Aba = "futebol" | "nba" | "dia" | "multiplas";
 
 export const Route = createFileRoute("/")({
   validateSearch: (s: Record<string, unknown>): { aba?: Aba; data?: string; sub?: "panorama" | "panorama-nba" } => (s["aba"] === "nba" ? { aba: "nba" }
+    : s["aba"] === "multiplas" ? { aba: "multiplas" }
     : s["aba"] === "dia" ? { aba: "dia", ...(typeof s["data"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s["data"]) ? { data: s["data"] } : {}), ...(s["sub"] === "panorama" ? { sub: "panorama" as const } : s["sub"] === "panorama-nba" ? { sub: "panorama-nba" as const } : {}) } : {}),
   head: () => ({
     meta: [
@@ -31,7 +33,7 @@ function Index() {
   const { aba = "futebol", data, sub } = Route.useSearch();
   const { userId, carregando } = useContaApostas();
   const navegar = Route.useNavigate();
-  const abas: [Aba, string][] = [["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["dia", "🎯 Certeiras e 🧠 Panorama"]];
+  const abas: [Aba, string][] = [["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["dia", "🎯 Certeiras e 🧠 Panorama"], ["multiplas", "💰 3 Múltiplas"]];
   return (
     <main className="pitch min-h-screen px-4 py-12">
       <div className="mx-auto max-w-3xl">
@@ -41,8 +43,8 @@ function Index() {
           <Link to="/desempenho" className="mt-3 inline-block rounded-md border border-primary/50 px-3 py-1 text-sm font-semibold text-primary hover:bg-primary/10">📊 O que está dando lucro →</Link>
         </header>
         <div className="mx-auto max-w-2xl"><BancaResumo /></div>
-        <div className="mx-auto mb-8 grid max-w-2xl grid-cols-4 gap-1 rounded-xl border border-border bg-card p-1">
-          <div role="tablist" aria-label="Esporte" className="col-span-3 grid grid-cols-3 gap-1">
+        <div className="mx-auto mb-8 grid max-w-3xl grid-cols-5 gap-1 rounded-xl border border-border bg-card p-1">
+          <div role="tablist" aria-label="Esporte" className="col-span-4 grid grid-cols-4 gap-1">
             {abas.map(([valor, nome]) => (
               <button key={valor} type="button" role="tab" aria-selected={aba === valor}
                 onClick={() => void navegar({ search: valor === "futebol" ? {} : { aba: valor }, replace: true })}
@@ -63,6 +65,10 @@ function Index() {
               <Link to="/acertos" className="text-accent underline">Histórico dos palpites →</Link>
             </p>
             <JogosDoDia />
+          </section>
+        ) : aba === "multiplas" ? (
+          <section role="tabpanel" aria-label="3 Múltiplas">
+            <TresMultiplas />
           </section>
         ) : aba === "dia" ? (
           <section role="tabpanel" aria-label="Certeiras do dia e Panorama da partida">
@@ -90,7 +96,7 @@ function Index() {
           </section>
         )}
       </div>
-      {aba === "dia" ? <CupomFlutuante origem="dia" /> : <CupomFlutuante esporte={aba === "nba" ? "nba" : "futebol"} />}
+      {aba === "dia" ? <CupomFlutuante origem="dia" /> : aba === "multiplas" ? <CupomFlutuante /> : <CupomFlutuante esporte={aba === "nba" ? "nba" : "futebol"} />}
     </main>
   );
 }
