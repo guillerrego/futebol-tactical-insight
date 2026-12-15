@@ -91,7 +91,7 @@ export const comValorPinnacle = (xs: ValorPinnacle[]) => xs.filter((x) => temVal
 
 /** Ligas do app (id da API-Football) → chave do esporte na The Odds API. */
 export const LIGAS_ODDS_API: Record<number, string> = {
-  39: "soccer_epl", 40: "soccer_efl_champ", 45: "soccer_fa_cup", 140: "soccer_spain_la_liga", 135: "soccer_italy_serie_a", 78: "soccer_germany_bundesliga",
+  39: "soccer_epl", 40: "soccer_efl_champ", 45: "soccer_fa_cup", 48: "soccer_england_efl_cup", 140: "soccer_spain_la_liga", 135: "soccer_italy_serie_a", 78: "soccer_germany_bundesliga",
   61: "soccer_france_ligue_one", 94: "soccer_portugal_primeira_liga", 88: "soccer_netherlands_eredivisie", 71: "soccer_brazil_campeonato",
   2: "soccer_uefa_champs_league", 3: "soccer_uefa_europa_league", 848: "soccer_uefa_europa_conference_league", 13: "soccer_conmebol_copa_libertadores",
   11: "soccer_conmebol_copa_sudamericana", 128: "soccer_argentina_primera_division", 137: "soccer_italy_coppa_italia", 143: "soccer_spain_copa_del_rey",
