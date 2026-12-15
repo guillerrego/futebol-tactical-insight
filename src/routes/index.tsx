@@ -33,7 +33,7 @@ function Index() {
   const { aba = "futebol", data, sub } = Route.useSearch();
   const { userId, carregando } = useContaApostas();
   const navegar = Route.useNavigate();
-  const abas: [Aba, string][] = [["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["dia", "🎯 Certeiras e 🧠 Panorama"], ["multiplas", "💰 3 Múltiplas"]];
+  const abas: [Aba, string][] = [["futebol", "⚽ Futebol"], ["nba", "🏀 NBA"], ["dia", "🎯 Certeiras e 🧠 Panorama"], ["multiplas", "💰 Múltipla da esperança"]];
   return (
     <main className="pitch min-h-screen px-4 py-12">
       <div className="mx-auto max-w-3xl">
@@ -67,7 +67,7 @@ function Index() {
             <JogosDoDia />
           </section>
         ) : aba === "multiplas" ? (
-          <section role="tabpanel" aria-label="3 Múltiplas">
+          <section role="tabpanel" aria-label="Múltipla da esperança">
             <TresMultiplas />
           </section>
         ) : aba === "dia" ? (

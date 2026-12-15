@@ -105,10 +105,10 @@ export const painelDesempenho = createServerFn({ method: "GET" })
     tarefas.push((async () => {
       const { carregarHistoricoTres } = await import("./palpites-dia.functions");
       const h = await carregarHistoricoTres();
-      return [linhaDesempenho("💰 3 Múltiplas (odd 1,75+)", "ambos", h.dias.flatMap((d) => d.multiplas).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd }))),
+      return [linhaDesempenho("💰 Múltipla da esperança (3 de odd 1,75+)", "ambos", h.dias.flatMap((d) => d.multiplas).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd }))),
         linhaDesempenho("🚀 Múltipla odd 7,5+ (3 jogos)", "ambos", h.dias.flatMap((d) => d.alta ? [d.alta] : []).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd }))),
         linhaDesempenho("📈 Múltipla odd 7,5+ só pelas odds", "ambos", h.dias.flatMap((d) => d.altaOdds ? [d.altaOdds] : []).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd })))];
-    })().catch(falhou("💰 3 Múltiplas (odd 1,75+)", "ambos")));
+    })().catch(falhou("💰 Múltipla da esperança (3 de odd 1,75+)", "ambos")));
     const linhas = (await Promise.all(tarefas)).flat();
     linhas.push(
       semHistorico("Múltipla odd 3 a 5", "futebol", "Não guarda histórico."),

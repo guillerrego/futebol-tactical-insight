@@ -49,7 +49,7 @@ export function TresMultiplas() {
       {data !== hojeBRT() && <Button size="sm" variant="outline" onClick={() => setData(hojeBRT())}>Hoje</Button>}
     </div>
     {carregando ? <p className="text-center text-muted-foreground">Conferindo sua conta…</p>
-      : !userId ? <div className="space-y-2 text-center"><p className="text-sm text-muted-foreground">Entre na sua conta para ver as 3 múltiplas (usa as odds da 99play).</p><EntrarApostas /></div>
+      : !userId ? <div className="space-y-2 text-center"><p className="text-sm text-muted-foreground">Entre na sua conta para ver a Múltipla da esperança (usa as odds da 99play).</p><EntrarApostas /></div>
       : q.isLoading ? <p className="animate-pulse text-center text-sm text-muted-foreground">Cruzando futebol, NBA e as odds da 99play… na primeira vez do dia pode levar até um minuto.</p>
       : q.isError ? <p className="text-center text-sm text-destructive">Não foi possível montar as múltiplas agora. Tente de novo em alguns minutos.</p>
       : <>
@@ -220,7 +220,7 @@ function HistoricoTres() {
   const r = resumoTres(q.data.dias);
   if (!r.resolvidas && !q.data.dias.some((d) => d.alta?.resultado || d.altaOdds?.resultado)) return null;
   return <section className="mt-6 rounded-xl border border-border bg-card p-4 text-sm">
-    <h3 className="font-semibold text-foreground">📊 Histórico das 3 múltiplas</h3>
+    <h3 className="font-semibold text-foreground">📊 Histórico da Múltipla da esperança</h3>
     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
       <div><p className="text-xs text-muted-foreground">Múltiplas que bateram</p><p className="font-semibold text-foreground">{r.ganhas}/{r.resolvidas} ({r.acerto === null ? "—" : `${num(r.acerto)}%`})</p></div>
       <div><p className="text-xs text-muted-foreground">Lucro (1 un. = R$ 25)</p><p className={`font-semibold ${r.lucro >= 0 ? "text-primary" : "text-destructive"}`}>{un(r.lucro)}</p></div>
