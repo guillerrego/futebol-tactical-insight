@@ -70,6 +70,11 @@ export function TresMultiplas() {
           <p className="mb-3 text-center text-xs text-muted-foreground">Aposta à parte, para buscar um ganho maior: 3 jogos diferentes, odd total de {num(ODD_MIN_ALTA)} a {num(ODD_MAX_ALTA)}, cada palpite com chance {CHANCE_PERNA_ALTA}%+, valor (EV 5%+) e odd 1,60–3,50; usa jogos fora das 3 múltiplas quando dá. Bate bem menos vezes: aposte um valor menor (meia unidade ou menos).</p>
           {q.data?.alta ? <><CartaoMultipla p={q.data.alta} titulo="Odd alta" levar={levar} /><CoberturaMultipla alta={q.data.alta} coberturas={q.data.coberturas} levar={levar} /></> : <p className="text-center text-sm text-muted-foreground">{q.data?.avisoAlta ?? "Nenhuma múltipla de odd 7,5+ nesta data."}</p>}
         </section>
+        <section className="mt-6">
+          <h3 className="mb-1 text-center font-semibold text-foreground">📈 Múltipla odd 7,5+ só pelas odds · 3 jogos</h3>
+          <p className="mb-3 text-center text-xs text-muted-foreground">Sem as estatísticas do app: a chance de cada palpite vem só das odds (Pinnacle sem margem quando ela tem o mercado; senão a odd da 99play sem a margem, dividida com o lado oposto). 3 jogos diferentes, odd 1,80–3,20 cada, total de {num(ODD_MIN_ALTA)} a {num(ODD_MAX_ALTA)}, a maior chance pelo mercado; usa jogos fora das outras múltiplas quando dá. Pelas odds, a aposta não tem valor (a casa fica com a margem): serve para comparar com a do app.</p>
+          {q.data?.altaOdds ? <><CartaoMultipla p={q.data.altaOdds} titulo="Pelas odds" levar={levar} /><CoberturaMultipla alta={q.data.altaOdds} coberturas={q.data.coberturasOdds} levar={levar} comValor={false} /></> : <p className="text-center text-sm text-muted-foreground">{q.data?.avisoAltaOdds ?? "Nenhuma múltipla só pelas odds nesta data."}</p>}
+        </section>
         {resolvidas.length > 0 && <p className="mt-4 text-center text-sm text-muted-foreground">Nesta data: <strong className="text-foreground">{resolvidas.filter((p) => p.resultado === "ganhou").length} de {resolvidas.length}</strong> bateram · <strong className={lucroDia >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(lucroDia * 100) / 100)}</strong></p>}
         <HistoricoTres />
         <p className="mt-4 text-center text-xs text-muted-foreground">Odds lidas da 99play na hora em que a múltipla saiu: confira na casa antes de apostar. Sem garantia de acerto.</p>
@@ -98,7 +103,7 @@ function CartaoMultipla({ p, titulo, levar }: { p: PalpiteDiaConferido; titulo: 
 const reais = (n: number) => `R$ ${n.toFixed(2).replace(".", ",")}`;
 
 /** Cobertura da múltipla odd 7,5+ (pedido do usuário, 15/12/2026): duplas "2 de 3" ou apostas no lado contrário. */
-function CoberturaMultipla({ alta, coberturas, levar }: { alta: PalpiteDiaConferido; coberturas: CoberturaAlta[]; levar: (p: PalpiteDiaConferido) => void }) {
+function CoberturaMultipla({ alta, coberturas, levar, comValor = true }: { alta: PalpiteDiaConferido; coberturas: CoberturaAlta[]; levar: (p: PalpiteDiaConferido) => void; comValor?: boolean }) {
   const [principal, setPrincipal] = useState(12.5);
   const [modo, setModo] = useState<"duplas" | "contrario">("duplas");
   const [recuperar, setRecuperar] = useState(0.5);
@@ -116,11 +121,11 @@ function CoberturaMultipla({ alta, coberturas, levar }: { alta: PalpiteDiaConfer
   return <div className="mt-3 rounded-xl border border-border bg-card p-4 text-sm">
     <h4 className="font-semibold text-foreground">🛡️ Cobertura para diminuir a perda</h4>
     <div className="mt-2 flex flex-wrap gap-2">
-      <Button size="sm" variant={modo === "duplas" ? "default" : "outline"} onClick={() => setModo("duplas")}>🔁 Duplas (2 de 3) · recomendado</Button>
+      <Button size="sm" variant={modo === "duplas" ? "default" : "outline"} onClick={() => setModo("duplas")}>🔁 Duplas (2 de 3){comValor ? " · recomendado" : ""}</Button>
       <Button size="sm" variant={modo === "contrario" ? "default" : "outline"} onClick={() => setModo("contrario")}>↩️ Lado contrário</Button>
     </div>
     <p className="mt-2 text-xs text-muted-foreground">{modo === "duplas"
-      ? "Três duplas com os mesmos jogos da múltipla (1+2, 1+3, 2+3). Se cair 1 jogo, a dupla dos outros dois paga e devolve parte do que você apostou; se baterem os 3, as duplas também pagam. Como os palpites têm valor, as duplas também têm: a cobertura aumenta o lucro esperado. Só não salva quando caem 2 ou 3 jogos."
+      ? `Três duplas com os mesmos jogos da múltipla (1+2, 1+3, 2+3). Se cair 1 jogo, a dupla dos outros dois paga e devolve parte do que você apostou; se baterem os 3, as duplas também pagam. ${comValor ? "Como os palpites têm valor, as duplas também têm: a cobertura aumenta o lucro esperado." : "Aqui as chances vêm só das odds, então as duplas também pagam a margem da casa."} Só não salva quando caem 2 ou 3 jogos.`
       : "Uma aposta simples por jogo, no mesmo jogo, que ganha quando aquele palpite perde (total = sempre que ele perde; parcial = só em parte dos casos). Salva também quando caem 2 ou 3 jogos, mas é o lado sem valor: custa caro e diminui o lucro esperado."}</p>
     <div className="mt-3 flex flex-wrap items-end gap-3">
       <label className="text-xs text-muted-foreground">Aposta na múltipla (R$)<Input type="number" min={1} step={0.5} value={principal} onChange={(e) => setPrincipal(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-28" /></label>
@@ -166,7 +171,7 @@ function HistoricoTres() {
   const q = useQuery({ queryKey: ["mult3", "historico"], queryFn: () => ler(), refetchInterval: 5 * 60_000 });
   if (!q.data?.dias.length) return null;
   const r = resumoTres(q.data.dias);
-  if (!r.resolvidas && !q.data.dias.some((d) => d.alta?.resultado)) return null;
+  if (!r.resolvidas && !q.data.dias.some((d) => d.alta?.resultado || d.altaOdds?.resultado)) return null;
   return <section className="mt-6 rounded-xl border border-border bg-card p-4 text-sm">
     <h3 className="font-semibold text-foreground">📊 Histórico das 3 múltiplas</h3>
     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -180,6 +185,8 @@ function HistoricoTres() {
         <span className="text-muted-foreground">{rs.length ? <>{rs.filter((m) => m.resultado === "ganhou").length}/{rs.length} · <span className={l >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(l * 100) / 100)}</span></> : "aguardando"}</span></li>); })}</ul>
     {(() => { const as = q.data.dias.flatMap((d) => d.alta && (d.alta.resultado === "ganhou" || d.alta.resultado === "perdeu") ? [d.alta] : []); if (!as.length) return null; const l = as.reduce((t, m) => t + (m.resultado === "ganhou" ? m.odd - 1 : -1), 0);
       return <p className="mt-3 text-xs text-muted-foreground">🚀 Odd 7,5+: <strong className="text-foreground">{as.filter((m) => m.resultado === "ganhou").length} de {as.length}</strong> bateram · <span className={l >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(l * 100) / 100)}</span></p>; })()}
+    {(() => { const as = q.data.dias.flatMap((d) => d.altaOdds && (d.altaOdds.resultado === "ganhou" || d.altaOdds.resultado === "perdeu") ? [d.altaOdds] : []); if (!as.length) return null; const l = as.reduce((t, m) => t + (m.resultado === "ganhou" ? m.odd - 1 : -1), 0);
+      return <p className="mt-1 text-xs text-muted-foreground">📈 Odd 7,5+ só pelas odds: <strong className="text-foreground">{as.filter((m) => m.resultado === "ganhou").length} de {as.length}</strong> bateram · <span className={l >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(l * 100) / 100)}</span></p>; })()}
     {r.resolvidas < 60 && <p className="mt-2 text-[11px] text-muted-foreground">Com menos de 60 múltiplas conferidas, o resultado ainda pode ser sorte.</p>}
   </section>;
 }

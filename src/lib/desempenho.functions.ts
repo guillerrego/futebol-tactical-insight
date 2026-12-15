@@ -12,7 +12,7 @@ export const painelDesempenho = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<{ linhas: LinhaDesempenho[]; geradoEm: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const CHAVE = "painel-desempenho-v4";
+    const CHAVE = "painel-desempenho-v5";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
     if (c && Date.now() - Date.parse(c.atualizado_em) < 10 * 60_000) return c.resposta as unknown as { linhas: LinhaDesempenho[]; geradoEm: string };
     const { linhaDesempenho, semHistorico, ordenarDesempenho } = await import("./desempenho");
@@ -106,7 +106,8 @@ export const painelDesempenho = createServerFn({ method: "GET" })
       const { carregarHistoricoTres } = await import("./palpites-dia.functions");
       const h = await carregarHistoricoTres();
       return [linhaDesempenho("💰 3 Múltiplas (odd 1,75+)", "ambos", h.dias.flatMap((d) => d.multiplas).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd }))),
-        linhaDesempenho("🚀 Múltipla odd 7,5+ (3 jogos)", "ambos", h.dias.flatMap((d) => d.alta ? [d.alta] : []).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd })))];
+        linhaDesempenho("🚀 Múltipla odd 7,5+ (3 jogos)", "ambos", h.dias.flatMap((d) => d.alta ? [d.alta] : []).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd }))),
+        linhaDesempenho("📈 Múltipla odd 7,5+ só pelas odds", "ambos", h.dias.flatMap((d) => d.altaOdds ? [d.altaOdds] : []).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd })))];
     })().catch(falhou("💰 3 Múltiplas (odd 1,75+)", "ambos")));
     const linhas = (await Promise.all(tarefas)).flat();
     linhas.push(

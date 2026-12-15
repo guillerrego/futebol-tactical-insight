@@ -538,12 +538,13 @@ export const ODD_MIN_ALTA = 7.5, ODD_MAX_ALTA = 12, CHANCE_PERNA_ALTA = 45, ODD_
  * escolhe a maior chance conjunta (busca completa entre até 3 pernas por jogo, 60 no total). Primeiro tenta sem os
  * jogos de `evitar` (os das 3 múltiplas), depois com eles.
  */
-export function montarMultiplaAlta(cands: CandidatoDia[], evitar: Set<string> = new Set()): PalpiteDia | null {
+export function montarMultiplaAlta(cands: CandidatoDia[], evitar: Set<string> = new Set(),
+  regra: { chanceMin: number; oddMin: number; oddMax: number; valor: boolean } = { chanceMin: CHANCE_PERNA_ALTA, oddMin: ODD_PERNA_ALTA_MIN, oddMax: ODD_PERNA_ALTA_MAX, valor: true }): PalpiteDia | null {
   const chave = (c: CandidatoDia) => `${c.esporte}:${c.fixture}`;
   const montar = (lista: CandidatoDia[]): PalpiteDia | null => {
     const porJogo = new Map<string, CandidatoDia[]>();
     for (const c of lista) {
-      if (c.odd < ODD_PERNA_ALTA_MIN || c.odd > ODD_PERNA_ALTA_MAX || c.chance < CHANCE_PERNA_ALTA || !temValor(c.ev)) continue;
+      if (c.odd < regra.oddMin || c.odd > regra.oddMax || c.chance < regra.chanceMin || (regra.valor && !temValor(c.ev))) continue;
       porJogo.set(chave(c), [...(porJogo.get(chave(c)) ?? []), c]);
     }
     const pool = [...porJogo.values()].flatMap((v) => v.sort((a, b) => b.chance - a.chance).slice(0, 3)).sort((a, b) => b.chance - a.chance).slice(0, 60);
@@ -714,4 +715,68 @@ export function cenarioDuplas(alta: { odd: number; pernas: { chance: number }[] 
     lucros.push({ p, l: ret - gasto });
   }
   return resumoLucros(lucros, gasto, principal * alta.odd + duplas.reduce((s, d) => s + d.valor * d.odd, 0) - gasto);
+}
+
+/* ───────────── Múltipla odd 7,5+ só pelas odds (pedido do usuário, 15/12/2026) ───────────── */
+
+/** Pernas da múltipla "só pelas odds": odd 1,80–3,20 cada (sem chance mínima do app e sem exigir valor). */
+export const REGRA_ALTA_ODDS = { chanceMin: 0, oddMin: 1.8, oddMax: 3.2, valor: false };
+
+/** Mercado que é o lado oposto exato de outro pelo nome (Mais × Menos na mesma linha, sim × não, par × ímpar, marca × não marca, vitória × vitória e handicaps espelhados da NBA). */
+function opostoPeloNome(m: string, esporte: Esporte): string[] {
+  const out: string[] = [];
+  const mm = m.match(/^(.*?)(Mais|Menos|mais|menos)( de .+)$/);
+  if (mm) out.push(`${mm[1]}${({ Mais: "Menos", Menos: "Mais", mais: "menos", menos: "mais" } as Record<string, string>)[mm[2]!]}${mm[3]}`);
+  if (m === "Ambos marcam: sim") out.push("Ambos marcam: não");
+  if (m === "Ambos marcam: não") out.push("Ambos marcam: sim");
+  if (m === "Gols: par") out.push("Gols: ímpar");
+  if (m === "Gols: ímpar") out.push("Gols: par");
+  const nm = m.match(/^(.+) não marca$/); if (nm) out.push(`${nm[1]} marca`);
+  const sm = m.match(/^(.+) marca$/); if (sm && !m.endsWith(" não marca")) out.push(`${sm[1]} não marca`);
+  return esporte === "nba" ? out : out;
+}
+
+/**
+ * Chance de cada mercado só pela odd, sem o modelo do app (pedido do usuário): Pinnacle sem margem quando ela tem o
+ * mercado; senão a odd da 99play sem a margem, dividindo com o lado oposto do mesmo jogo (1x2 com os três; vencedor e
+ * handicap espelhado da NBA); sem lado oposto, 1/odd menos 6% de margem. `ev` = chance × odd − 1 (em %).
+ */
+export function chancesPelasOdds(cands: CandidatoDia[], pinnacle: Map<string, number> = new Map()): CandidatoDia[] {
+  const porJogo = new Map<string, Map<string, CandidatoDia>>();
+  for (const c of cands) {
+    const k = `${c.esporte}:${c.fixture}`;
+    const g = porJogo.get(k) ?? new Map<string, CandidatoDia>();
+    if (!g.has(c.mercado)) g.set(c.mercado, c);
+    porJogo.set(k, g);
+  }
+  const out: CandidatoDia[] = [];
+  for (const g of porJogo.values()) for (const c of g.values()) {
+    let chance: number | null = pinnacle.get(`${c.esporte}:${c.fixture}:${c.mercado}`) ?? null;
+    if (chance === null) {
+      let lados: CandidatoDia[] | null = null;
+      if (c.esporte === "futebol" && (c.mercado === "Empate" || c.mercado.startsWith("Vitória ")) && !c.mercado.includes(" e ")) {
+        const [casa, fora] = c.jogo.split(" × ");
+        const tres = [g.get(`Vitória ${casa}`), g.get("Empate"), g.get(`Vitória ${fora}`)];
+        if (tres.every(Boolean)) lados = tres as CandidatoDia[];
+      } else if (c.esporte === "nba" && c.mercado.startsWith("Vitória ")) {
+        const [fora, casa] = c.jogo.split(" @ ");
+        const outro = [...g.values()].find((x) => x.mercado.startsWith("Vitória ") && x.mercado !== c.mercado && (mesmoTime(x.mercado.slice(8), casa ?? "") || mesmoTime(x.mercado.slice(8), fora ?? "")));
+        if (outro) lados = [c, outro];
+      } else if (c.esporte === "nba" && /^Handicap /i.test(c.mercado)) {
+        const h = c.mercado.match(/^Handicap (.+) ([+-])(\d+(?:[.,]\d+)?)$/i);
+        const outro = h && [...g.values()].find((x) => { const y = x.mercado.match(/^Handicap (.+) ([+-])(\d+(?:[.,]\d+)?)$/i); return !!y && y[1] !== h[1] && y[2] !== h[2] && y[3] === h[3]; });
+        if (outro) lados = [c, outro];
+      } else {
+        const outro = opostoPeloNome(c.mercado, c.esporte).map((n) => g.get(n)).find(Boolean);
+        if (outro) lados = [c, outro];
+      }
+      if (lados) {
+        const inv = lados.map((x) => 1 / x.odd), soma = inv.reduce((t, x) => t + x, 0);
+        chance = (1 / c.odd) / soma * 100;
+      } else chance = 100 / c.odd / 1.06;
+    }
+    const ch = Math.round(chance * 10) / 10;
+    out.push({ ...c, chance: ch, ev: Math.round((ch / 100 * c.odd - 1) * 100) });
+  }
+  return out;
 }

@@ -89,3 +89,21 @@ describe("duplas de cobertura (2 de 3)", () => {
     expect(c.chancePrejuizo).toBeCloseTo(100 - (0.55 ** 3 + 3 * 0.55 ** 2 * 0.45) * 100 - 0, 0);
   });
 });
+
+import { chancesPelasOdds, REGRA_ALTA_ODDS } from "./palpites-dia";
+describe("múltipla só pelas odds", () => {
+  const f = (fixture: number, mercado: string, odd: number): CandidatoDia => ({ esporte: "futebol", fixture, jogo: "Flamengo × Vasco", hora, mercado, chance: 99, odd, ev: 0 });
+  it("tira a margem com o lado oposto e com o 1x2", () => {
+    const r = chancesPelasOdds([f(1, "Mais de 2.5 gols", 1.9), f(1, "Menos de 2.5 gols", 1.9), f(1, "Vitória Flamengo", 2), f(1, "Empate", 3.4), f(1, "Vitória Vasco", 4), f(1, "Ambos marcam: sim", 1.8)]);
+    expect(r.find((x) => x.mercado === "Mais de 2.5 gols")!.chance).toBe(50);
+    const v = r.find((x) => x.mercado === "Vitória Flamengo")!.chance;
+    expect(v).toBeCloseTo(100 * 0.5 / (0.5 + 1 / 3.4 + 0.25), 0);
+    expect(r.find((x) => x.mercado === "Ambos marcam: sim")!.chance).toBeCloseTo(100 / 1.8 / 1.06, 0);
+  });
+  it("monta 3 jogos odd 7,5+ sem olhar o modelo", () => {
+    const cs = chancesPelasOdds([f(1, "Mais de 2.5 gols", 2.0), f(1, "Menos de 2.5 gols", 1.85), f(2, "Mais de 2.5 gols", 2.1), f(2, "Menos de 2.5 gols", 1.75), f(3, "Mais de 2.5 gols", 1.95), f(3, "Menos de 2.5 gols", 1.9)]);
+    const m = montarMultiplaAlta(cs, new Set(), REGRA_ALTA_ODDS)!;
+    expect(m.pernas.length).toBe(3);
+    expect(m.odd).toBeGreaterThanOrEqual(7.5);
+  });
+});
