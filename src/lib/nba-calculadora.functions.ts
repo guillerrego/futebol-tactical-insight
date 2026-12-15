@@ -13,7 +13,7 @@ export const calculadoraDoDiaNBA = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
   .handler(async ({ data }): Promise<{ palpites: PalpiteCalculadoraNBA[] }> => {
-    const [{ carregarNBA, pontuacaoTimesNBA }, { carregarTotaisNBA99 }, { projecaoJogoNBA, palpiteCalculadora }, { mesmoTime }, { supabaseAdmin }] = await Promise.all([
+    const [{ carregarNBA, pontuacaoTimesNBA }, { carregarTotaisNBA99 }, { projecaoJogoNBA, projecaoRecenteNBA, palpiteCalculadora }, { mesmoTime }, { supabaseAdmin }] = await Promise.all([
       import("./nba.server"), import("./odds-99play-nba.functions"), import("./nba-pontuacao"), import("./odds-99play"), import("@/integrations/supabase/client.server"),
     ]);
     const jogos = (await carregarNBA(data.data)).filter((j) => !j.encerrado && Date.parse(j.hora) > Date.now());
@@ -32,7 +32,10 @@ export const calculadoraDoDiaNBA = createServerFn({ method: "POST" })
       const proj = projecaoJogoNBA(casa, fora, times, undefined, undefined, undefined, d ? { casa: d.casa.perda, fora: d.fora.perda } : undefined);
       if (!proj) continue;
       const tt = totais.find((o) => (mesmoTime(o.casa, j.casa.nome) && mesmoTime(o.fora, j.fora.nome)) || (mesmoTime(o.casa, j.fora.nome) && mesmoTime(o.fora, j.casa.nome)));
+      // Teste A/B (15/12/2026): a mesma conta com a fase recente, guardada junto para comparar o erro depois.
+      const rec = projecaoRecenteNBA(proj, casa, fora);
       palpites.push(palpiteCalculadora({ id: j.id, data: data.data, hora: j.hora, jogo: `${j.fora.nome} @ ${j.casa.nome}`, esperado: proj.total, desvio: proj.desvio,
+        pontosCasa: proj.pontosCasa, pontosFora: proj.pontosFora, ...(rec ? { recente: { esperado: rec.total, casa: rec.pontosCasa, fora: rec.pontosFora } } : {}),
         ...(d && (d.casa.perda || d.fora.perda) ? { desfalques: { casa: d.casa.perda, fora: d.fora.perda, nomes: [...d.casa.lista, ...d.fora.lista].map((x) => `${x.nome} (${x.status}, −${String(x.perda).replace(".", ",")})`) } } : {}) },
         tt ? { linha: tt.linha, mais: tt.mais, menos: tt.menos } : undefined, tt?.variacoes ?? []));
     }
@@ -41,6 +44,12 @@ export const calculadoraDoDiaNBA = createServerFn({ method: "POST" })
       const chave = `nba-calc:${p.id}`;
       const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
       const antes = c?.resposta as unknown as PalpiteCalculadoraNBA | null;
+      // Guardado antes do teste A/B: ganha só as contas novas (pontos por time e fase recente), sem mudar o que já valia.
+      if (antes && !antes.recente && p.recente) {
+        await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, atualizado_em: new Date().toISOString(),
+          resposta: { ...antes, pontosCasa: p.pontosCasa, pontosFora: p.pontosFora, recente: p.recente, ...(antes.linha === undefined && p.linha !== undefined ? { ...p, esperado: antes.esperado, desvio: antes.desvio } : {}) } as unknown as Json });
+        continue;
+      }
       if (antes && (antes.linha !== undefined || p.linha === undefined)) continue;
       await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: p as unknown as Json, atualizado_em: new Date().toISOString() });
     }
@@ -60,7 +69,7 @@ export const desfalquesCalculadoraNBA = createServerFn({ method: "POST" })
 export const historicoCalculadoraNBA = createServerFn({ method: "GET" }).handler(async (): Promise<PalpiteCalculadoraConferido[]> => carregarHistoricoCalculadora());
 
 export async function carregarHistoricoCalculadora(): Promise<PalpiteCalculadoraConferido[]> {
-  const [{ supabaseAdmin }, { totaisFinaisNBA }, { datasPlacarNBA }, { conferirCalculadora }] = await Promise.all([
+  const [{ supabaseAdmin }, { totaisFinaisNBA, pontosFinaisNBA }, { datasPlacarNBA }, { conferirCalculadora }] = await Promise.all([
     import("@/integrations/supabase/client.server"), import("./nba.server"), import("./nba-historico"), import("./nba-pontuacao"),
   ]);
   const lista: PalpiteCalculadoraNBA[] = [];
@@ -72,6 +81,10 @@ export async function carregarHistoricoCalculadora(): Promise<PalpiteCalculadora
   }
   const datas = [...new Set(lista.filter((p) => Date.parse(p.hora) < Date.now()).flatMap((p) => [p.data, ...datasPlacarNBA(p.hora)]))];
   const totais: Record<string, number> = {};
-  for (const d of datas) Object.assign(totais, await totaisFinaisNBA(d).catch(() => ({})));
-  return lista.map((p) => (totais[p.id] === undefined ? p : conferirCalculadora(p, totais[p.id]!))).sort((a, b) => b.hora.localeCompare(a.hora));
+  const porTime: Record<string, { casa: number; fora: number }> = {};
+  for (const d of datas) {
+    Object.assign(totais, await totaisFinaisNBA(d).catch(() => ({})));
+    Object.assign(porTime, await pontosFinaisNBA(d).catch(() => ({})));
+  }
+  return lista.map((p) => (totais[p.id] === undefined ? p : { ...conferirCalculadora(p, totais[p.id]!), ...(porTime[p.id] ? { pontosFinais: porTime[p.id] } : {}) })).sort((a, b) => b.hora.localeCompare(a.hora));
 }

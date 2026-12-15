@@ -118,6 +118,22 @@ export async function totaisFinaisNBA(data: string): Promise<Record<string, numb
   return out;
 }
 
+/** Pontos finais de cada time (mandante e visitante) dos jogos encerrados de uma data do scoreboard. */
+export async function pontosFinaisNBA(data: string): Promise<Record<string, { casa: number; fora: number }>> {
+  const { dataResultadoNBA } = await import("./seguranca-esportes");
+  if (!dataResultadoNBA(data)) return {};
+  const placar = await ler<{ events?: EventoESPN[] }>(`scoreboard?dates=${data.replaceAll("-", "")}`, 2 * 60_000);
+  const out: Record<string, { casa: number; fora: number }> = {};
+  for (const e of placar.events ?? []) {
+    if (!e.status?.type?.completed) continue;
+    const cs = (e.competitions?.[0]?.competitors ?? []) as { homeAway?: string; score?: unknown }[];
+    const pts = (t?: { score?: unknown }) => (typeof t?.score === "object" ? (t.score as { value?: number })?.value ?? NaN : Number(t?.score));
+    const c = pts(cs.find((t) => t.homeAway === "home")), f = pts(cs.find((t) => t.homeAway === "away"));
+    if (Number.isFinite(c) && Number.isFinite(f)) out[e.id] = { casa: c, fora: f };
+  }
+  return out;
+}
+
 /** Os 30 times da NBA (ESPN, 24 h). */
 async function timesNBA(): Promise<{ id: string; nome: string; sigla: string; logo?: string }[]> {
   type R = { sports?: { leagues?: { teams?: { team?: { id?: string; displayName?: string; abbreviation?: string; logos?: { href?: string }[] } }[] }[] }[] };

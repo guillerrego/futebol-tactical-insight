@@ -6,7 +6,9 @@ export type PontuacaoTimeNBA = { id: string; nome: string; sigla: string; logo?:
   /** Pontos sofridos por jogo e o total dos jogos (marcados + sofridos): média, menor, maior e desvio-padrão. */
   sofridos?: number; totais?: { media: number; menor: number; maior: number; desvio: number };
   /** Desvio-padrão dos pontos marcados. */
-  desvioFeitos?: number };
+  desvioFeitos?: number;
+  /** Fase recente (teste A/B de 15/12/2026): pontos feitos e sofridos nos últimos 10 jogos, com peso maior nos mais novos. */
+  recente?: { feitos: number; sofridos: number; jogos: number } };
 
 /** Médias por jogo da ESPN usadas para o jeito de jogar. */
 export type StatsTimeNBA = { fga: number; fta: number; oreb: number; tov: number; pts: number; tpa: number };
@@ -18,7 +20,7 @@ export type NivelNBA = "alto" | "médio" | "baixo";
 export type EstiloTimeNBA = { posses: number; ritmo: NivelNBA; pontos100: number; eficiencia: NivelNBA; tres: number; chuteDe3: NivelNBA };
 
 /** Menor e maior número de pontos marcados (o jogo mais recente em caso de empate) e a média. */
-export function pontuacaoDoTime(partidas: PartidaRecenteNBA[]): Pick<PontuacaoTimeNBA, "jogos" | "media" | "menor" | "maior" | "sofridos" | "totais" | "desvioFeitos"> {
+export function pontuacaoDoTime(partidas: PartidaRecenteNBA[]): Pick<PontuacaoTimeNBA, "jogos" | "media" | "menor" | "maior" | "sofridos" | "totais" | "desvioFeitos" | "recente"> {
   if (!partidas.length) return { jogos: 0, media: 0, menor: null, maior: null };
   const tot = partidas.map((p) => p.feitos + p.sofridos);
   const mt = tot.reduce((s, x) => s + x, 0) / tot.length;
@@ -31,7 +33,58 @@ export function pontuacaoDoTime(partidas: PartidaRecenteNBA[]): Pick<PontuacaoTi
   // partidas vêm do mais recente para o mais antigo: o primeiro encontrado é o mais recente.
   const menor = partidas.reduce((a, p) => (p.feitos < a.feitos ? p : a));
   const maior = partidas.reduce((a, p) => (p.feitos > a.feitos ? p : a));
-  return { jogos: partidas.length, media: Math.round(partidas.reduce((s, p) => s + p.feitos, 0) / partidas.length * 10) / 10, menor: marca(menor), maior: marca(maior), ...extra };
+  const recente = faseRecenteNBA(partidas);
+  return { jogos: partidas.length, media: Math.round(partidas.reduce((s, p) => s + p.feitos, 0) / partidas.length * 10) / 10, menor: marca(menor), maior: marca(maior), ...extra, ...(recente ? { recente } : {}) };
+}
+
+// ---------- Fase recente (teste A/B pedido pelo usuário em 15/12/2026) ----------
+/** Jogos olhados, peso por jogo para trás e quanto da diferença para a temporada entra na conta. */
+export const JOGOS_RECENTES_NBA = 10, PESO_JOGO_ANTERIOR_NBA = 0.85, PESO_RECENTE_NBA = 0.35, LIMITE_FASE_NBA = 0.1;
+
+/**
+ * Pontos feitos e sofridos nos últimos 10 jogos (o mais novo pesa 1, o anterior 0,85, …). Cada jogo é limitado à média
+ * da temporada ± 2 desvios, para uma prorrogação ou um jogo fora da curva não puxar a fase sozinho. Precisa de 5+ jogos.
+ */
+export function faseRecenteNBA(partidas: PartidaRecenteNBA[]): { feitos: number; sofridos: number; jogos: number } | null {
+  if (partidas.length < 5) return null;
+  const media = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+  const dp = (xs: number[], m: number) => (xs.length > 1 ? Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / (xs.length - 1)) : 0);
+  const mf = media(partidas.map((p) => p.feitos)), ms = media(partidas.map((p) => p.sofridos));
+  const df = dp(partidas.map((p) => p.feitos), mf) || 12, ds = dp(partidas.map((p) => p.sofridos), ms) || 12;
+  const limitar = (x: number, m: number, d: number) => Math.min(m + 2 * d, Math.max(m - 2 * d, x));
+  const ultimos = partidas.slice(0, JOGOS_RECENTES_NBA);
+  let peso = 1, soma = 0, feitos = 0, sofridos = 0;
+  for (const p of ultimos) { feitos += limitar(p.feitos, mf, df) * peso; sofridos += limitar(p.sofridos, ms, ds) * peso; soma += peso; peso *= PESO_JOGO_ANTERIOR_NBA; }
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  return { feitos: r1(feitos / soma), sofridos: r1(sofridos / soma), jogos: ultimos.length };
+}
+
+/** Fator da fase: recente ÷ temporada, limitado a ±10%, e só 35% dele entra na conta. */
+const fatorFase = (recente: number | undefined, temporada: number | undefined) => {
+  if (!recente || !temporada) return 1;
+  const f = Math.min(1 + LIMITE_FASE_NBA, Math.max(1 - LIMITE_FASE_NBA, recente / temporada));
+  return 1 + PESO_RECENTE_NBA * (f - 1);
+};
+
+export type ProjecaoRecenteNBA = { total: number; pontosCasa: number; pontosFora: number;
+  /** Fatores aplicados: ataque de cada time (pontos feitos) e defesa (pontos sofridos); 1 = sem mudança. */
+  fatores: { ataqueCasa: number; defesaCasa: number; ataqueFora: number; defesaFora: number } };
+
+/**
+ * Versão "com fase recente" da calculadora: os pontos de cada lado (antes dos desfalques) multiplicados pelo fator do
+ * ataque dele e pelo da defesa do adversário nos últimos 10 jogos; os desfalques saem depois, como na conta normal.
+ * Sem fase (menos de 5 jogos), devolve null.
+ */
+export function projecaoRecenteNBA(p: ProjecaoJogoNBA, casa: PontuacaoTimeNBA, fora: PontuacaoTimeNBA): ProjecaoRecenteNBA | null {
+  if (!casa.recente || !fora.recente) return null;
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const r3 = (n: number) => Math.round(n * 1000) / 1000;
+  const ataqueCasa = fatorFase(casa.recente.feitos, casa.media), defesaCasa = fatorFase(casa.recente.sofridos, casa.sofridos);
+  const ataqueFora = fatorFase(fora.recente.feitos, fora.media), defesaFora = fatorFase(fora.recente.sofridos, fora.sofridos);
+  const pontosCasa = (p.pontosCasa + p.perdaCasa) * ataqueCasa * defesaFora - p.perdaCasa;
+  const pontosFora = (p.pontosFora + p.perdaFora) * ataqueFora * defesaCasa - p.perdaFora;
+  return { total: r1(pontosCasa + pontosFora), pontosCasa: r1(pontosCasa), pontosFora: r1(pontosFora),
+    fatores: { ataqueCasa: r3(ataqueCasa), defesaCasa: r3(defesaCasa), ataqueFora: r3(ataqueFora), defesaFora: r3(defesaFora) } };
 }
 
 /** Temporada da ESPN para uma data (a de 2026-27 é 2027). */
@@ -200,7 +253,11 @@ export type PalpiteCalculadoraNBA = { id: string; data: string; hora: string; jo
   /** Entre as linhas da 99play (principal e alternativas) com odd 1,40+, a de maior chance de cada lado. */
   melhorMais?: LinhaChance; melhorMenos?: LinhaChance;
   /** Pontos tirados de cada time pelos desfalques e quem são (desde 12/12/2026). */
-  desfalques?: { casa: number; fora: number; nomes: string[] } };
+  desfalques?: { casa: number; fora: number; nomes: string[] };
+  /** Pontos esperados de cada time pela conta normal (desde 15/12/2026). */
+  pontosCasa?: number; pontosFora?: number;
+  /** Teste A/B (15/12/2026): a mesma conta com a fase recente (últimos 10 jogos). */
+  recente?: { esperado: number; casa: number; fora: number } };
 export type LinhaChance = { linha: number; chance: number; odd: number };
 export const ODD_MIN_MELHOR_LINHA = 1.4;
 
@@ -215,7 +272,9 @@ export function melhoresLinhas(esperado: number, desvio: number, linhas: { linha
   }
   return { ...(melhorMais ? { melhorMais } : {}), ...(melhorMenos ? { melhorMenos } : {}) };
 }
-export type PalpiteCalculadoraConferido = PalpiteCalculadoraNBA & { total?: number; ok?: boolean; devolucao?: boolean };
+export type PalpiteCalculadoraConferido = PalpiteCalculadoraNBA & { total?: number; ok?: boolean; devolucao?: boolean;
+  /** Pontos finais de cada time (para comparar os pontos por time das duas versões). */
+  pontosFinais?: { casa: number; fora: number } };
 
 /** Lado indicado: o de maior chance na linha da casa, com a odd desse lado. */
 export function palpiteCalculadora(base: Omit<PalpiteCalculadoraNBA, "linha" | "lado" | "chance" | "odd" | "chanceMais" | "chanceMenos" | "melhorMais" | "melhorMenos">,
@@ -251,5 +310,25 @@ export function resumoCalculadora(lista: PalpiteCalculadoraConferido[]) {
       lucro, roi: comOdd.length ? r1(lucro / comOdd.length * 100) : null };
   };
   return { jogos: comTotal.length, erroMedio: erro, dentroDesvio: comTotal.length ? r1(dentro / comTotal.length * 100) : null,
-    todos: lado(0), chance60: lado(60), pendentes: lista.length - comTotal.length };
+    todos: lado(0), chance60: lado(60), pendentes: lista.length - comTotal.length, comparacao: compararVersoesCalculadora(comTotal) };
+}
+
+/**
+ * Teste A/B: só os jogos que têm as duas versões guardadas. Erro médio do total e dos pontos de cada time (em pontos)
+ * na conta normal e na com fase recente, e em quantos jogos a fase recente chegou mais perto do total.
+ */
+export function compararVersoesCalculadora(lista: PalpiteCalculadoraConferido[]) {
+  const xs = lista.filter((p) => p.total !== undefined && p.recente);
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const media = (v: number[]) => (v.length ? r1(v.reduce((s, x) => s + x, 0) / v.length) : null);
+  const times = xs.filter((p) => p.pontosFinais && p.pontosCasa !== undefined && p.pontosFora !== undefined);
+  return {
+    jogos: xs.length,
+    erroTotalNormal: media(xs.map((p) => Math.abs(p.total! - p.esperado))),
+    erroTotalRecente: media(xs.map((p) => Math.abs(p.total! - p.recente!.esperado))),
+    recenteMaisPerto: xs.filter((p) => Math.abs(p.total! - p.recente!.esperado) < Math.abs(p.total! - p.esperado)).length,
+    jogosTimes: times.length,
+    erroTimeNormal: media(times.flatMap((p) => [Math.abs(p.pontosFinais!.casa - p.pontosCasa!), Math.abs(p.pontosFinais!.fora - p.pontosFora!)])),
+    erroTimeRecente: media(times.flatMap((p) => [Math.abs(p.pontosFinais!.casa - p.recente!.casa), Math.abs(p.pontosFinais!.fora - p.recente!.fora)])),
+  };
 }

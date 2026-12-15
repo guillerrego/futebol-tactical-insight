@@ -237,9 +237,23 @@ function HistoricoCalculadora() {
       </table></div>
       <p className="mt-2 text-xs text-muted-foreground">Erro médio = quanto o total real ficou, em média, longe do total esperado. "Dentro da variação" deveria ficar perto de 68% se a variação usada estiver certa. Lucro com 1 unidade na odd da 99play guardada. Com menos de 60 jogos, ainda pode ser sorte.</p>
     </section>
+    {(() => { const c = r.comparacao; const melhor = (a: number | null, b: number | null) => (a === null || b === null ? null : b < a ? "recente" : b > a ? "normal" : "empate"); const mt = melhor(c.erroTotalNormal, c.erroTotalRecente), mp = melhor(c.erroTimeNormal, c.erroTimeRecente); return (
+    <section className="rounded-xl border border-border bg-card p-4 text-sm">
+      <h2 className="font-semibold text-foreground">🧪 Teste: conta normal × com fase recente</h2>
+      <p className="text-xs text-muted-foreground">A "fase recente" junta 35% da forma dos últimos 10 jogos de cada time (pontos feitos e sofridos, os mais novos pesando mais) à conta normal da temporada. As duas versões são guardadas antes do jogo; quem errar menos fica.</p>
+      {!c.jogos ? <p className="mt-2 text-muted-foreground">Ainda nenhum jogo conferido com as duas versões (o teste começou em 15/12/2026).</p> : <>
+      <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm">
+        <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3">Erro médio (pontos)</th><th className="pr-3 text-right">Conta normal</th><th className="pr-3 text-right">Com fase recente</th><th className="text-right">Jogos</th></tr></thead>
+        <tbody>
+          <tr className="border-t border-border text-foreground"><td className="py-1.5 pr-3 font-medium">Total do jogo</td><td className={`pr-3 text-right ${mt === "normal" ? "font-semibold text-primary" : ""}`}>{n(c.erroTotalNormal)}</td><td className={`pr-3 text-right ${mt === "recente" ? "font-semibold text-primary" : ""}`}>{n(c.erroTotalRecente)}</td><td className="text-right">{c.jogos}</td></tr>
+          <tr className="border-t border-border text-foreground"><td className="py-1.5 pr-3 font-medium">Pontos de cada time</td><td className={`pr-3 text-right ${mp === "normal" ? "font-semibold text-primary" : ""}`}>{n(c.erroTimeNormal)}</td><td className={`pr-3 text-right ${mp === "recente" ? "font-semibold text-primary" : ""}`}>{n(c.erroTimeRecente)}</td><td className="text-right">{c.jogosTimes}</td></tr>
+        </tbody>
+      </table></div>
+      <p className="mt-2 text-xs text-muted-foreground">A fase recente chegou mais perto do total em {c.recenteMaisPerto} de {c.jogos} jogos. Menor erro em verde. {c.jogos < 50 ? `Com ${c.jogos} jogos ainda pode ser sorte: o veredito fica confiável a partir de uns 50.` : "Já dá para confiar na diferença."}</p></>}
+    </section>); })()}
     <ul className="space-y-2">{q.data.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3 text-sm">
       <div className="min-w-0"><p className="font-semibold text-foreground">{p.jogo}</p>
-        <p className="text-xs text-muted-foreground">{quando(p.hora)} · esperado {n(p.esperado)}{p.total !== undefined ? ` · real ${p.total} (${p.total - p.esperado > 0 ? "+" : ""}${n(Math.round((p.total - p.esperado) * 10) / 10)})` : ""}{p.linha !== undefined ? ` · ${p.lado === "mais" ? "Mais" : "Menos"} de ${n(p.linha)}${p.chance !== undefined ? ` (${n(p.chance)}%)` : ""}` : ""}</p></div>
+        <p className="text-xs text-muted-foreground">{quando(p.hora)} · esperado {n(p.esperado)}{p.recente ? ` (fase recente ${n(p.recente.esperado)})` : ""}{p.total !== undefined ? ` · real ${p.total} (${p.total - p.esperado > 0 ? "+" : ""}${n(Math.round((p.total - p.esperado) * 10) / 10)})` : ""}{p.linha !== undefined ? ` · ${p.lado === "mais" ? "Mais" : "Menos"} de ${n(p.linha)}${p.chance !== undefined ? ` (${n(p.chance)}%)` : ""}` : ""}</p></div>
       <span className={p.ok === undefined ? "text-xs text-muted-foreground" : p.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>{p.devolucao ? "↔ Devolvida" : p.linha === undefined ? (p.total !== undefined ? "sem linha" : "Aguardando") : p.ok === undefined ? "Aguardando" : p.ok ? "✓" : "✗"}</span>
     </li>)}</ul>
   </div>;
