@@ -31,10 +31,15 @@ Em "Palpites mais coerentes": até 3 mercados SOMENTE da lista mercados, copiand
 const placares = (lc: number, lf: number, m: number[][]) => m.flatMap((l, i) => l.map((p, j) => ({ placar: `${i} × ${j}`, chance: Math.round(p * 1000) / 10 })))
   .sort((a, b) => b.chance - a.chance).slice(0, 6).map((x) => ({ ...x, base: `${lc.toFixed(2)} × ${lf.toFixed(2)}` }));
 
+type RespostaPanorama = { texto: string; geradoEm: string; jogo: string } | { nenhum: true } | { erro: string };
+
 export const panoramaPartidaIA = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ fixture: z.number().int().positive().max(100_000_000), gerar: z.boolean() }))
-  .handler(async ({ data }): Promise<{ texto: string; geradoEm: string; jogo: string } | { nenhum: true } | { erro: string }> => {
+  .handler(({ data }) => gerarPanoramaFutebol(data));
+
+/** Lê (gerar: false) ou gera o panorama de um jogo. Usado pela tela e pela geração automática (`/api/public/jobs/panoramas-futebol`). */
+export async function gerarPanoramaFutebol(data: { fixture: number; gerar: boolean }): Promise<RespostaPanorama> {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const ultima = `panorama-pre:${data.fixture}`;
@@ -111,4 +116,4 @@ export const panoramaPartidaIA = createServerFn({ method: "POST" })
       console.error("Panorama da partida", e);
       return { erro: "Não foi possível gerar o panorama agora." };
     }
-  });
+}

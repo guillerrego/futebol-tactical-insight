@@ -27,6 +27,7 @@ import { Route as ApiAcertosRouteImport } from './routes/api/acertos'
 import { Route as ApiJogosRouteImport } from './routes/api/jogos'
 import { Route as ApiPublicJobsAtualizarJogosRouteImport } from './routes/api/public/jobs/atualizar-jogos'
 import { Route as ApiPublicJobsFechamentoOddsRouteImport } from './routes/api/public/jobs/fechamento-odds'
+import { Route as ApiPublicJobsPanoramasFutebolRouteImport } from './routes/api/public/jobs/panoramas-futebol'
 import { Route as ApiPublicJobsTestarIaRouteImport } from './routes/api/public/jobs/testar-ia'
 
 const IndexRoute = IndexRouteImport.update({
@@ -121,6 +122,12 @@ const ApiPublicJobsFechamentoOddsRoute =
     path: '/api/public/jobs/fechamento-odds',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsPanoramasFutebolRoute =
+  ApiPublicJobsPanoramasFutebolRouteImport.update({
+    id: '/api/public/jobs/panoramas-futebol',
+    path: '/api/public/jobs/panoramas-futebol',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsTestarIaRoute = ApiPublicJobsTestarIaRouteImport.update({
   id: '/api/public/jobs/testar-ia',
   path: '/api/public/jobs/testar-ia',
@@ -146,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
   '/api/public/jobs/fechamento-odds': typeof ApiPublicJobsFechamentoOddsRoute
+  '/api/public/jobs/panoramas-futebol': typeof ApiPublicJobsPanoramasFutebolRoute
   '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
 }
 export interface FileRoutesByTo {
@@ -167,6 +175,7 @@ export interface FileRoutesByTo {
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
   '/api/public/jobs/fechamento-odds': typeof ApiPublicJobsFechamentoOddsRoute
+  '/api/public/jobs/panoramas-futebol': typeof ApiPublicJobsPanoramasFutebolRoute
   '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
 }
 export interface FileRoutesById {
@@ -189,6 +198,7 @@ export interface FileRoutesById {
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
   '/api/public/jobs/fechamento-odds': typeof ApiPublicJobsFechamentoOddsRoute
+  '/api/public/jobs/panoramas-futebol': typeof ApiPublicJobsPanoramasFutebolRoute
   '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
 }
 export interface FileRouteTypes {
@@ -212,6 +222,7 @@ export interface FileRouteTypes {
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
     | '/api/public/jobs/fechamento-odds'
+    | '/api/public/jobs/panoramas-futebol'
     | '/api/public/jobs/testar-ia'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
     | '/api/public/jobs/fechamento-odds'
+    | '/api/public/jobs/panoramas-futebol'
     | '/api/public/jobs/testar-ia'
   id:
     | '__root__'
@@ -254,6 +266,7 @@ export interface FileRouteTypes {
     | '/api/jogos'
     | '/api/public/jobs/atualizar-jogos'
     | '/api/public/jobs/fechamento-odds'
+    | '/api/public/jobs/panoramas-futebol'
     | '/api/public/jobs/testar-ia'
   fileRoutesById: FileRoutesById
 }
@@ -276,6 +289,7 @@ export interface RootRouteChildren {
   ApiJogosRoute: typeof ApiJogosRoute
   ApiPublicJobsAtualizarJogosRoute: typeof ApiPublicJobsAtualizarJogosRoute
   ApiPublicJobsFechamentoOddsRoute: typeof ApiPublicJobsFechamentoOddsRoute
+  ApiPublicJobsPanoramasFutebolRoute: typeof ApiPublicJobsPanoramasFutebolRoute
   ApiPublicJobsTestarIaRoute: typeof ApiPublicJobsTestarIaRoute
 }
 
@@ -407,6 +421,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsFechamentoOddsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/panoramas-futebol': {
+      id: '/api/public/jobs/panoramas-futebol'
+      path: '/api/public/jobs/panoramas-futebol'
+      fullPath: '/api/public/jobs/panoramas-futebol'
+      preLoaderRoute: typeof ApiPublicJobsPanoramasFutebolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/testar-ia': {
       id: '/api/public/jobs/testar-ia'
       path: '/api/public/jobs/testar-ia'
@@ -436,6 +457,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiJogosRoute: ApiJogosRoute,
   ApiPublicJobsAtualizarJogosRoute: ApiPublicJobsAtualizarJogosRoute,
   ApiPublicJobsFechamentoOddsRoute: ApiPublicJobsFechamentoOddsRoute,
+  ApiPublicJobsPanoramasFutebolRoute: ApiPublicJobsPanoramasFutebolRoute,
   ApiPublicJobsTestarIaRoute: ApiPublicJobsTestarIaRoute,
 }
 export const routeTree = rootRouteImport
