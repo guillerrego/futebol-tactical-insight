@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Prob } from "@/components/Prob";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { useCupom } from "@/lib/cupom";
-import { historicoTres, tresMultiplas, type PalpiteDiaConferido, type ResultadoDia } from "@/lib/palpites-dia.functions";
-import { cenarioCobertura, cenarioDuplas, cenarioEspelho, type EspelhoAlta, duplasDaMultipla, maxRecuperar, valoresCobertura, type CoberturaAlta, cenarioTres, resumoTres, CHANCE_PERNA_ALTA, CHANCE_PERNA_TRES, ODD_MAX_ALTA, ODD_MAX_TRES, ODD_MIN_ALTA, ODD_MIN_TRES } from "@/lib/palpites-dia";
+import { historicoTres, tresMultiplas, type EspelhoConferido, type PalpiteDiaConferido, type ResultadoDia, type Travas } from "@/lib/palpites-dia.functions";
+import { cenarioCobertura, cenarioDuplas, cenarioEspelho, pernaQueFalta, travarLucro, duplasDaMultipla, maxRecuperar, valoresCobertura, type CoberturaAlta, cenarioTres, resumoTres, CHANCE_PERNA_ALTA, CHANCE_PERNA_TRES, ODD_MAX_ALTA, ODD_MAX_TRES, ODD_MIN_ALTA, ODD_MIN_TRES } from "@/lib/palpites-dia";
 import { linkEvento99 } from "@/lib/odds-99play";
 import { emReais } from "@/lib/apostas";
 
@@ -68,12 +68,12 @@ export function TresMultiplas() {
         <section className="mt-6">
           <h3 className="mb-1 text-center font-semibold text-foreground">🚀 Múltipla odd 7,5+ · 3 jogos</h3>
           <p className="mb-3 text-center text-xs text-muted-foreground">Aposta à parte, para buscar um ganho maior: 3 jogos diferentes, odd total de {num(ODD_MIN_ALTA)} a {num(ODD_MAX_ALTA)}, cada palpite com chance {CHANCE_PERNA_ALTA}%+, valor (EV 5%+) e odd 1,60–3,50; usa jogos fora das 3 múltiplas quando dá. Bate bem menos vezes: aposte um valor menor (meia unidade ou menos).</p>
-          {q.data?.alta ? <><CartaoMultipla p={q.data.alta} titulo="Odd alta" levar={levar} /><CoberturaMultipla alta={q.data.alta} coberturas={q.data.coberturas} espelho={q.data.espelho} levar={levar} /></> : <p className="text-center text-sm text-muted-foreground">{q.data?.avisoAlta ?? "Nenhuma múltipla de odd 7,5+ nesta data."}</p>}
+          {q.data?.alta ? <><CartaoMultipla p={q.data.alta} titulo="Odd alta" levar={levar} /><CoberturaMultipla alta={q.data.alta} coberturas={q.data.coberturas} espelho={q.data.espelho} travaPrincipal={q.data.travas.alta} travaEspelho={q.data.travas.espelho} levar={levar} /></> : <p className="text-center text-sm text-muted-foreground">{q.data?.avisoAlta ?? "Nenhuma múltipla de odd 7,5+ nesta data."}</p>}
         </section>
         <section className="mt-6">
           <h3 className="mb-1 text-center font-semibold text-foreground">📈 Múltipla odd 7,5+ só pelas odds · 3 jogos</h3>
           <p className="mb-3 text-center text-xs text-muted-foreground">Sem as estatísticas do app: a chance de cada palpite vem só das odds (Pinnacle sem margem quando ela tem o mercado; senão a odd da 99play sem a margem, dividida com o lado oposto). 3 jogos diferentes, odd 1,80–3,20 cada, total de {num(ODD_MIN_ALTA)} a {num(ODD_MAX_ALTA)}, a maior chance pelo mercado; usa jogos fora das outras múltiplas quando dá. Pelas odds, a aposta não tem valor (a casa fica com a margem): serve para comparar com a do app.</p>
-          {q.data?.altaOdds ? <><CartaoMultipla p={q.data.altaOdds} titulo="Pelas odds" levar={levar} /><CoberturaMultipla alta={q.data.altaOdds} coberturas={q.data.coberturasOdds} espelho={q.data.espelhoOdds} levar={levar} comValor={false} /></> : <p className="text-center text-sm text-muted-foreground">{q.data?.avisoAltaOdds ?? "Nenhuma múltipla só pelas odds nesta data."}</p>}
+          {q.data?.altaOdds ? <><CartaoMultipla p={q.data.altaOdds} titulo="Pelas odds" levar={levar} /><CoberturaMultipla alta={q.data.altaOdds} coberturas={q.data.coberturasOdds} espelho={q.data.espelhoOdds} travaPrincipal={q.data.travas.altaOdds} travaEspelho={q.data.travas.espelhoOdds} levar={levar} comValor={false} /></> : <p className="text-center text-sm text-muted-foreground">{q.data?.avisoAltaOdds ?? "Nenhuma múltipla só pelas odds nesta data."}</p>}
         </section>
         {resolvidas.length > 0 && <p className="mt-4 text-center text-sm text-muted-foreground">Nesta data: <strong className="text-foreground">{resolvidas.filter((p) => p.resultado === "ganhou").length} de {resolvidas.length}</strong> bateram · <strong className={lucroDia >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(lucroDia * 100) / 100)}</strong></p>}
         <HistoricoTres />
@@ -103,7 +103,9 @@ function CartaoMultipla({ p, titulo, levar }: { p: PalpiteDiaConferido; titulo: 
 const reais = (n: number) => `R$ ${n.toFixed(2).replace(".", ",")}`;
 
 /** Cobertura da múltipla odd 7,5+ (pedido do usuário, 15/12/2026): duplas "2 de 3" ou apostas no lado contrário. */
-function CoberturaMultipla({ alta, coberturas, espelho, levar, comValor = true }: { alta: PalpiteDiaConferido; coberturas: CoberturaAlta[]; espelho: EspelhoAlta | null; levar: (p: PalpiteDiaConferido) => void; comValor?: boolean }) {
+type Trava = NonNullable<Travas["alta"]>;
+function CoberturaMultipla({ alta, coberturas, espelho, travaPrincipal, travaEspelho, levar, comValor = true }: { alta: PalpiteDiaConferido; coberturas: CoberturaAlta[]; espelho: EspelhoConferido | null;
+  travaPrincipal?: Trava | undefined; travaEspelho?: Trava | undefined; levar: (p: PalpiteDiaConferido) => void; comValor?: boolean }) {
   const [principal, setPrincipal] = useState(12.5);
   const [modo, setModo] = useState<"duplas" | "contrario" | "espelho">("duplas");
   const [empata, setEmpata] = useState(false);
@@ -129,7 +131,7 @@ function CoberturaMultipla({ alta, coberturas, espelho, levar, comValor = true }
       {espelho && <Button size="sm" variant={modo === "espelho" ? "default" : "outline"} onClick={() => setModo("espelho")}>🪞 Múltipla espelho</Button>}
     </div>
     <p className="mt-2 text-xs text-muted-foreground">{modo === "espelho"
-      ? "Uma segunda múltipla com os mesmos 3 jogos: num deles o lado contrário e, nos outros, uma linha mais segura (que ganha sempre que a da múltipla ganha, e mais vezes). O jogo virado divide os resultados: se os outros dois baterem, uma das duas múltiplas paga. Só perde tudo quando falha um dos jogos de linha mais segura."
+      ? "Uma segunda múltipla com os mesmos 3 jogos: num deles o lado contrário e, nos outros, uma linha mais segura (que ganha sempre que a da múltipla ganha, e mais vezes). O jogo virado divide os resultados: se os outros dois baterem, uma das duas múltiplas paga. Só perde tudo quando falha um dos jogos de linha mais segura. O app prefere virar o jogo que começa por último: aí, quando ele começar, você já sabe se está garantido; e, se só a principal ou só o espelho seguir vivo, aparece o “Travar o lucro”."
       : modo === "duplas"
       ? `Três duplas com os mesmos jogos da múltipla (1+2, 1+3, 2+3). Se cair 1 jogo, a dupla dos outros dois paga e devolve parte do que você apostou; se baterem os 3, as duplas também pagam. ${comValor ? "Como os palpites têm valor, as duplas também têm: a cobertura aumenta o lucro esperado." : "Aqui as chances vêm só das odds, então as duplas também pagam a margem da casa."} Só não salva quando caem 2 ou 3 jogos.`
       : "Uma aposta simples por jogo, no mesmo jogo, que ganha quando aquele palpite perde (total = sempre que ele perde; parcial = só em parte dos casos). Salva também quando caem 2 ou 3 jogos, mas é o lado sem valor: custa caro e diminui o lucro esperado."}</p>
@@ -172,6 +174,8 @@ function CoberturaMultipla({ alta, coberturas, espelho, levar, comValor = true }
       <p className="text-xs text-muted-foreground">{c.jogo} · protege “{c.perna}”</p>
     </li>)}</ul>}
     {modo === "contrario" && coberturas.length > 0 && coberturas.length < alta.pernas.length && <p className="mt-1 text-xs text-muted-foreground">{alta.pernas.length - coberturas.length} jogo(s) ficaram sem cobertura (sem mercado na 99play que ganhe quando o palpite perde).</p>}
+    <Travar alta={alta} espelho={modo === "espelho" ? espelho : null} principal={principal} valorEspelho={modo === "espelho" ? valorEspelho : 0} gasto={principal + (modo === "espelho" ? valorEspelho : 0)}
+      travaPrincipal={travaPrincipal} travaEspelho={modo === "espelho" ? travaEspelho : undefined} />
     {modo === "espelho" && "chanceEspelho" in com && typeof com.chanceEspelho === "number" && <p className="mt-2 text-xs text-muted-foreground">Chance de a principal pagar: <strong className="text-foreground">{num(alta.chance)}%</strong> · de só o espelho pagar: <strong className="text-foreground">{num(com.chanceEspelho)}%</strong>.</p>}
     {(modo !== "contrario" || coberturas.length > 0) && <table className="mt-3 w-full text-xs">
       <thead><tr className="text-muted-foreground"><th className="text-left font-normal"></th><th className="text-right font-normal">Só a múltipla</th><th className="text-right font-normal">Com cobertura</th></tr></thead>
@@ -185,6 +189,27 @@ function CoberturaMultipla({ alta, coberturas, espelho, levar, comValor = true }
       </tbody>
     </table>}
     <p className="mt-2 text-[11px] text-muted-foreground">Pelas chances do app, como se os jogos fossem independentes. Confira as odds na 99play antes de apostar.</p>
+  </div>;
+}
+
+/** "🔒 Travar o lucro": quando só falta um jogo, quanto apostar no lado contrário para garantir o resultado. */
+function Travar({ alta, espelho, principal, valorEspelho, gasto, travaPrincipal, travaEspelho }: { alta: PalpiteDiaConferido; espelho: EspelhoConferido | null; principal: number; valorEspelho: number; gasto: number;
+  travaPrincipal?: Trava | undefined; travaEspelho?: Trava | undefined }) {
+  const fP = pernaQueFalta(alta.pernas), fE = espelho ? pernaQueFalta(espelho.pernas) : null;
+  // As duas vivas no mesmo jogo, que é o virado: uma das duas paga com certeza.
+  if (fP && fE && fP.fixture === fE.fixture && fP.esporte === fE.esporte && espelho && espelho.pernas[espelho.virada]?.fixture === fP.fixture) {
+    return <p className="mt-3 rounded-lg border border-primary/60 bg-primary/10 p-3 text-xs text-foreground">✅ <strong>Uma das duas paga com certeza</strong>: só falta {fP.jogo}. Se der “{fP.mercado}”, a principal paga ({reais(principal * alta.odd - gasto)} de lucro no dia); se der “{fE.mercado}”, o espelho paga ({reais(valorEspelho * espelho.odd - gasto)}). Não precisa travar.</p>;
+  }
+  const linhas: { nome: string; retorno: number; t: Trava }[] = [];
+  if (fP && travaPrincipal) linhas.push({ nome: "a principal", retorno: principal * alta.odd, t: travaPrincipal });
+  if (fE && travaEspelho && espelho) linhas.push({ nome: "o espelho", retorno: valorEspelho * espelho.odd, t: travaEspelho });
+  if (!linhas.length) return null;
+  return <div className="mt-3 rounded-lg border border-primary/60 bg-primary/10 p-3 text-xs">
+    {linhas.map(({ nome, retorno, t }) => { const r = travarLucro(retorno, gasto, t.contrario.odd); return <div key={nome} className="space-y-1">
+      <p className="text-foreground">🔒 <strong>Travar o lucro:</strong> só falta “{t.perna}” para {nome} pagar {reais(retorno)}. Apostando <strong>{reais(r.aposta)}</strong> em “{t.contrario.mercado}” (odd {odd(t.contrario.odd)}), o dia fecha em <strong className={r.lucro >= 0 ? "text-primary" : "text-destructive"}>{reais(r.lucro)}</strong> com qualquer resultado.</p>
+      {t.contrario.evento99 && <a href={linkEvento99(t.contrario.evento99)} target="_blank" rel="noreferrer" className="inline-block rounded-md bg-primary px-2 py-1 text-[11px] font-semibold text-primary-foreground hover:opacity-90">Abrir na 99play ↗</a>}
+      <p className="text-muted-foreground">Ou deixe correr: ganha {reais(retorno - gasto)} se “{t.perna}” bater e perde {reais(gasto)} se não. A odd do contrário muda até o jogo começar: confira antes.</p>
+    </div>; })}
   </div>;
 }
 

@@ -1104,12 +1104,16 @@ type Mult3Salvo = { multiplas: PalpiteDia[]; alta?: PalpiteDia | undefined; cobe
   /** Múltipla espelho de cada uma (mesmos jogos, um virado e os outros mais seguros). */
   espelho?: EspelhoAlta | undefined; espelhoOdds?: EspelhoAlta | undefined; geradoEm: string };
 type EspelhoAlta = import("./palpites-dia").EspelhoAlta;
+export type EspelhoConferido = Omit<EspelhoAlta, "pernas"> & { pernas: PalpiteDiaConferido["pernas"]; resultado: ResultadoDia };
+type Trava = { perna: string; contrario: PalpiteDia["pernas"][number] };
+export type Travas = { alta?: Trava; altaOdds?: Trava; espelho?: Trava; espelhoOdds?: Trava };
 
 export const tresMultiplas = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
   .handler(async ({ data }): Promise<{ multiplas: PalpiteDiaConferido[]; alta: PalpiteDiaConferido | null; coberturas: CoberturaAlta[]; avisoAlta?: string;
-    altaOdds: PalpiteDiaConferido | null; coberturasOdds: CoberturaAlta[]; avisoAltaOdds?: string; espelho: EspelhoAlta | null; espelhoOdds: EspelhoAlta | null; geradoEm: string | null; aviso?: string }> => {
+    altaOdds: PalpiteDiaConferido | null; coberturasOdds: CoberturaAlta[]; avisoAltaOdds?: string; espelho: EspelhoConferido | null; espelhoOdds: EspelhoConferido | null;
+    travas: Travas; geradoEm: string | null; aviso?: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const lib = await import("./palpites-dia");
     const chave = `mult3:${data.data}`;
@@ -1180,8 +1184,22 @@ export const tresMultiplas = createServerFn({ method: "GET" })
       espelhoOdds = await esp(espelhoOdds);
     }
     const um = async (p: PalpiteDia | null) => (p ? (await conferir([p], supabaseAdmin))[0] ?? null : null);
-    return { multiplas: await conferir(multiplas, supabaseAdmin), alta: await um(alta), coberturas: alta ? coberturas : [], altaOdds: await um(altaOdds), coberturasOdds: altaOdds ? coberturasOdds : [],
-      espelho: alta ? espelho : null, espelhoOdds: altaOdds ? espelhoOdds : null,
+    const espC = async (e: EspelhoAlta | null): Promise<EspelhoConferido | null> => {
+      if (!e) return null;
+      const c = await um({ tipo: "multipla", pernas: e.pernas, odd: e.odd, chance: e.chance });
+      return c ? { ...e, pernas: c.pernas, resultado: c.resultado } : null;
+    };
+    const [altaC, altaOddsC, espelhoC, espelhoOddsC] = await Promise.all([um(alta), um(altaOdds), espC(alta ? espelho : null), espC(altaOdds ? espelhoOdds : null)]);
+    // Travar o lucro: quando só falta um jogo (ainda não começou), o lado contrário dele com a odd de agora da 99play.
+    const travas: Travas = {};
+    const faltam = { alta: altaC, altaOdds: altaOddsC, espelho: espelhoC, espelhoOdds: espelhoOddsC };
+    const pendentes = Object.entries(faltam).flatMap(([k, v]) => { const p = v ? lib.pernaQueFalta(v.pernas) : null; return p ? [[k, p] as const] : []; });
+    if (pendentes.length && data.data >= hojeBRT()) {
+      const cands = await candidatosDoDia(data.data, 0, false).catch(() => []);
+      for (const [k, p] of pendentes) { const c = lib.contrarioDaPerna(p, cands); if (c) travas[k as keyof Travas] = { perna: p.mercado, contrario: c }; }
+    }
+    return { multiplas: await conferir(multiplas, supabaseAdmin), alta: altaC, coberturas: alta ? coberturas : [], altaOdds: altaOddsC, coberturasOdds: altaOdds ? coberturasOdds : [],
+      espelho: espelhoC, espelhoOdds: espelhoOddsC, travas,
       geradoEm: s.geradoEm || null, ...(aviso ? { aviso } : {}), ...(avisoAlta ? { avisoAlta } : {}), ...(avisoAltaOdds ? { avisoAltaOdds } : {}) };
   });
 

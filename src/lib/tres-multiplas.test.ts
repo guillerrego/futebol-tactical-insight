@@ -123,3 +123,22 @@ describe("múltipla espelho (exemplo do usuário)", () => {
     expect(c.chancePerderTudo).toBeCloseTo(50, 0);
   });
 });
+
+import { contrarioDaPerna, pernaQueFalta, travarLucro } from "./palpites-dia";
+describe("travar o lucro", () => {
+  it("exemplo: falta o jogo dos Blazers, principal paga 84,80", () => {
+    const r = travarLucro(84.8, 20, 1.95);
+    expect(r.aposta).toBeCloseTo(43.49, 1);
+    expect(r.lucro).toBeCloseTo(84.8 - 20 - 43.49, 1);
+  });
+  it("só acha a perna que falta quando as outras ganharam e ela não começou", () => {
+    const fut = new Date(Date.now() + 3600_000).toISOString();
+    expect(pernaQueFalta([{ hora: fut, resultado: "ganhou" }, { hora: fut, resultado: null }])).not.toBeNull();
+    expect(pernaQueFalta([{ hora: fut, resultado: "perdeu" }, { hora: fut, resultado: null }])).toBeNull();
+    expect(pernaQueFalta([{ hora: fut, resultado: null }, { hora: fut, resultado: null }])).toBeNull();
+  });
+  it("contrário da perna", () => {
+    const n = (mercado: string, odd: number): CandidatoDia => ({ esporte: "nba", fixture: 12, jogo: "Denver Nuggets @ Portland Trail Blazers", hora, mercado, chance: 50, odd, ev: 0 });
+    expect(contrarioDaPerna(n("Menos de 234.5 pontos", 1.86), [n("Mais de 234.5 pontos", 1.95), n("Mais de 230.5 pontos", 1.7)])!.mercado).toBe("Mais de 234.5 pontos");
+  });
+});

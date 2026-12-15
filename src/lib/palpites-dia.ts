@@ -805,9 +805,11 @@ export type EspelhoAlta = { pernas: CandidatoDia[]; odd: number; chance: number;
 
 export function espelhoDaAlta(alta: PalpiteDia, cands: CandidatoDia[]): EspelhoAlta | null {
   const valor = (c: CandidatoDia) => c.chance * c.odd;
+  // Linha mais segura: com valor (chance × odd ≥ 1) primeiro; entre elas, a de maior retorno esperado.
+  const comValor = (c: CandidatoDia) => (valor(c) >= 100 ? 1 : 0);
   const seguras = alta.pernas.map((p) => cands.filter((c) => c.odd >= 1.25 && c.odd <= 1.85 && c.odd < p.odd)
     .filter((c) => { const r = relacaoMercados(p, c); return !!r && !r.wl && r.lw; })
-    .sort((a, b) => valor(b) - valor(a))[0] ?? null);
+    .sort((a, b) => comValor(b) - comValor(a) || valor(b) - valor(a))[0] ?? null);
   const contrarias = alta.pernas.map((p) => cands.filter((c) => c.odd >= 1.3)
     .filter((c) => { const r = relacaoMercados(p, c); return !!r && r.lw && !r.ll; })
     .sort((a, b) => { const ra = relacaoMercados(p, a)!, rb = relacaoMercados(p, b)!; return Number(ra.ww) - Number(rb.ww) || valor(b) - valor(a); })[0] ?? null);
@@ -820,7 +822,10 @@ export function espelhoDaAlta(alta: PalpiteDia, cands: CandidatoDia[]): EspelhoA
     if (odd < 2) continue;
     const e: EspelhoAlta = { pernas: ps, odd, chance: Math.round(ps.reduce((t, x) => t * x.chance / 100, 1) * 1000) / 10, virada: k };
     const c = cenarioEspelho(alta, e, 1, 1);
-    const nota = 100 - c.chancePerderTudo; // chance de pelo menos uma das duas pagar
+    // Nota: chance de pelo menos uma pagar + retorno esperado das duas (em pontos de %) + bônus quando o jogo virado é o
+    // último a começar — os outros já terminaram antes dele e, se bateram, uma das duas paga com certeza (dá para decidir/travar).
+    const ultimo = alta.pernas.every((p, i) => i === k || Date.parse(p.hora) <= Date.parse(alta.pernas[k]!.hora));
+    const nota = (100 - c.chancePerderTudo) + c.lucroEsperado / 2 * 100 + (ultimo ? 8 : 0);
     if (!melhor || nota > melhor.nota) melhor = { e, nota };
   }
   return melhor?.e ?? null;
@@ -852,4 +857,27 @@ export function cenarioEspelho(alta: { odd: number; pernas: { chance: number }[]
   rec(0, 1, true, true);
   const r = resumoLucros(lucros, gasto, valorPrincipal * alta.odd - gasto);
   return { ...r, chanceEspelho: Math.round(lucros.filter((x) => x.l > -gasto + 1e-9 && x.l < valorPrincipal * alta.odd - gasto - 1e-9).reduce((t, x) => t + x.p, 0) * 1000) / 10 };
+}
+
+/**
+ * Travar o lucro (pedido do usuário "melhorar ainda mais", 15/12/2026): quando só falta um jogo da múltipla e ele ainda
+ * não começou, apostar no lado contrário dele h = retorno ÷ odd do contrário garante o mesmo resultado nos dois casos.
+ */
+export function travarLucro(retorno: number, gasto: number, oddContrario: number): { aposta: number; lucro: number } {
+  const aposta = Math.round(retorno / oddContrario * 100) / 100;
+  return { aposta, lucro: Math.round((retorno - gasto - aposta) * 100) / 100 };
+}
+
+/** A única perna que falta (as outras ganharam) e que ainda não começou; null em qualquer outro caso. */
+export function pernaQueFalta<T extends { hora: string; resultado: "ganhou" | "perdeu" | "anulada" | null }>(pernas: T[], agora = Date.now()): T | null {
+  const abertas = pernas.filter((p) => p.resultado === null);
+  if (abertas.length !== 1 || pernas.some((p) => p.resultado === "perdeu" || p.resultado === "anulada")) return null;
+  return Date.parse(abertas[0]!.hora) > agora ? abertas[0]! : null;
+}
+
+/** Melhor lado contrário de uma perna (ganha sempre que ela perde; sem sobreposição primeiro; maior odd). */
+export function contrarioDaPerna(perna: CandidatoDia, cands: CandidatoDia[]): CandidatoDia | null {
+  const ops = cands.flatMap((c) => { const r = relacaoMercados(perna, c); return r && r.lw && !r.ll && c.odd > 1.01 ? [{ c, ww: r.ww }] : []; });
+  ops.sort((a, b) => Number(a.ww) - Number(b.ww) || b.c.odd - a.c.odd);
+  return ops[0]?.c ?? null;
 }
