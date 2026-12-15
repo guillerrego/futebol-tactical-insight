@@ -40,3 +40,52 @@ describe("múltipla odd 7,5+", () => {
     expect(montarMultiplaAlta([c(1, 1.7, 60), c(2, 1.7, 60), c(3, 1.7, 60)])).toBeNull();
   });
 });
+
+import { cenarioCobertura, cenarioDuplas, coberturasDaAlta, duplasDaMultipla, tipoCobertura, valoresCobertura } from "./palpites-dia";
+describe("cobertura da odd 7,5+", () => {
+  const f = (mercado: string, odd = 2, chance = 50): CandidatoDia => ({ esporte: "futebol", fixture: 9, jogo: "Flamengo × Vasco", hora, mercado, chance, odd, ev: 0 });
+  const n = (mercado: string, odd = 2, chance = 50): CandidatoDia => ({ esporte: "nba", fixture: 7, jogo: "Boston Celtics @ Miami Heat", hora, mercado, chance, odd, ev: 0 });
+  it("reconhece total e parcial", () => {
+    expect(tipoCobertura(f("Mais de 2.5 gols"), f("Menos de 2.5 gols"))).toBe("total");
+    expect(tipoCobertura(f("Mais de 2.5 gols"), f("Menos de 1.5 gols"))).toBe("parcial");
+    expect(tipoCobertura(f("Mais de 2.5 gols"), f("Menos de 3.5 gols"))).toBe("total");
+    expect(tipoCobertura(f("Mais de 2.5 gols"), f("Mais de 1.5 gols"))).toBeNull();
+    expect(tipoCobertura(n("Mais de 220.5 pontos"), n("Menos de 220.5 pontos"))).toBe("total");
+    expect(tipoCobertura(n("Vitória Miami Heat"), n("Vitória Boston Celtics"))).toBe("total");
+    expect(tipoCobertura(n("Handicap Miami Heat -5.5"), n("Vitória Boston Celtics"))).toBe("parcial");
+  });
+  it("escolhe uma cobertura por perna, preferindo a total", () => {
+    const alta = { tipo: "multipla" as const, pernas: [f("Mais de 2.5 gols", 2, 55)], odd: 8, chance: 15 };
+    const cs = coberturasDaAlta(alta, [f("Menos de 1.5 gols", 3.5, 25), f("Menos de 2.5 gols", 1.9, 45)]);
+    expect(cs[0]!.tipo).toBe("total");
+    expect(cs[0]!.aposta.mercado).toBe("Menos de 2.5 gols");
+  });
+  it("valores recuperam a fração pedida quando cai 1 jogo", () => {
+    const v = valoresCobertura(10, [2, 2, 2], 0.5)!;
+    const total = 10 + v.reduce((s, x) => s + x, 0);
+    expect(v[0]! * 2).toBeCloseTo(0.5 * total, 1);
+    expect(valoresCobertura(10, [2, 2, 2], 1)).toBeNull();
+  });
+  it("cenário: cobertura total reduz a chance de perder tudo", () => {
+    const alta = { odd: 8, pernas: [{ chance: 55, mercado: "A" }, { chance: 55, mercado: "B" }, { chance: 55, mercado: "C" }] };
+    const sem = cenarioCobertura(alta, 10, []);
+    const v = valoresCobertura(10, [2, 2, 2], 0.5)!;
+    const com = cenarioCobertura(alta, 10, ["A", "B", "C"].map((p, i) => ({ perna: p, tipo: "total" as const, odd: 2, chance: 45, valor: v[i]! })));
+    expect(com.chancePerderTudo).toBeLessThan(sem.chancePerderTudo);
+    expect(com.chancePerderTudo).toBe(0);
+  });
+});
+
+describe("duplas de cobertura (2 de 3)", () => {
+  it("com odd 2 em cada jogo, recuperar 100% empata quando cai 1 jogo", () => {
+    const alta = { odd: 8, pernas: [{ chance: 55, mercado: "A", odd: 2, jogo: "a" }, { chance: 55, mercado: "B", odd: 2, jogo: "b" }, { chance: 55, mercado: "C", odd: 2, jogo: "c" }] };
+    const ds = duplasDaMultipla(alta);
+    expect(ds.map((d) => d.odd)).toEqual([4, 4, 4]);
+    const v = valoresCobertura(10, ds.map((d) => d.odd), 1)!;
+    expect(v[0]).toBeCloseTo(10, 1);
+    const c = cenarioDuplas(alta, 10, ds.map((d, i) => ({ ...d, valor: v[i]! })));
+    expect(c.gasto).toBeCloseTo(40, 0);
+    expect(c.seTudoBater).toBeCloseTo(80 + 120 - 40, 0);
+    expect(c.chancePrejuizo).toBeCloseTo(100 - (0.55 ** 3 + 3 * 0.55 ** 2 * 0.45) * 100 - 0, 0);
+  });
+});

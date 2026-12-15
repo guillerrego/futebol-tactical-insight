@@ -8,7 +8,7 @@ import { Prob } from "@/components/Prob";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { useCupom } from "@/lib/cupom";
 import { historicoTres, tresMultiplas, type PalpiteDiaConferido, type ResultadoDia } from "@/lib/palpites-dia.functions";
-import { cenarioTres, resumoTres, CHANCE_PERNA_ALTA, CHANCE_PERNA_TRES, ODD_MAX_ALTA, ODD_MAX_TRES, ODD_MIN_ALTA, ODD_MIN_TRES } from "@/lib/palpites-dia";
+import { cenarioCobertura, cenarioDuplas, duplasDaMultipla, maxRecuperar, valoresCobertura, type CoberturaAlta, cenarioTres, resumoTres, CHANCE_PERNA_ALTA, CHANCE_PERNA_TRES, ODD_MAX_ALTA, ODD_MAX_TRES, ODD_MIN_ALTA, ODD_MIN_TRES } from "@/lib/palpites-dia";
 import { linkEvento99 } from "@/lib/odds-99play";
 import { emReais } from "@/lib/apostas";
 
@@ -68,7 +68,7 @@ export function TresMultiplas() {
         <section className="mt-6">
           <h3 className="mb-1 text-center font-semibold text-foreground">🚀 Múltipla odd 7,5+ · 3 jogos</h3>
           <p className="mb-3 text-center text-xs text-muted-foreground">Aposta à parte, para buscar um ganho maior: 3 jogos diferentes, odd total de {num(ODD_MIN_ALTA)} a {num(ODD_MAX_ALTA)}, cada palpite com chance {CHANCE_PERNA_ALTA}%+, valor (EV 5%+) e odd 1,60–3,50; usa jogos fora das 3 múltiplas quando dá. Bate bem menos vezes: aposte um valor menor (meia unidade ou menos).</p>
-          {q.data?.alta ? <CartaoMultipla p={q.data.alta} titulo="Odd alta" levar={levar} /> : <p className="text-center text-sm text-muted-foreground">{q.data?.avisoAlta ?? "Nenhuma múltipla de odd 7,5+ nesta data."}</p>}
+          {q.data?.alta ? <><CartaoMultipla p={q.data.alta} titulo="Odd alta" levar={levar} /><CoberturaMultipla alta={q.data.alta} coberturas={q.data.coberturas} levar={levar} /></> : <p className="text-center text-sm text-muted-foreground">{q.data?.avisoAlta ?? "Nenhuma múltipla de odd 7,5+ nesta data."}</p>}
         </section>
         {resolvidas.length > 0 && <p className="mt-4 text-center text-sm text-muted-foreground">Nesta data: <strong className="text-foreground">{resolvidas.filter((p) => p.resultado === "ganhou").length} de {resolvidas.length}</strong> bateram · <strong className={lucroDia >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(lucroDia * 100) / 100)}</strong></p>}
         <HistoricoTres />
@@ -93,6 +93,72 @@ function CartaoMultipla({ p, titulo, levar }: { p: PalpiteDiaConferido; titulo: 
             </li>)}</ul>
             {p.resultado === null && p.pernas.every((x) => Date.parse(x.hora) > Date.now()) && <Button size="sm" variant="outline" className="mt-2" onClick={() => levar(p)}>Levar para o cupom e registrar</Button>}
           </article>;
+}
+
+const reais = (n: number) => `R$ ${n.toFixed(2).replace(".", ",")}`;
+
+/** Cobertura da múltipla odd 7,5+ (pedido do usuário, 15/12/2026): duplas "2 de 3" ou apostas no lado contrário. */
+function CoberturaMultipla({ alta, coberturas, levar }: { alta: PalpiteDiaConferido; coberturas: CoberturaAlta[]; levar: (p: PalpiteDiaConferido) => void }) {
+  const [principal, setPrincipal] = useState(12.5);
+  const [modo, setModo] = useState<"duplas" | "contrario">("duplas");
+  const [recuperar, setRecuperar] = useState(0.5);
+  const duplas = duplasDaMultipla(alta);
+  const odds = modo === "duplas" ? duplas.map((d) => d.odd) : coberturas.map((c) => c.aposta.odd);
+  const opcoes = [0.25, 0.5, 0.75, 1].filter((x) => x <= maxRecuperar(odds) + 1e-9);
+  const rec = opcoes.length ? (opcoes.includes(recuperar) ? recuperar : opcoes[opcoes.length - 1]!) : 0;
+  const valores = (odds.length ? valoresCobertura(principal, odds, rec) : null) ?? odds.map(() => 0);
+  const sem = cenarioCobertura(alta, principal, []);
+  const com = modo === "duplas"
+    ? cenarioDuplas(alta, principal, duplas.map((d, i) => ({ ...d, valor: valores[i]! })))
+    : cenarioCobertura(alta, principal, coberturas.map((c, i) => ({ perna: c.perna, tipo: c.tipo, odd: c.aposta.odd, chance: c.aposta.chance, valor: valores[i]! })));
+  const aberta = alta.resultado === null && alta.pernas.every((x) => Date.parse(x.hora) > Date.now());
+  const verde = (n: number) => (n >= 0 ? "text-primary" : "text-destructive");
+  return <div className="mt-3 rounded-xl border border-border bg-card p-4 text-sm">
+    <h4 className="font-semibold text-foreground">🛡️ Cobertura para diminuir a perda</h4>
+    <div className="mt-2 flex flex-wrap gap-2">
+      <Button size="sm" variant={modo === "duplas" ? "default" : "outline"} onClick={() => setModo("duplas")}>🔁 Duplas (2 de 3) · recomendado</Button>
+      <Button size="sm" variant={modo === "contrario" ? "default" : "outline"} onClick={() => setModo("contrario")}>↩️ Lado contrário</Button>
+    </div>
+    <p className="mt-2 text-xs text-muted-foreground">{modo === "duplas"
+      ? "Três duplas com os mesmos jogos da múltipla (1+2, 1+3, 2+3). Se cair 1 jogo, a dupla dos outros dois paga e devolve parte do que você apostou; se baterem os 3, as duplas também pagam. Como os palpites têm valor, as duplas também têm: a cobertura aumenta o lucro esperado. Só não salva quando caem 2 ou 3 jogos."
+      : "Uma aposta simples por jogo, no mesmo jogo, que ganha quando aquele palpite perde (total = sempre que ele perde; parcial = só em parte dos casos). Salva também quando caem 2 ou 3 jogos, mas é o lado sem valor: custa caro e diminui o lucro esperado."}</p>
+    <div className="mt-3 flex flex-wrap items-end gap-3">
+      <label className="text-xs text-muted-foreground">Aposta na múltipla (R$)<Input type="number" min={1} step={0.5} value={principal} onChange={(e) => setPrincipal(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-28" /></label>
+      {opcoes.length > 0 && <div className="text-xs text-muted-foreground">Se cair 1 jogo, devolver do total apostado
+        <div className="mt-1 flex gap-1">{opcoes.map((o) => <Button key={o} size="sm" variant={o === rec ? "default" : "outline"} onClick={() => setRecuperar(o)}>{Math.round(o * 100)}%</Button>)}</div>
+      </div>}
+    </div>
+    {modo === "duplas" ? <ul className="mt-3 divide-y divide-border">{duplas.map((d, i) => { const ps = d.pernas.map((k) => alta.pernas[k]!); return <li key={i} className="py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-foreground">Dupla {d.pernas[0] + 1}+{d.pernas[1] + 1} · odd <strong className="text-primary">{odd(d.odd)}</strong></span>
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">apostar <strong className="text-foreground">{reais(valores[i]!)}</strong>
+          {aberta && <Button size="sm" variant="outline" onClick={() => levar({ ...alta, tipo: "multipla", pernas: ps, odd: d.odd, chance: Math.round(ps.reduce((t, x) => t * x.chance / 100, 1) * 1000) / 10 })}>Levar para o cupom</Button>}</span>
+      </div>
+      <p className="text-xs text-muted-foreground">{ps.map((x) => `${x.esporte === "nba" ? "🏀" : "⚽"} ${x.mercado}`).join(" + ")}</p>
+    </li>; })}</ul>
+    : !coberturas.length ? <p className="mt-3 text-xs text-muted-foreground">Sem cobertura pelo lado contrário: a 99play não tem, nesses jogos, mercado com odd que ganhe quando um palpite da múltipla perde.</p>
+    : <ul className="mt-3 divide-y divide-border">{coberturas.map((c, i) => <li key={i} className="py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-foreground">{c.esporte === "nba" ? "🏀" : "⚽"} <strong>{c.aposta.mercado}</strong> <span className={`ml-1 rounded px-1.5 py-0.5 text-[11px] ${c.tipo === "total" ? "bg-primary/20 text-primary" : "bg-amber-500/20 text-amber-200"}`}>cobre {c.tipo}</span></span>
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">odd {odd(c.aposta.odd)} · apostar <strong className="text-foreground">{reais(valores[i]!)}</strong>
+          {c.aposta.evento99 && aberta && <a href={linkEvento99(c.aposta.evento99)} target="_blank" rel="noreferrer" className="rounded-md bg-primary px-2 py-1 text-[11px] font-semibold text-primary-foreground hover:opacity-90">Abrir na 99play ↗</a>}</span>
+      </div>
+      <p className="text-xs text-muted-foreground">{c.jogo} · protege “{c.perna}”</p>
+    </li>)}</ul>}
+    {modo === "contrario" && coberturas.length > 0 && coberturas.length < alta.pernas.length && <p className="mt-1 text-xs text-muted-foreground">{alta.pernas.length - coberturas.length} jogo(s) ficaram sem cobertura (sem mercado na 99play que ganhe quando o palpite perde).</p>}
+    {(modo === "duplas" || coberturas.length > 0) && <table className="mt-3 w-full text-xs">
+      <thead><tr className="text-muted-foreground"><th className="text-left font-normal"></th><th className="text-right font-normal">Só a múltipla</th><th className="text-right font-normal">Com cobertura</th></tr></thead>
+      <tbody className="text-foreground">
+        <tr><td className="py-0.5">Total apostado</td><td className="text-right">{reais(sem.gasto)}</td><td className="text-right">{reais(com.gasto)}</td></tr>
+        <tr><td className="py-0.5">Lucro se baterem os 3</td><td className="text-right text-primary">{reais(sem.seTudoBater)}</td><td className={`text-right ${verde(com.seTudoBater)}`}>{reais(com.seTudoBater)}</td></tr>
+        <tr><td className="py-0.5">Chance de perder tudo</td><td className="text-right">{num(sem.chancePerderTudo)}%</td><td className="text-right">{num(com.chancePerderTudo)}%</td></tr>
+        <tr><td className="py-0.5">Chance de terminar no prejuízo</td><td className="text-right">{num(sem.chancePrejuizo)}%</td><td className="text-right">{num(com.chancePrejuizo)}%</td></tr>
+        <tr><td className="py-0.5">Pior resultado</td><td className="text-right text-destructive">{reais(sem.pior)}</td><td className="text-right text-destructive">{reais(com.pior)}</td></tr>
+        <tr><td className="py-0.5">Lucro esperado</td><td className={`text-right ${verde(sem.lucroEsperado)}`}>{reais(sem.lucroEsperado)}</td><td className={`text-right ${verde(com.lucroEsperado)}`}>{reais(com.lucroEsperado)}</td></tr>
+      </tbody>
+    </table>}
+    <p className="mt-2 text-[11px] text-muted-foreground">Pelas chances do app, como se os jogos fossem independentes. Confira as odds na 99play antes de apostar.</p>
+  </div>;
 }
 
 function HistoricoTres() {

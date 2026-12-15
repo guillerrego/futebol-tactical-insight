@@ -1100,22 +1100,27 @@ export const historicoTop8 = createServerFn({ method: "GET" })
 export const tresMultiplas = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
-  .handler(async ({ data }): Promise<{ multiplas: PalpiteDiaConferido[]; alta: PalpiteDiaConferido | null; avisoAlta?: string; geradoEm: string | null; aviso?: string }> => {
+  .handler(async ({ data }): Promise<{ multiplas: PalpiteDiaConferido[]; alta: PalpiteDiaConferido | null; coberturas: import("./palpites-dia").CoberturaAlta[]; avisoAlta?: string; geradoEm: string | null; aviso?: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const lib = await import("./palpites-dia");
     const chave = `mult3:${data.data}`;
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
-    const salvo = c?.resposta as unknown as { multiplas: PalpiteDia[]; alta?: PalpiteDia; geradoEm: string } | undefined;
+    const salvo = c?.resposta as unknown as { multiplas: PalpiteDia[]; alta?: PalpiteDia; coberturas?: import("./palpites-dia").CoberturaAlta[]; coberturasEm?: string; geradoEm: string } | undefined;
     let multiplas = salvo?.multiplas ?? [];
     let alta: PalpiteDia | null = salvo?.alta ?? null;
     let avisoAlta: string | undefined;
+    let coberturas = salvo?.coberturas ?? [];
+    let coberturasEm = salvo?.coberturasEm;
+    // Coberturas: calculadas com a múltipla odd 7,5+ e tentadas de novo a cada 30 min enquanto nenhum jogo dela começou.
+    const precisaCobrir = (a: PalpiteDia | null) => !!a && coberturas.length < a.pernas.length && a.pernas.every((p) => Date.parse(p.hora) > Date.now())
+      && (!coberturasEm || Date.now() - Date.parse(coberturasEm) > 30 * 60_000);
     let geradoEm = salvo?.geradoEm ?? null;
     let aviso: string | undefined;
-    if ((multiplas.length < lib.QTD_TRES || !alta) && data.data >= hojeBRT()) {
+    if ((multiplas.length < lib.QTD_TRES || !alta || precisaCobrir(alta)) && data.data >= hojeBRT()) {
       try {
         const { tipoMercado } = await import("./mercados-dia");
         const [cands, pausas, pin] = await Promise.all([
-          candidatosDoDia(data.data, 35, false),
+          candidatosDoDia(data.data, 20, false),
           pausasCerteiras().catch(() => []),
           Promise.race([lerValoresPinnacle(data.data).then((r) => r.valores), new Promise<[]>((ok) => setTimeout(() => ok([]), 30_000))]).catch(() => []),
         ]);
@@ -1123,11 +1128,18 @@ export const tresMultiplas = createServerFn({ method: "GET" })
         const filtrados = lib.filtrarCertas(cands, new Set(pausas.map((p) => p.tipo)), mapaPin, tipoMercado);
         const novas = multiplas.length < lib.QTD_TRES ? lib.montarTresMultiplas(filtrados, multiplas) : multiplas;
         const novaAlta = alta ?? lib.montarMultiplaAlta(filtrados, new Set(novas.flatMap((m) => m.pernas.map((p) => `${p.esporte}:${p.fixture}`))));
-        if (novas.length !== multiplas.length || novaAlta !== alta) {
+        let mudouCobertura = false;
+        if (precisaCobrir(novaAlta) && novaAlta) {
+          const novasCob = lib.coberturasDaAlta(novaAlta, cands);
+          coberturasEm = new Date().toISOString();
+          mudouCobertura = true;
+          if (novasCob.length >= coberturas.length) coberturas = novasCob;
+        }
+        if (novas.length !== multiplas.length || novaAlta !== alta || mudouCobertura) {
           multiplas = novas;
           alta = novaAlta;
           geradoEm = geradoEm ?? new Date().toISOString();
-          await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: { multiplas, ...(alta ? { alta } : {}), geradoEm } as unknown as Json, atualizado_em: new Date().toISOString() });
+          await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: { multiplas, ...(alta ? { alta, coberturas, ...(coberturasEm ? { coberturasEm } : {}) } : {}), geradoEm } as unknown as Json, atualizado_em: new Date().toISOString() });
         }
         if (!alta) avisoAlta = "Ainda não há 3 jogos com chance 45%+, valor e odd 1,60–3,50 que somem odd 7,5 a 12. Tenta de novo mais tarde (odds e jogos mudam ao longo do dia).";
         if (multiplas.length < lib.QTD_TRES) aviso = "Ainda não há pernas suficientes com chance 70%+, valor e odd na faixa para fechar as 3 múltiplas. As vagas são completadas quando aparecerem (odds e jogos mudam ao longo do dia).";
@@ -1139,9 +1151,14 @@ export const tresMultiplas = createServerFn({ method: "GET" })
     if (data.data >= hojeBRT()) {
       multiplas = await completarEvento99(multiplas).catch(() => multiplas);
       if (alta) { const a = alta; alta = (await completarEvento99([a]).catch(() => [a]))[0] ?? a; }
+      if (coberturas.length) {
+        const ps: PalpiteDia[] = coberturas.map((cv) => ({ tipo: "simples", pernas: [cv.aposta], odd: cv.aposta.odd, chance: cv.aposta.chance }));
+        const comId = await completarEvento99(ps).catch(() => ps);
+        coberturas = coberturas.map((cv, i) => ({ ...cv, aposta: comId[i]?.pernas[0] ?? cv.aposta }));
+      }
     }
     const altaConf = alta ? (await conferir([alta], supabaseAdmin))[0] ?? null : null;
-    return { multiplas: await conferir(multiplas, supabaseAdmin), alta: altaConf, geradoEm, ...(aviso ? { aviso } : {}), ...(avisoAlta ? { avisoAlta } : {}) };
+    return { multiplas: await conferir(multiplas, supabaseAdmin), alta: altaConf, coberturas: alta ? coberturas : [], geradoEm, ...(aviso ? { aviso } : {}), ...(avisoAlta ? { avisoAlta } : {}) };
   });
 
 /** Histórico das 3 múltiplas (até 120 dias, 5 minutos de cache), usado pela aba e pelo painel de desempenho. */

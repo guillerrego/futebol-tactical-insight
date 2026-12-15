@@ -564,3 +564,154 @@ export function montarMultiplaAlta(cands: CandidatoDia[], evitar: Set<string> = 
   };
   return montar(cands.filter((c) => !evitar.has(chave(c)))) ?? montar(cands);
 }
+
+/* ───────────── Cobertura da múltipla odd 7,5+ (pedido do usuário, 15/12/2026) ───────────── */
+
+/** NBA num placar: totais/pontos de time (`acertouNBA`), "Vitória Time" e "Handicap Time ±L"; null = mercado desconhecido ou devolução. */
+export function acertouNBAPlacar(mercado: string, casa: string, fora: string, pc: number, pf: number): boolean | null {
+  const v = mercado.trim().match(/^vit[oó]ria (.+)$/i);
+  if (v) return mesmoTime(v[1]!, casa) ? pc > pf : mesmoTime(v[1]!, fora) ? pf > pc : null;
+  const h = mercado.trim().match(/^handicap (.+) ([+-]\d+(?:[.,]\d+)?)$/i);
+  if (h) {
+    const l = Number(h[2]!.replace(",", "."));
+    const saldo = mesmoTime(h[1]!, casa) ? pc - pf + l : mesmoTime(h[1]!, fora) ? pf - pc + l : null;
+    return saldo === null || saldo === 0 ? null : saldo > 0;
+  }
+  return acertouNBA(mercado, casa, fora, pc, pf);
+}
+
+/**
+ * Como `x` se comporta frente à perna, olhando todos os placares possíveis do jogo:
+ * total = sempre que a perna perde, `x` ganha; parcial = `x` só ganha quando a perna perde, mas não em todos esses casos.
+ * null quando não dá para saber (mercado que o app não confere pelo placar) ou quando `x` não ajuda.
+ */
+export function tipoCobertura(perna: Pick<CandidatoDia, "esporte" | "fixture" | "jogo" | "mercado">, x: Pick<CandidatoDia, "esporte" | "fixture" | "mercado">): "total" | "parcial" | null {
+  if (perna.esporte !== x.esporte || perna.fixture !== x.fixture || perna.mercado === x.mercado) return null;
+  let lacuna = false, cobre = false, juntas = false;
+  const olhar = (p: boolean | null, q: boolean | null) => {
+    if (p === null || q === null) return;
+    if (!p && q) cobre = true;
+    if (!p && !q) lacuna = true;
+    if (p && q) juntas = true;
+  };
+  if (perna.esporte === "futebol") {
+    const esc = (m: string) => { const r = m.match(/^Escanteios: (Mais|Menos) de ([\d.]+)$/); return r ? { mais: r[1] === "Mais", l: Number(r[2]) } : null; };
+    const a = esc(perna.mercado), b = esc(x.mercado);
+    if (a || b) {
+      if (!a || !b) return null;
+      for (let k = 0; k <= 30; k++) olhar(a.mais ? k > a.l : k < a.l, b.mais ? k > b.l : k < b.l);
+    } else {
+      const [casa, fora] = perna.jogo.split(" × ");
+      if (!casa || !fora) return null;
+      for (let gc = 0; gc <= 8; gc++) for (let gf = 0; gf <= 8; gf++) {
+        const p = acertouFutebol(perna.mercado, casa, fora, gc, gf), q = acertouFutebol(x.mercado, casa, fora, gc, gf);
+        if (p === null || q === null) return null;
+        olhar(p, q);
+      }
+    }
+  } else {
+    const [fora, casa] = perna.jogo.split(" @ ");
+    if (!casa || !fora) return null;
+    if (acertouNBAPlacar(perna.mercado, casa, fora, 110, 105.5) === null && acertouNBAPlacar(perna.mercado, casa, fora, 111, 104) === null) return null;
+    // NBA não termina empatada (prorrogação).
+    for (let pc = 70; pc <= 170; pc++) for (let pf = 70; pf <= 170; pf++) if (pc !== pf) olhar(acertouNBAPlacar(perna.mercado, casa, fora, pc, pf), acertouNBAPlacar(x.mercado, casa, fora, pc, pf));
+  }
+  if (!cobre) return null;
+  if (!lacuna) return "total";
+  return juntas ? null : "parcial";
+}
+
+export type CoberturaAlta = { perna: string; jogo: string; esporte: Esporte; chancePerna: number; tipo: "total" | "parcial"; aposta: CandidatoDia };
+
+/**
+ * Até 3 apostas simples que cobrem a múltipla odd 7,5+ (uma por jogo dela): no mesmo jogo, o mercado com odd real que
+ * ganha quando a perna perde. Prefere a cobertura total; entre iguais, a de maior retorno esperado (chance × odd).
+ */
+export function coberturasDaAlta(alta: PalpiteDia, cands: CandidatoDia[]): CoberturaAlta[] {
+  const out: CoberturaAlta[] = [];
+  for (const perna of alta.pernas) {
+    let melhor: { c: CandidatoDia; tipo: "total" | "parcial" } | null = null;
+    for (const c of cands) {
+      if (c.esporte !== perna.esporte || c.fixture !== perna.fixture || c.odd < 1.2) continue;
+      const tipo = tipoCobertura(perna, c);
+      if (!tipo) continue;
+      const melhorQue = !melhor || (tipo === "total" && melhor.tipo === "parcial") || (tipo === melhor.tipo && c.chance * c.odd > melhor.c.chance * melhor.c.odd);
+      if (melhorQue) melhor = { c, tipo };
+    }
+    if (melhor) out.push({ perna: perna.mercado, jogo: perna.jogo, esporte: perna.esporte, chancePerna: perna.chance, tipo: melhor.tipo, aposta: melhor.c });
+  }
+  return out;
+}
+
+/**
+ * Valores das coberturas para que, se cair 1 jogo coberto, a cobertura dele devolva `recuperar` (0–1) de tudo que foi
+ * apostado (principal + coberturas): h_i × odd_i = recuperar × (S + T). Sem solução quando recuperar × Σ1/odd ≥ 1.
+ */
+export function valoresCobertura(principal: number, odds: number[], recuperar: number): number[] | null {
+  const soma = odds.reduce((s, o) => s + 1 / o, 0);
+  if (!odds.length || recuperar <= 0) return odds.map(() => 0);
+  if (recuperar * soma >= 0.98) return null;
+  const total = principal * recuperar * soma / (1 - recuperar * soma);
+  return odds.map((o) => Math.round(recuperar * (principal + total) / o * 100) / 100);
+}
+/** Maior "recuperar" possível (em passos de 5%) para essas odds. */
+export const maxRecuperar = (odds: number[]) => { const s = odds.reduce((t, o) => t + 1 / o, 0); return s ? Math.min(1, Math.floor(0.97 / s * 20) / 20) : 0; };
+
+/**
+ * Cenário da múltipla com as coberturas (pernas independentes; cobertura parcial ganha com chance própria/(1 − chance da perna)
+ * quando a perna perde). Devolve chance de terminar no prejuízo, lucro esperado, lucro se tudo bater e o pior resultado.
+ */
+export function cenarioCobertura(alta: { odd: number; pernas: { chance: number; mercado: string }[] }, principal: number,
+  covers: { perna: string; tipo: "total" | "parcial"; odd: number; chance: number; valor: number }[]) {
+  let dist: { p: number; ganhou: boolean; retorno: number }[] = [{ p: 1, ganhou: true, retorno: 0 }];
+  for (const perna of alta.pernas) {
+    const pw = perna.chance / 100;
+    const cv = covers.find((c) => c.perna === perna.mercado);
+    const pCobre = !cv ? 0 : cv.tipo === "total" ? 1 : Math.min(1, cv.chance / 100 / Math.max(1e-9, 1 - pw));
+    const prox: typeof dist = [];
+    for (const d of dist) {
+      prox.push({ p: d.p * pw, ganhou: d.ganhou, retorno: d.retorno });
+      if (cv) prox.push({ p: d.p * (1 - pw) * pCobre, ganhou: false, retorno: d.retorno + cv.valor * cv.odd });
+      prox.push({ p: d.p * (1 - pw) * (1 - pCobre), ganhou: false, retorno: d.retorno });
+    }
+    dist = prox;
+  }
+  const gasto = principal + covers.reduce((s, c) => s + c.valor, 0);
+  return resumoLucros(dist.filter((d) => d.p > 1e-12).map((d) => ({ p: d.p, l: d.retorno + (d.ganhou ? principal * alta.odd : 0) - gasto })), gasto, principal * alta.odd - gasto);
+}
+
+function resumoLucros(lucros: { p: number; l: number }[], gasto: number, seTudoBater: number) {
+  const r = (n: number) => Math.round(n * 100) / 100;
+  return {
+    gasto: r(gasto),
+    seTudoBater: r(seTudoBater),
+    chancePrejuizo: Math.round(lucros.filter((x) => x.l < -1e-9).reduce((s, x) => s + x.p, 0) * 1000) / 10,
+    chancePerderTudo: Math.round(lucros.filter((x) => x.l <= -gasto + 1e-9).reduce((s, x) => s + x.p, 0) * 1000) / 10,
+    lucroEsperado: r(lucros.reduce((s, x) => s + x.p * x.l, 0)),
+    pior: r(Math.min(...lucros.map((x) => x.l))),
+  };
+}
+
+/** As 3 duplas da múltipla de 3 jogos (sistema "2 de 3"): pares de pernas com a odd multiplicada. */
+export function duplasDaMultipla(alta: { pernas: { mercado: string; odd: number; jogo: string }[] }): { pernas: [number, number]; odd: number }[] {
+  const out: { pernas: [number, number]; odd: number }[] = [];
+  for (let i = 0; i < alta.pernas.length; i++) for (let j = i + 1; j < alta.pernas.length; j++)
+    out.push({ pernas: [i, j], odd: Math.round(alta.pernas[i]!.odd * alta.pernas[j]!.odd * 100) / 100 });
+  return out;
+}
+
+/** Cenário da múltipla + duplas (pernas independentes): cada dupla paga quando os dois jogos dela batem. */
+export function cenarioDuplas(alta: { odd: number; pernas: { chance: number }[] }, principal: number, duplas: { pernas: [number, number]; odd: number; valor: number }[]) {
+  const n = alta.pernas.length;
+  const gasto = principal + duplas.reduce((s, d) => s + d.valor, 0);
+  const lucros: { p: number; l: number }[] = [];
+  for (let m = 0; m < 1 << n; m++) {
+    let p = 1;
+    for (let i = 0; i < n; i++) p *= m & (1 << i) ? alta.pernas[i]!.chance / 100 : 1 - alta.pernas[i]!.chance / 100;
+    if (p <= 1e-12) continue;
+    const todas = m === (1 << n) - 1;
+    const ret = (todas ? principal * alta.odd : 0) + duplas.filter((d) => d.pernas.every((i) => m & (1 << i))).reduce((s, d) => s + d.valor * d.odd, 0);
+    lucros.push({ p, l: ret - gasto });
+  }
+  return resumoLucros(lucros, gasto, principal * alta.odd + duplas.reduce((s, d) => s + d.valor * d.odd, 0) - gasto);
+}
