@@ -34,18 +34,15 @@ export async function handleJogos(request: Request, forcar = false, atualizarFon
   }
   if (!key) return Response.json({ erro: "Estatísticas não configuradas." }, { status: 500 });
   // Falhas da fonte viram erro (antes uma resposta com `errors` passava como "nenhum jogo").
-  const api = async (path: string, tentativa = 0): Promise<{ response: any[]; errors: unknown }> => {
-    const r = await fetch(`https://v3.football.api-sports.io/${path}`, { headers: { "x-apisports-key": key } });
-    const corpo = (await r.json().catch(() => null)) as { response?: any[]; errors?: unknown } | null;
-    const msg = mensagemErroFonte(r.status, corpo?.errors) ?? (Array.isArray(corpo?.response) ? null : "Resposta inválida da API-Football.");
-    if (msg) {
-      const porMinuto = msg.includes("por minuto");
-      if (porMinuto && tentativa === 0) {
-        await new Promise((ok) => setTimeout(ok, 2000));
-        return api(path, 1);
-      }
-      throw new ErroFonte(msg, porMinuto);
-    }
+  // Todas as consultas passam pelo controle de ritmo (ritmo-api-futebol.server.ts), que espaça e espera o limite por minuto.
+  const api = async (path: string): Promise<{ response: any[]; errors: unknown }> => {
+    const { consultarApiFutebol, LimitePorMinuto } = await import("./ritmo-api-futebol.server");
+    const { status, corpo } = await consultarApiFutebol(path).catch((e) => {
+      if (e instanceof LimitePorMinuto) throw new ErroFonte(e.message, true);
+      throw e;
+    }) as { status: number; corpo: { response?: any[]; errors?: unknown } | null };
+    const msg = mensagemErroFonte(status, corpo?.errors) ?? (Array.isArray(corpo?.response) ? null : "Resposta inválida da API-Football.");
+    if (msg) throw new ErroFonte(msg, msg.includes("por minuto"));
     return corpo as { response: any[]; errors: unknown };
   };
   const comUltimos = async (jogos: any[], buscar = false) => {

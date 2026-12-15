@@ -34,8 +34,7 @@ export async function handleAcertos(atualizarFonte = false) {
     .sort((a, b) => porJogo.get(b)![0]!.hora.localeCompare(porJogo.get(a)![0]!.hora)).slice(0, 100);
   if (atualizarFonte && key && faltam.length) {
     for (let i = 0; i < faltam.length; i += 20) {
-      const r = await fetch(`https://v3.football.api-sports.io/fixtures?ids=${faltam.slice(i, i + 20).join("-")}`, { headers: { "x-apisports-key": key } })
-        .then((x) => x.json()).catch(() => null);
+      const r = await import("./ritmo-api-futebol.server").then((m) => m.consultarApiFutebol(`fixtures?ids=${faltam.slice(i, i + 20).join("-")}`)).then((x) => x.corpo).catch(() => null);
       if (r?.response) await salvarResultados(supabaseAdmin, r.response, true);
     }
     res = await buscar();

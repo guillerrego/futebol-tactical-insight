@@ -4,24 +4,24 @@ import type { Json } from "@/integrations/supabase/types";
 import { emLotes, ErroFonte, mensagemErroFonte } from "./fonte-futebol";
 import { resumirEspeciais, type EspeciaisTime, type EstatJogoFut } from "./futebol-especiais";
 
-const API = "https://v3.football.api-sports.io";
 type Admin = Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
 
 /**
  * Consulta a API-Football. Falhas viram ErroFonte com o motivo (limite diário/por minuto, chave, plano sem acesso,
  * fora do ar); o limite por minuto ganha uma segunda tentativa depois de 2 segundos.
  */
-export async function api<T>(path: string, tentativa = 0): Promise<T | null> {
+export async function api<T>(path: string): Promise<T | null> {
   const key = process.env["API_FOOTBALL_KEY"];
   if (!key) throw new ErroFonte("A chave da API-Football (API_FOOTBALL_KEY) não está configurada.");
-  const r = await fetch(`${API}/${path}`, { headers: { "x-apisports-key": key }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  // Controle de ritmo compartilhado (espaça as consultas e trata o limite por minuto).
+  const { consultarApiFutebol, LimitePorMinuto } = await import("./ritmo-api-futebol.server");
+  const r = await consultarApiFutebol(path, { timeoutMs: 15_000 }).catch((e) => {
+    if (e instanceof LimitePorMinuto) throw new ErroFonte(e.message, true);
+    return null;
+  });
   if (!r) throw new ErroFonte("Não foi possível falar com a API-Football (sem resposta).");
-  const j = (await r.json().catch(() => null)) as { response?: T; errors?: unknown } | null;
+  const j = r.corpo as { response?: T; errors?: unknown } | null;
   let msg = mensagemErroFonte(r.status, j?.errors);
-  if (msg?.includes("por minuto") && tentativa === 0) {
-    await new Promise((ok) => setTimeout(ok, 2000));
-    return api<T>(path, 1);
-  }
   if (msg) {
     const detalhe = j?.errors && typeof j.errors === "object" ? Object.values(j.errors as Record<string, unknown>).map(String).join("; ") : "";
     if (msg.startsWith("A API-Football devolveu um erro") && detalhe) msg = `A API-Football recusou a consulta: ${detalhe}`;

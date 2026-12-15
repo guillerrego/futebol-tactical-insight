@@ -14,9 +14,10 @@ export async function enriquecerPartida(id: number, jogo: DadosAnalise, cache: C
     if (!key) return jogo;
     const api = async (path: string) => {
       try {
-        const r = await fetch(`https://v3.football.api-sports.io/${path}`, { headers: { "x-apisports-key": key } });
-        if (!r.ok) return null;
-        const res = await r.json() as { response?: any; errors?: unknown };
+        const { consultarApiFutebol } = await import("./ritmo-api-futebol.server");
+        const r = await consultarApiFutebol(path);
+        if (r.status >= 400) return null;
+        const res = (r.corpo ?? {}) as { response?: any; errors?: unknown };
         if (res.errors && Object.keys(res.errors).length) return null;
         return res.response ?? null;
       } catch { return null; }
