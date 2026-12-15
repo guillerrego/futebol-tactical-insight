@@ -32,7 +32,10 @@ type Resposta = { texto: string; geradoEm: string; jogo: string; palpites?: { me
 export const panoramaNBAIA = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ eventoId: z.string().regex(/^\d{1,15}$/), data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), gerar: z.boolean() }))
-  .handler(async ({ data }): Promise<Resposta | { nenhum: true } | { erro: string }> => {
+  .handler(({ data }) => gerarPanoramaNBA(data));
+
+/** Lê (gerar: false) ou gera o panorama de um jogo da NBA. Usado pela tela e pela geração automática (`/api/public/jobs/panoramas-nba`). */
+export async function gerarPanoramaNBA(data: { eventoId: string; data: string; gerar: boolean }): Promise<Resposta | { nenhum: true } | { erro: string }> {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const ultima = `panorama-nba:${data.eventoId}`;
@@ -138,4 +141,4 @@ export const panoramaNBAIA = createServerFn({ method: "POST" })
       console.error("Panorama NBA", e);
       return { erro: "Não foi possível gerar o panorama agora." };
     }
-  });
+}

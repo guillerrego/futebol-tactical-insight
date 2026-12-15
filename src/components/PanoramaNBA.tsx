@@ -37,6 +37,7 @@ export function PanoramaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
               <option value="">{ordenados.length ? "Escolha a partida" : "Nenhum jogo nesta data"}</option>
               {ordenados.map((j) => <option key={j.id} value={j.id}>{hora(j.hora)} · {j.fora.nome} @ {j.casa.nome}{j.encerrado ? " (encerrado)" : ""}</option>)}
             </select>
+            <p className="mt-1 text-xs text-muted-foreground">🤖 O app gera sozinho o panorama de cada jogo entre 3 horas e 30 minutos antes do início; é só escolher o jogo para ver.</p>
           </label>
           {escolhido && <Button className="mt-3" disabled={gerar.isPending} onClick={() => gerar.mutate()}>{gerar.isPending ? "A IA está analisando… (até 1 minuto)" : resposta ? "🧠 Gerar de novo com os dados atuais" : "🧠 Gerar panorama completo"}</Button>}
           {erro && <p role="alert" className="mt-2 text-sm text-destructive">{erro}</p>}
