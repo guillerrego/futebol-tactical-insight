@@ -330,6 +330,10 @@ export function projecaoJogoNBA(casa: PontuacaoTimeNBA, fora: PontuacaoTimeNBA, 
 // ---------- Acerto da calculadora (pedido do usuário) ----------
 /** Palpite da calculadora guardado antes do jogo: total esperado e o lado indicado na linha principal da 99play. */
 export type PalpiteCalculadoraNBA = { id: string; data: string; hora: string; jogo: string; esperado: number; desvio: number;
+  /** De onde vem o `esperado`: "aprendida" = conta que aprende com as temporadas (desde 16/12/2026); sem = conta normal. */
+  base?: "aprendida";
+  /** Total pela conta normal (ritmo + eficiência + desfalques); antes de 16/12/2026 era o próprio `esperado`. */
+  normal?: number;
   linha?: number; lado?: "mais" | "menos"; chance?: number; odd?: number;
   /** Chance de mais e de menos na linha principal. */
   chanceMais?: number; chanceMenos?: number;
@@ -423,9 +427,9 @@ export function compararVersoesCalculadora(lista: PalpiteCalculadoraConferido[])
   const times = xs.filter((p) => p.pontosFinais && p.pontosCasa !== undefined && p.pontosFora !== undefined);
   return {
     jogos: xs.length,
-    erroTotalNormal: media(xs.map((p) => Math.abs(p.total! - p.esperado))),
+    erroTotalNormal: media(xs.map((p) => Math.abs(p.total! - (p.normal ?? p.esperado)))),
     erroTotalRecente: media(xs.map((p) => Math.abs(p.total! - p.recente!.esperado))),
-    recenteMaisPerto: xs.filter((p) => Math.abs(p.total! - p.recente!.esperado) < Math.abs(p.total! - p.esperado)).length,
+    recenteMaisPerto: xs.filter((p) => Math.abs(p.total! - p.recente!.esperado) < Math.abs(p.total! - (p.normal ?? p.esperado))).length,
     jogosTimes: times.length,
     erroTimeNormal: media(times.flatMap((p) => [Math.abs(p.pontosFinais!.casa - p.pontosCasa!), Math.abs(p.pontosFinais!.fora - p.pontosFora!)])),
     erroTimeRecente: media(times.flatMap((p) => [Math.abs(p.pontosFinais!.casa - p.recente!.casa), Math.abs(p.pontosFinais!.fora - p.recente!.fora)])),
@@ -441,9 +445,9 @@ export function compararCompleta(lista: PalpiteCalculadoraConferido[]) {
   const media = (v: number[]) => (v.length ? r1(v.reduce((s, x) => s + x, 0) / v.length) : null);
   return {
     jogosCompleta: xs.length,
-    erroTotalNormalC: media(xs.map((p) => Math.abs(p.total! - p.esperado))),
+    erroTotalNormalC: media(xs.map((p) => Math.abs(p.total! - (p.normal ?? p.esperado)))),
     erroTotalCompleta: media(xs.map((p) => Math.abs(p.total! - p.completa!.esperado))),
-    completaMaisPerto: xs.filter((p) => Math.abs(p.total! - p.completa!.esperado) < Math.abs(p.total! - p.esperado)).length,
+    completaMaisPerto: xs.filter((p) => Math.abs(p.total! - p.completa!.esperado) < Math.abs(p.total! - (p.normal ?? p.esperado))).length,
   };
 }
 
@@ -515,8 +519,8 @@ export function compararIA(lista: PalpiteCalculadoraConferido[]) {
   const lucro = Math.round(lados.reduce((s, p) => s + (p.iaOk ? (p.ia!.odd ?? 1.87) - 1 : -1), 0) * 100) / 100;
   const ap = lista.filter((p) => p.total !== undefined && p.aprendida);
   return {
-    jogosIA: ia.length, erroTotalIA: media(ia.map((p) => Math.abs(p.total! - p.ia!.total))), erroTotalNormalIA: media(ia.map((p) => Math.abs(p.total! - p.esperado))),
+    jogosIA: ia.length, erroTotalIA: media(ia.map((p) => Math.abs(p.total! - p.ia!.total))), erroTotalNormalIA: media(ia.map((p) => Math.abs(p.total! - (p.normal ?? p.esperado)))),
     ladosIA: lados.length, acertosIA: lados.filter((p) => p.iaOk).length, lucroIA: lucro, roiIA: lados.length ? r1(lucro / lados.length * 100) : null,
-    jogosAprendida: ap.length, erroTotalAprendida: media(ap.map((p) => Math.abs(p.total! - p.aprendida!.esperado))), erroTotalNormalAprendida: media(ap.map((p) => Math.abs(p.total! - p.esperado))),
+    jogosAprendida: ap.length, erroTotalAprendida: media(ap.map((p) => Math.abs(p.total! - p.aprendida!.esperado))), erroTotalNormalAprendida: media(ap.map((p) => Math.abs(p.total! - (p.normal ?? p.esperado)))),
   };
 }

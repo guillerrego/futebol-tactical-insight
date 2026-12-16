@@ -43,11 +43,15 @@ export async function calcularDoDiaNBA(data: { data: string }): Promise<{ palpit
       const g = guardado?.resposta as unknown as PalpiteCalculadoraNBA | null;
       const abertura = g?.linhaAbertura ?? g?.linha ?? tt?.linha;
       const comp = projecaoCompletaNBA(proj, casa, fora, j.hora, { abertura, atual: tt?.linha });
-      palpites.push(palpiteCalculadora({ id: j.id, data: data.data, hora: j.hora, jogo: `${j.fora.nome} @ ${j.casa.nome}`, esperado: proj.total, desvio: proj.desvio,
+      // Desde 16/12/2026 (pedido do usuário) o palpite usa a conta que aprende com as temporadas: a conta normal fica em
+      // `normal` (prevê pontos a menos, de 8 a 15 por jogo) e a variação é a real medida no teste do modelo.
+      const pv = mt?.modelo && j.casa.id && j.fora.id ? preverTemporada(mt.modelo, mt.jogos, j.casa.id, j.fora.id, j.hora, mt.temporada) : null;
+      const base = pv && mt?.modelo ? { esperado: pv.total, desvio: mt.modelo.desvio, base: "aprendida" as const } : { esperado: proj.total, desvio: proj.desvio };
+      palpites.push(palpiteCalculadora({ id: j.id, data: data.data, hora: j.hora, jogo: `${j.fora.nome} @ ${j.casa.nome}`, ...base, normal: proj.total,
         pontosCasa: proj.pontosCasa, pontosFora: proj.pontosFora, ...(rec ? { recente: { esperado: rec.total, casa: rec.pontosCasa, fora: rec.pontosFora } } : {}),
         completa: { esperado: comp.total, casa: comp.pontosCasa, fora: comp.pontosFora, ajustes: comp.ajustes }, ...(abertura !== undefined ? { linhaAbertura: abertura } : {}),
         // Conta que aprende com as temporadas (16/12/2026): pesos tirados dos jogos desta temporada e da anterior.
-        ...(() => { const pv = mt?.modelo && j.casa.id && j.fora.id ? preverTemporada(mt.modelo, mt.jogos, j.casa.id, j.fora.id, j.hora, mt.temporada) : null; return pv && mt?.modelo ? { aprendida: { esperado: pv.total, jogos: mt.modelo.jogos } } : {}; })(),
+        ...(pv && mt?.modelo ? { aprendida: { esperado: pv.total, jogos: mt.modelo.jogos } } : {}),
         ...(d && (d.casa.perda || d.fora.perda) ? { desfalques: { casa: d.casa.perda, fora: d.fora.perda, nomes: [...d.casa.lista, ...d.fora.lista].map((x) => `${x.nome} (${x.status}, −${String(x.perda).replace(".", ",")})`) } } : {}) },
         tt ? { linha: tt.linha, mais: tt.mais, menos: tt.menos } : undefined, tt?.variacoes ?? []));
     }
@@ -56,6 +60,13 @@ export async function calcularDoDiaNBA(data: { data: string }): Promise<{ palpit
       const chave = `nba-calc:${p.id}`;
       const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
       const antes = c?.resposta as unknown as PalpiteCalculadoraNBA | null;
+      // Guardado antes da troca para a conta que aprende (16/12/2026) e o jogo ainda não começou: passa a valer a nova
+      // conta (lado, linha e chance), mantendo a linha de abertura e a análise da IA.
+      if (antes && antes.base !== "aprendida" && p.base === "aprendida") {
+        const novo = { ...p, ...(antes.linhaAbertura !== undefined ? { linhaAbertura: antes.linhaAbertura } : {}), ...(antes.ia ? { ia: antes.ia } : {}) };
+        await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: novo as unknown as Json, atualizado_em: new Date().toISOString() });
+        continue;
+      }
       // Versão completa e linha de abertura: atualizadas a cada cálculo até o jogo começar, sem mudar o resto do que já valia.
       if (antes && p.completa) {
         const novo = { ...antes, completa: p.completa, ...(p.aprendida ? { aprendida: p.aprendida } : {}), ...(antes.linhaAbertura === undefined && p.linhaAbertura !== undefined ? { linhaAbertura: p.linhaAbertura } : {}),
@@ -169,11 +180,12 @@ export async function gerarIACalculadoraNBA(max = 15): Promise<{ candidatos: num
         if (!linhas.length) { falhas.push(`${p.jogo}: sem linhas da 99play`); continue; }
         const contexto = {
           jogo: p.jogo, hora: p.hora,
-          contas: { normal: p.esperado, pontosCasa: p.pontosCasa, pontosFora: p.pontosFora, faseRecente: p.recente?.esperado ?? null,
+          contas: { usadaNoPalpite: p.base === "aprendida" ? "conta que aprende" : "conta normal", normal: p.normal ?? p.esperado, pontosCasa: p.pontosCasa, pontosFora: p.pontosFora, faseRecente: p.recente?.esperado ?? null,
             completa: p.completa ? { total: p.completa.esperado, ajustes: p.completa.ajustes } : null, contaQueAprende: p.aprendida ?? null },
+          // Aviso: a conta normal vem prevendo de 8 a 15 pontos a menos que a conta que aprende e a linha da casa.
           variacao: p.desvio, desfalques: p.desfalques ?? null,
           linhaPrincipal99: tt!.linha, linhaAbertura99: p.linhaAbertura ?? null,
-          linhas99: linhas.map((l) => ({ linha: l.linha, oddMais: l.mais, oddMenos: l.menos, chanceMaisPelaConta: lib.chanceMaisNBA(p.esperado, p.desvio, l.linha) })),
+          linhas99: linhas.map((l) => ({ linha: l.linha, oddMais: l.mais, oddMenos: l.menos, chanceMaisPelaContaUsada: lib.chanceMaisNBA(p.esperado, p.desvio, l.linha) })),
           historicoErro,
         };
         const result = createTextCall(new Request("https://craque-ia.internal/ia-calc"), config, [{ role: "user", content: JSON.stringify(contexto) }], INSTRUCOES_IA_CALC);
