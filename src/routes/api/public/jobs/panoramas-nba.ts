@@ -19,24 +19,36 @@ export const Route = createFileRoute("/api/public/jobs/panoramas-nba")({
         const falha = await authenticateCronRequest(request);
         if (falha) return falha;
         const agora = Date.now();
+        // Partes separadas (16/12/2026): tudo junto passava do limite de processamento do servidor (erro 1102).
+        // ?parte=panoramas (padrão) | calculadora | ia-calc — cada uma numa chamada.
+        const parte = new URL(request.url).searchParams.get("parte") ?? "panoramas";
+        const hoje0 = agora - 3 * 3600_000;
+        const datas0 = [-1, 0, 1].map((d) => new Date(hoje0 + d * 86_400_000).toISOString().slice(0, 10));
+        if (parte === "calculadora") {
+          // Calculadora: guarda os palpites do dia sem depender de alguém abrir a aba Pontuação.
+          const { calcularDoDiaNBA } = await import("@/lib/nba-calculadora.functions");
+          const calc: (number | string)[] = [];
+          for (const d of datas0.slice(0, 2)) calc.push(await calcularDoDiaNBA({ data: d }).then((r) => r.palpites.length).catch((e: unknown) => { console.error("Calculadora NBA (tarefa)", e); return String(e).slice(0, 120); }));
+          return Response.json({ ok: true, parte, calculadora: calc });
+        }
+        if (parte === "ia-calc") {
+          const { gerarIACalculadoraNBA } = await import("@/lib/nba-calculadora.functions");
+          const iaCalc = await gerarIACalculadoraNBA().catch((e: unknown) => ({ erro: String(e).slice(0, 200) }));
+          return Response.json({ ok: true, parte, iaCalc });
+        }
         const { carregarNBA } = await import("@/lib/nba.server");
         const hoje = agora - 3 * 3600_000;
         const datas = [-1, 0, 1].map((d) => new Date(hoje + d * 86_400_000).toISOString().slice(0, 10));
         const porId = new Map<string, { id: string; data: string }>();
+        const errosPlacar: string[] = [];
         for (const d of datas) {
-          for (const j of await carregarNBA(d).catch(() => [])) {
+          for (const j of await carregarNBA(d).catch((e: unknown) => { errosPlacar.push(`${d}: ${String(e).slice(0, 120)}`); return []; })) {
             const t = Date.parse(j.hora);
             if (!j.encerrado && t > agora + DE_MS && t <= agora + ATE_MS && !porId.has(j.id)) porId.set(j.id, { id: j.id, data: d });
           }
         }
-        // Calculadora: guarda os palpites do dia (e a versão com fase recente) sem depender de alguém abrir a aba Pontuação.
-        const { calcularDoDiaNBA } = await import("@/lib/nba-calculadora.functions");
-        const calc = await Promise.all(datas.slice(0, 2).map((d) => calcularDoDiaNBA({ data: d }).then((r) => r.palpites.length).catch((e: unknown) => { console.error("Calculadora NBA (tarefa)", e); return 0; })));
-        // IA da calculadora (16/12/2026): uma análise por jogo na mesma janela do panorama.
-        const { gerarIACalculadoraNBA } = await import("@/lib/nba-calculadora.functions");
-        const iaCalc = await gerarIACalculadoraNBA().catch((e: unknown) => ({ erro: String(e).slice(0, 200) }));
         const candidatos = [...porId.values()];
-        if (!candidatos.length) return Response.json({ ok: true, calculadora: calc, iaCalc, candidatos: 0, gerados: 0 });
+        if (!candidatos.length) return Response.json({ ok: true, parte, candidatos: 0, gerados: 0, errosPlacar });
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: feitos } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", candidatos.map((c) => `panorama-nba:${c.id}`));
         const recente = new Set((feitos ?? []).filter((r) => agora - Date.parse((r.resposta as { geradoEm?: string } | null)?.geradoEm ?? "") < REFAZER_MS).map((r) => r.chave.slice("panorama-nba:".length)));
@@ -51,7 +63,7 @@ export const Route = createFileRoute("/api/public/jobs/panoramas-nba")({
             if ("erro" in r && /crédito|bloque|chave|quota|configurad/i.test(r.erro)) lista.length = 0;
           }
         }));
-        return Response.json({ ok: true, calculadora: calc, iaCalc, candidatos: candidatos.length, jaTinham: recente.size, gerados: resultados.filter((x) => x.ok).length, falhas: resultados.filter((x) => !x.ok) });
+        return Response.json({ ok: true, parte, errosPlacar, candidatos: candidatos.length, jaTinham: recente.size, gerados: resultados.filter((x) => x.ok).length, falhas: resultados.filter((x) => !x.ok) });
       },
     },
   },
