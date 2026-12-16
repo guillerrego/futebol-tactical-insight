@@ -40,6 +40,10 @@ describe("Velvet", () => {
     expect(o("Handicap Boston Celtics -8.5")).toBe(1.57);
     expect(o("Handicap Washington Wizards +8.5")).toBe(2.3);
   });
+  it("NBA com minúsculas como nas listas", () => {
+    expect(oddVelvet(nba, "nba", "Boston Celtics", "Washington Wizards", "Washington Wizards: mais de 112.5 pontos")).toBeUndefined();
+    expect(oddVelvet(nba, "nba", "Boston Celtics", "Washington Wizards", "Boston Celtics: mais de 112.5 pontos")).toBe(1.64);
+  });
   it("acha o jogo pelo nome e hora", () => {
     expect(acharJogoVelvet([fut, nba], "SSC Napoli", "Fiorentina", "2026-12-17T20:00:00Z")?.id).toBe(1);
     expect(acharJogoVelvet([fut], "Napoli", "Fiorentina", "2026-12-20T20:00:00Z")).toBeNull();

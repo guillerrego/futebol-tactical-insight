@@ -43,6 +43,12 @@ async function detalheVelvet(id: number): Promise<EventoVelvet | null> {
   return e;
 }
 
+/** "Casa × Fora" (futebol) ou "Visitante @ Mandante" (NBA). */
+export function timesDoJogo(jogo: string): { casa: string; fora: string } {
+  if (jogo.includes(" @ ")) { const [fora = "", casa = ""] = jogo.split(" @ "); return { casa: casa.trim(), fora: fora.trim() }; }
+  const [casa = "", fora = ""] = jogo.split(/ × | x | vs\.? /i); return { casa: casa.trim(), fora: fora.trim() };
+}
+
 export type ItemVelvet = { esporte: "futebol" | "nba"; jogo: string; hora?: string | undefined; mercado: string };
 
 /** Odd da Velvet para cada item (mesma ordem; null quando não achou o jogo ou o mercado). */
@@ -51,7 +57,7 @@ export async function oddsVelvetInterno(itens: ItemVelvet[]): Promise<(number | 
   const lista: Record<string, EventoVelvet[]> = {};
   for (const e of precisa) lista[e] = await listaVelvet(e);
   const jogos = itens.map((i) => {
-    const [casa = "", fora = ""] = i.jogo.split(" × ");
+    const { casa, fora } = timesDoJogo(i.jogo);
     if (i.hora && Date.parse(i.hora) < Date.now()) return null;
     const ev = acharJogoVelvet(lista[i.esporte] ?? [], casa, fora, i.hora);
     return ev ? { ev, casa, fora } : null;
