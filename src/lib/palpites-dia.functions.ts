@@ -1,4 +1,5 @@
 import { temValor } from "./ev-minimo";
+import { familiaMercado } from "./avisos";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -824,7 +825,10 @@ export async function palpitesIADoDiaInterno(data: { data: string; gerar: boolea
       const vistos = new Set<string>();
       const lista = foraDosBloqueados([...base, ...altas.filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x))], bloq)
         .filter((x) => { const k = `${x.esporte}|${x.fixture}|${x.mercado}`; if (vistos.has(k)) return false; vistos.add(k); return temValor(x.ev) && x.chance >= 55 && Date.parse(x.hora) > Date.now() + 10 * 60_000; })
-        .sort((a, b) => b.chance * (1 + b.ev / 100) - a.chance * (1 + a.ev / 100)).slice(0, 60);
+        .sort((a, b) => b.chance * (1 + b.ev / 100) - a.chance * (1 + a.ev / 100))
+        // Uma linha por jogo e mercado (16/12/2026): a IA não recebe "escanteios 10,5, 11,5 e 12,5" do mesmo jogo.
+        .filter(((vist) => (x: { esporte: string; fixture: number; mercado: string }) => { const k = `${x.esporte}:${x.fixture}:${familiaMercado(x.mercado)}`; if (vist.has(k)) return false; vist.add(k); return true; })(new Set<string>()))
+        .slice(0, 60);
       if (!lista.length) return { erro: "Nenhum palpite com valor (EV de 5%+) para a IA escolher agora. Tente mais perto dos jogos." };
       const futIds = [...new Set(lista.filter((x) => x.esporte === "futebol").map((x) => x.fixture))];
       const { data: prev } = futIds.length ? await supabaseAdmin.from("previsoes").select("fixture_id, payload").in("fixture_id", futIds) : { data: [] };

@@ -11,3 +11,13 @@ describe("avisos no Telegram", () => {
     expect(partes.length).toBeGreaterThan(1); expect(partes.every((x) => x.length <= 4096)).toBe(true);
   });
 });
+
+import { familiaMercado } from "./avisos";
+describe("família do mercado", () => {
+  it("junta linhas e lados do mesmo mercado", () => {
+    expect(familiaMercado("Escanteios: Menos de 10.5")).toBe(familiaMercado("Escanteios: Mais de 12.5"));
+    expect(familiaMercado("Mais de 1.5 gols")).toBe(familiaMercado("Menos de 3.5 gols"));
+    expect(familiaMercado("Mais de 1.5 gols")).not.toBe(familiaMercado("Escanteios: Mais de 1.5"));
+    expect(familiaMercado("Handicap Miami Heat -5.5")).toBe(familiaMercado("Handicap Miami Heat +3.5"));
+  });
+});

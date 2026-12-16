@@ -79,26 +79,27 @@ export const Route = createFileRoute("/api/public/jobs/avisos")({
           });
         }
 
-        // No máximo 1 palpite por jogo na mensagem (16/12/2026: o mesmo jogo vinha em quase todas as listas).
-        // Simples: fica o de maior chance, com "aparece em N listas"; múltiplas só entram com jogos ainda livres
-        // (o espelho acompanha a 🚀, que tem os mesmos jogos de propósito).
-        const jogoDe = (p: P) => `${p.esporte}:${p.jogo}`;
+        // Sem o mesmo mercado em várias linhas no mesmo jogo (16/12/2026: pode ter mais de um palpite por jogo, mas não
+        // "escanteios 10,5, 11,5 e 12,5"). Simples: por jogo + família do mercado fica o de mais valor (chance × odd), com
+        // "aparece em N listas"; múltiplas só entram sem repetir jogo + família já mostrados (o espelho acompanha a 🚀).
+        const chaveDe = (p: P) => `${p.esporte}:${p.jogo}:${lib.familiaMercado(p.mercado)}`;
         const listasDoJogo = new Map<string, Set<string>>();
-        for (const x of sel) for (const p of x.pernas) listasDoJogo.set(jogoDe(p), (listasDoJogo.get(jogoDe(p)) ?? new Set()).add(x.bloco));
+        for (const x of sel) for (const p of x.pernas) listasDoJogo.set(chaveDe(p), (listasDoJogo.get(chaveDe(p)) ?? new Set()).add(x.bloco));
         const usados = new Set<string>(), mantidos = new Set<Sel>();
-        for (const x of [...sel.filter((x) => x.pernas.length === 1)].sort((a, b) => b.chance - a.chance)) {
-          const j = jogoDe(x.pernas[0]!);
-          if (usados.has(j)) continue;
-          usados.add(j); mantidos.add(x);
+        const valor = (x: Sel) => x.chance * (x.odd > 1 ? x.odd : 1);
+        for (const x of [...sel.filter((x) => x.pernas.length === 1)].sort((a, b) => valor(b) - valor(a) || b.chance - a.chance)) {
+          const k = chaveDe(x.pernas[0]!);
+          if (usados.has(k)) continue;
+          usados.add(k); mantidos.add(x);
         }
         const blocosMantidos = new Set<string>();
         for (const x of sel.filter((x) => x.pernas.length > 1)) {
-          if (x.par ? blocosMantidos.has(x.par) : !x.pernas.some((p) => usados.has(jogoDe(p)))) {
-            mantidos.add(x); blocosMantidos.add(x.bloco); x.pernas.forEach((p) => usados.add(jogoDe(p)));
+          if (x.par ? blocosMantidos.has(x.par) : !x.pernas.some((p) => usados.has(chaveDe(p)))) {
+            mantidos.add(x); blocosMantidos.add(x.bloco); x.pernas.forEach((p) => usados.add(chaveDe(p)));
           }
         }
         const finais = sel.filter((x) => mantidos.has(x));
-        const nota = (x: Sel) => { const n = x.pernas.length === 1 ? (listasDoJogo.get(jogoDe(x.pernas[0]!))?.size ?? 1) : 1; return n > 1 ? ` · 📌 em ${n} listas` : ""; };
+        const nota = (x: Sel) => { const n = x.pernas.length === 1 ? (listasDoJogo.get(chaveDe(x.pernas[0]!))?.size ?? 1) : 1; return n > 1 ? ` · 📌 em ${n} listas` : ""; };
         const ordem = ["🤖 IA do dia", "🎯 Certeiras", "🏆 Top 8", "🧮 IA da calculadora", "💰 Múltipla da esperança", "🚀 Odd 7,5+", "🪞 Espelho"];
         const titulos: Record<string, string> = { "🤖 IA do dia": "🤖 Palpites da IA do dia", "🎯 Certeiras": "🎯 Certeiras", "🏆 Top 8": "🏆 Top 8 dos panoramas", "🧮 IA da calculadora": "🧮 IA da calculadora (pontos totais)",
           "💰 Múltipla da esperança": "💰 Múltipla da esperança", "🚀 Odd 7,5+": "🚀 Odd 7,5+", "🪞 Espelho": "🪞 Espelho da 7,5+" };

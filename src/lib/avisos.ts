@@ -34,3 +34,12 @@ export function montarMensagem(titulo: string, blocos: BlocoAviso[], rodape: str
 }
 
 export const naoComecou = (p: { hora: string }, agora = Date.now()) => Date.parse(p.hora) > agora + 5 * 60_000;
+
+/**
+ * Família do mercado: o mesmo mercado com outra linha ou o outro lado ("Escanteios: Menos de 10.5", "Escanteios: Mais
+ * de 11.5" → "Escanteios: ± de #"). Pedido do usuário em 16/12/2026: pode ter mais de um palpite por jogo, mas não o
+ * mesmo mercado em várias linhas.
+ */
+export function familiaMercado(m: string): string {
+  return m.replace(/\b(Mais|Menos|mais|menos)\b/g, "±").replace(/[+-]?\d+(?:[.,]\d+)?/g, "#").replace(/\s+/g, " ").trim().toLowerCase();
+}
