@@ -344,7 +344,12 @@ export type PalpiteCalculadoraNBA = { id: string; data: string; hora: string; jo
   /** Teste (15/12/2026): versão completa (casa/fora, cansaço, confronto direto e movimento da linha), refeita até o jogo começar. */
   completa?: { esperado: number; casa: number; fora: number; ajustes: AjusteCalcNBA[] };
   /** Primeira linha principal da 99play vista para o jogo (base do movimento da linha). */
-  linhaAbertura?: number };
+  linhaAbertura?: number;
+  /** Teste (16/12/2026): total pela conta que aprende com os jogos já conferidos (`modeloAprendidoNBA`). */
+  aprendida?: { esperado: number; jogos: number };
+  /** IA da calculadora (16/12/2026): total dela, o lado e a linha escolhidos, a odd, a confiança e o motivo. Gerada uma vez antes do jogo. */
+  ia?: IACalculadoraNBA };
+export type IACalculadoraNBA = { total: number; lado: "mais" | "menos"; linha: number; odd?: number; confianca: "alta" | "media" | "baixa"; motivo: string; geradoEm: string };
 export type LinhaChance = { linha: number; chance: number; odd: number };
 export const ODD_MIN_MELHOR_LINHA = 1.4;
 
@@ -360,6 +365,8 @@ export function melhoresLinhas(esperado: number, desvio: number, linhas: { linha
   return { ...(melhorMais ? { melhorMais } : {}), ...(melhorMenos ? { melhorMenos } : {}) };
 }
 export type PalpiteCalculadoraConferido = PalpiteCalculadoraNBA & { total?: number; ok?: boolean; devolucao?: boolean;
+  /** Resultado do lado escolhido pela IA (null = devolução). */
+  iaOk?: boolean | null;
   /** Pontos finais de cada time (para comparar os pontos por time das duas versões). */
   pontosFinais?: { casa: number; fora: number } };
 
@@ -374,6 +381,11 @@ export function palpiteCalculadora(base: Omit<PalpiteCalculadoraNBA, "linha" | "
 }
 
 export function conferirCalculadora(p: PalpiteCalculadoraNBA, total: number): PalpiteCalculadoraConferido {
+  const iaOk = p.ia ? (total === p.ia.linha ? null : p.ia.lado === "mais" ? total > p.ia.linha : total < p.ia.linha) : undefined;
+  const r = conferirLado(p, total);
+  return iaOk === undefined ? r : { ...r, iaOk };
+}
+function conferirLado(p: PalpiteCalculadoraNBA, total: number): PalpiteCalculadoraConferido {
   if (p.linha === undefined || !p.lado) return { ...p, total };
   if (total === p.linha) return { ...p, total, devolucao: true };
   return { ...p, total, ok: p.lado === "mais" ? total > p.linha : total < p.linha };
@@ -418,6 +430,7 @@ export function compararVersoesCalculadora(lista: PalpiteCalculadoraConferido[])
     erroTimeNormal: media(times.flatMap((p) => [Math.abs(p.pontosFinais!.casa - p.pontosCasa!), Math.abs(p.pontosFinais!.fora - p.pontosFora!)])),
     erroTimeRecente: media(times.flatMap((p) => [Math.abs(p.pontosFinais!.casa - p.recente!.casa), Math.abs(p.pontosFinais!.fora - p.recente!.fora)])),
     ...compararCompleta(lista),
+    ...compararIA(lista),
   };
 }
 
@@ -431,5 +444,79 @@ export function compararCompleta(lista: PalpiteCalculadoraConferido[]) {
     erroTotalNormalC: media(xs.map((p) => Math.abs(p.total! - p.esperado))),
     erroTotalCompleta: media(xs.map((p) => Math.abs(p.total! - p.completa!.esperado))),
     completaMaisPerto: xs.filter((p) => Math.abs(p.total! - p.completa!.esperado) < Math.abs(p.total! - p.esperado)).length,
+  };
+}
+
+// ---------- Conta que aprende e IA da calculadora (pedido do usuário em 16/12/2026) ----------
+/**
+ * Regressão "ridge" sobre o erro da conta normal (total real − esperado), com o que cada versão disse a mais:
+ * erro ≈ a + b·(fase recente − normal) + c·(completa − normal) + d·(linha da casa − normal).
+ * Os pesos começam em zero (= conta normal) e só se afastam quando os jogos conferidos mostram um padrão; cada peso é
+ * puxado para zero com força de 15 jogos × a variância daquele dado. Variação aprendida = erro quadrático médio do
+ * modelo, misturado com 18 na proporção n/(n+20).
+ */
+export type ModeloCalculadoraNBA = { pesos: [number, number, number, number]; jogos: number; desvio: number; erroNormal: number | null; erroModelo: number | null; geradoEm: string };
+const caracteristicas = (p: { esperado: number; recente?: { esperado: number }; completa?: { esperado: number }; linha?: number }): [number, number, number, number] =>
+  [1, p.recente ? p.recente.esperado - p.esperado : 0, p.completa ? p.completa.esperado - p.esperado : 0, p.linha !== undefined ? p.linha - p.esperado : 0];
+
+function resolver(a: number[][], b: number[]): number[] {
+  const n = b.length, m = a.map((l, i) => [...l, b[i]!]);
+  for (let c = 0; c < n; c++) {
+    let piv = c; for (let r = c + 1; r < n; r++) if (Math.abs(m[r]![c]!) > Math.abs(m[piv]![c]!)) piv = r;
+    [m[c], m[piv]] = [m[piv]!, m[c]!];
+    const d = m[c]![c]!; if (Math.abs(d) < 1e-12) continue;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = m[r]![c]! / d; for (let k = c; k <= n; k++) m[r]![k]! -= f * m[c]![k]!; }
+  }
+  return m.map((l, i) => (Math.abs(l[i]!) < 1e-12 ? 0 : l[n]! / l[i]!));
+}
+
+export function modeloAprendidoNBA(lista: PalpiteCalculadoraConferido[]): ModeloCalculadoraNBA {
+  const xs = lista.filter((p) => p.total !== undefined);
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const X = xs.map((p) => caracteristicas(p)), y = xs.map((p) => p.total! - p.esperado);
+  const k = 4;
+  const variancia = (j: number) => (j === 0 ? 1 : Math.max(1, X.reduce((s, x) => s + x[j]! ** 2, 0) / Math.max(1, X.length)));
+  const A = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => X.reduce((s, x) => s + x[i]! * x[j]!, 0) + (i === j ? 15 * variancia(i) : 0)));
+  const B = Array.from({ length: k }, (_, i) => X.reduce((s, x, n) => s + x[i]! * y[n]!, 0));
+  const w = xs.length ? resolver(A, B) : [0, 0, 0, 0];
+  const prever = (x: number[]) => x.reduce((s, v, i) => s + v * w[i]!, 0);
+  const rmse = xs.length ? Math.sqrt(y.reduce((s, v, n) => s + (v - prever(X[n]!)) ** 2, 0) / xs.length) : 18;
+  const n = xs.length;
+  const media = (v: number[]) => (v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length * 10) / 10 : null);
+  return { pesos: w.map(r2) as [number, number, number, number], jogos: n, desvio: Math.round((rmse * n / (n + 20) + 18 * 20 / (n + 20)) * 10) / 10,
+    erroNormal: media(y.map(Math.abs)), erroModelo: media(y.map((v, i) => Math.abs(v - prever(X[i]!)))), geradoEm: new Date().toISOString() };
+}
+
+export function preverAprendida(m: ModeloCalculadoraNBA, p: Parameters<typeof caracteristicas>[0]): number {
+  const x = caracteristicas(p);
+  return Math.round((p.esperado + x.reduce((s, v, i) => s + v * m.pesos[i]!, 0)) * 10) / 10;
+}
+
+/** Lê a resposta da IA: JSON com total, lado, linha (uma das linhas mandadas), confiança e motivo. */
+export function lerIACalculadora(texto: string, linhas: { linha: number; mais: number; menos: number }[]): Omit<IACalculadoraNBA, "geradoEm"> | null {
+  const ini = texto.indexOf("{"), fim = texto.lastIndexOf("}");
+  if (ini < 0 || fim <= ini) return null;
+  let j: { total?: unknown; linha?: unknown; lado?: unknown; confianca?: unknown; motivo?: unknown };
+  try { j = JSON.parse(texto.slice(ini, fim + 1)); } catch { return null; }
+  const total = Number(j.total), linha = Number(String(j.linha ?? "").replace(",", "."));
+  const lado = j.lado === "mais" || j.lado === "menos" ? j.lado : null;
+  const l = linhas.find((x) => x.linha === linha);
+  if (!Number.isFinite(total) || total < 150 || total > 320 || !lado || !l) return null;
+  const confianca = j.confianca === "alta" || j.confianca === "baixa" ? j.confianca : "media";
+  return { total: Math.round(total * 10) / 10, lado, linha, odd: lado === "mais" ? l.mais : l.menos, confianca, motivo: String(j.motivo ?? "").slice(0, 300) };
+}
+
+/** IA e conta que aprende × conta normal: erro do total e, da IA, acerto e lucro do lado escolhido (1 unidade, odd guardada). */
+export function compararIA(lista: PalpiteCalculadoraConferido[]) {
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const media = (v: number[]) => (v.length ? r1(v.reduce((s, x) => s + x, 0) / v.length) : null);
+  const ia = lista.filter((p) => p.total !== undefined && p.ia);
+  const lados = ia.filter((p) => p.iaOk === true || p.iaOk === false);
+  const lucro = Math.round(lados.reduce((s, p) => s + (p.iaOk ? (p.ia!.odd ?? 1.87) - 1 : -1), 0) * 100) / 100;
+  const ap = lista.filter((p) => p.total !== undefined && p.aprendida);
+  return {
+    jogosIA: ia.length, erroTotalIA: media(ia.map((p) => Math.abs(p.total! - p.ia!.total))), erroTotalNormalIA: media(ia.map((p) => Math.abs(p.total! - p.esperado))),
+    ladosIA: lados.length, acertosIA: lados.filter((p) => p.iaOk).length, lucroIA: lucro, roiIA: lados.length ? r1(lucro / lados.length * 100) : null,
+    jogosAprendida: ap.length, erroTotalAprendida: media(ap.map((p) => Math.abs(p.total! - p.aprendida!.esperado))), erroTotalNormalAprendida: media(ap.map((p) => Math.abs(p.total! - p.esperado))),
   };
 }

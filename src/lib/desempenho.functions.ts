@@ -12,7 +12,7 @@ export const painelDesempenho = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<{ linhas: LinhaDesempenho[]; geradoEm: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const CHAVE = "painel-desempenho-v5";
+    const CHAVE = "painel-desempenho-v6";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
     if (c && Date.now() - Date.parse(c.atualizado_em) < 10 * 60_000) return c.resposta as unknown as { linhas: LinhaDesempenho[]; geradoEm: string };
     const { linhaDesempenho, semHistorico, ordenarDesempenho } = await import("./desempenho");
@@ -76,9 +76,10 @@ export const painelDesempenho = createServerFn({ method: "GET" })
       return [linhaDesempenho("Valor pela Pinnacle (futebol)", "futebol", it("futebol")), linhaDesempenho("Valor pela Pinnacle (NBA)", "nba", it("nba"))];
     })().catch(falhou("Valor pela Pinnacle", "futebol")));
     tarefas.push((async () => {
-      const { carregarHistoricoCalculadora } = await import("./nba-calculadora.functions");
+      const [{ carregarHistoricoCalculadora }, { chanceMaisNBA }] = await Promise.all([import("./nba-calculadora.functions"), import("./nba-pontuacao")]);
       const xs = await carregarHistoricoCalculadora();
-      return [linhaDesempenho("NBA · Calculadora (lado na linha da 99play)", "nba", xs.filter((p) => p.linha !== undefined).map((p) => ({ prob: p.chance ?? 50, ok: p.devolucao ? null : p.ok ?? null, odd: p.odd ?? null })))];
+      return [linhaDesempenho("NBA · Calculadora (lado na linha da 99play)", "nba", xs.filter((p) => p.linha !== undefined).map((p) => ({ prob: p.chance ?? 50, ok: p.devolucao ? null : p.ok ?? null, odd: p.odd ?? null }))),
+        linhaDesempenho("NBA · IA da calculadora", "nba", xs.filter((p) => p.ia).map((p) => { const mais = chanceMaisNBA(p.ia!.total, p.desvio, p.ia!.linha); return { prob: p.ia!.lado === "mais" ? mais : 100 - mais, ok: p.iaOk ?? null, odd: p.ia!.odd ?? null }; }))];
     })().catch(falhou("NBA · Calculadora", "nba")));
     tarefas.push((async () => {
       const { carregarHistoricoIADia } = await import("./palpites-dia.functions");
