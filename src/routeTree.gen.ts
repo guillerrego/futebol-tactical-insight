@@ -27,6 +27,7 @@ import { Route as ApiAcertosRouteImport } from './routes/api/acertos'
 import { Route as ApiJogosRouteImport } from './routes/api/jogos'
 import { Route as ApiPublicJobsAquecerEstatisticasRouteImport } from './routes/api/public/jobs/aquecer-estatisticas'
 import { Route as ApiPublicJobsAtualizarJogosRouteImport } from './routes/api/public/jobs/atualizar-jogos'
+import { Route as ApiPublicJobsAvisosRouteImport } from './routes/api/public/jobs/avisos'
 import { Route as ApiPublicJobsFechamentoOddsRouteImport } from './routes/api/public/jobs/fechamento-odds'
 import { Route as ApiPublicJobsListasDoDiaRouteImport } from './routes/api/public/jobs/listas-do-dia'
 import { Route as ApiPublicJobsPanoramasFutebolRouteImport } from './routes/api/public/jobs/panoramas-futebol'
@@ -125,6 +126,11 @@ const ApiPublicJobsAtualizarJogosRoute =
     path: '/api/public/jobs/atualizar-jogos',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsAvisosRoute = ApiPublicJobsAvisosRouteImport.update({
+  id: '/api/public/jobs/avisos',
+  path: '/api/public/jobs/avisos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsFechamentoOddsRoute =
   ApiPublicJobsFechamentoOddsRouteImport.update({
     id: '/api/public/jobs/fechamento-odds',
@@ -174,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/aquecer-estatisticas': typeof ApiPublicJobsAquecerEstatisticasRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
+  '/api/public/jobs/avisos': typeof ApiPublicJobsAvisosRoute
   '/api/public/jobs/fechamento-odds': typeof ApiPublicJobsFechamentoOddsRoute
   '/api/public/jobs/listas-do-dia': typeof ApiPublicJobsListasDoDiaRoute
   '/api/public/jobs/panoramas-futebol': typeof ApiPublicJobsPanoramasFutebolRoute
@@ -199,6 +206,7 @@ export interface FileRoutesByTo {
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/aquecer-estatisticas': typeof ApiPublicJobsAquecerEstatisticasRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
+  '/api/public/jobs/avisos': typeof ApiPublicJobsAvisosRoute
   '/api/public/jobs/fechamento-odds': typeof ApiPublicJobsFechamentoOddsRoute
   '/api/public/jobs/listas-do-dia': typeof ApiPublicJobsListasDoDiaRoute
   '/api/public/jobs/panoramas-futebol': typeof ApiPublicJobsPanoramasFutebolRoute
@@ -225,6 +233,7 @@ export interface FileRoutesById {
   '/api/jogos': typeof ApiJogosRoute
   '/api/public/jobs/aquecer-estatisticas': typeof ApiPublicJobsAquecerEstatisticasRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
+  '/api/public/jobs/avisos': typeof ApiPublicJobsAvisosRoute
   '/api/public/jobs/fechamento-odds': typeof ApiPublicJobsFechamentoOddsRoute
   '/api/public/jobs/listas-do-dia': typeof ApiPublicJobsListasDoDiaRoute
   '/api/public/jobs/panoramas-futebol': typeof ApiPublicJobsPanoramasFutebolRoute
@@ -252,6 +261,7 @@ export interface FileRouteTypes {
     | '/api/jogos'
     | '/api/public/jobs/aquecer-estatisticas'
     | '/api/public/jobs/atualizar-jogos'
+    | '/api/public/jobs/avisos'
     | '/api/public/jobs/fechamento-odds'
     | '/api/public/jobs/listas-do-dia'
     | '/api/public/jobs/panoramas-futebol'
@@ -277,6 +287,7 @@ export interface FileRouteTypes {
     | '/api/jogos'
     | '/api/public/jobs/aquecer-estatisticas'
     | '/api/public/jobs/atualizar-jogos'
+    | '/api/public/jobs/avisos'
     | '/api/public/jobs/fechamento-odds'
     | '/api/public/jobs/listas-do-dia'
     | '/api/public/jobs/panoramas-futebol'
@@ -302,6 +313,7 @@ export interface FileRouteTypes {
     | '/api/jogos'
     | '/api/public/jobs/aquecer-estatisticas'
     | '/api/public/jobs/atualizar-jogos'
+    | '/api/public/jobs/avisos'
     | '/api/public/jobs/fechamento-odds'
     | '/api/public/jobs/listas-do-dia'
     | '/api/public/jobs/panoramas-futebol'
@@ -328,6 +340,7 @@ export interface RootRouteChildren {
   ApiJogosRoute: typeof ApiJogosRoute
   ApiPublicJobsAquecerEstatisticasRoute: typeof ApiPublicJobsAquecerEstatisticasRoute
   ApiPublicJobsAtualizarJogosRoute: typeof ApiPublicJobsAtualizarJogosRoute
+  ApiPublicJobsAvisosRoute: typeof ApiPublicJobsAvisosRoute
   ApiPublicJobsFechamentoOddsRoute: typeof ApiPublicJobsFechamentoOddsRoute
   ApiPublicJobsListasDoDiaRoute: typeof ApiPublicJobsListasDoDiaRoute
   ApiPublicJobsPanoramasFutebolRoute: typeof ApiPublicJobsPanoramasFutebolRoute
@@ -463,6 +476,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsAtualizarJogosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/avisos': {
+      id: '/api/public/jobs/avisos'
+      path: '/api/public/jobs/avisos'
+      fullPath: '/api/public/jobs/avisos'
+      preLoaderRoute: typeof ApiPublicJobsAvisosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/fechamento-odds': {
       id: '/api/public/jobs/fechamento-odds'
       path: '/api/public/jobs/fechamento-odds'
@@ -520,6 +540,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiJogosRoute: ApiJogosRoute,
   ApiPublicJobsAquecerEstatisticasRoute: ApiPublicJobsAquecerEstatisticasRoute,
   ApiPublicJobsAtualizarJogosRoute: ApiPublicJobsAtualizarJogosRoute,
+  ApiPublicJobsAvisosRoute: ApiPublicJobsAvisosRoute,
   ApiPublicJobsFechamentoOddsRoute: ApiPublicJobsFechamentoOddsRoute,
   ApiPublicJobsListasDoDiaRoute: ApiPublicJobsListasDoDiaRoute,
   ApiPublicJobsPanoramasFutebolRoute: ApiPublicJobsPanoramasFutebolRoute,
