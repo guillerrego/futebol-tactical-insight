@@ -160,3 +160,25 @@ export async function pontuacaoTimesNBA(): Promise<import("./nba-pontuacao").Pon
   const lista = base.map((t) => { const e = estilos.get(t.id); return e ? { ...t, estilo: e } : t; });
   return lista.sort((a, b) => (b.maior?.pontos ?? 0) - (a.maior?.pontos ?? 0) || a.nome.localeCompare(b.nome));
 }
+
+/**
+ * Jogos encerrados desta temporada e da anterior (regular + playoffs), um por jogo, para a conta que aprende com as
+ * temporadas (16/12/2026). A temporada passada fica 24 h em memória; a atual, 30 min (mesma leitura da aba Pontuação).
+ */
+export async function jogosTemporadasNBA(): Promise<{ jogos: import("./nba-retroteste").JogoHist[]; temporada: number }> {
+  const { temporadaNBA } = await import("./nba-pontuacao");
+  const { montarJogos } = await import("./nba-retroteste");
+  const agora = new Date().toISOString(), temporada = temporadaNBA(agora);
+  const times = await timesNBA();
+  const porTime = new Map<string, { temporada: number; partidas: PartidaRecenteNBA[] }[]>();
+  await Promise.all(times.map(async (t) => {
+    const temps = await Promise.all([temporada - 1, temporada].map(async (temp) => {
+      const ttl = temp === temporada ? 30 * 60_000 : 24 * 3600_000;
+      const listas = await Promise.all([2, 3].map((tipo) => ler<{ events?: EventoESPN[] }>(`teams/${t.id}/schedule?season=${temp}&seasontype=${tipo}`, ttl).catch(() => ({ events: [] }))));
+      return { temporada: temp, partidas: partidasConcluidasNBA(listas.flatMap((l) => l.events ?? []), t.id, agora) };
+    }));
+    porTime.set(t.id, temps);
+  }));
+  const porNome = new Map(times.map((t) => [t.nome, t.id]));
+  return { jogos: montarJogos(porTime, (n) => porNome.get(n) ?? null), temporada };
+}

@@ -16,12 +16,13 @@ export const calculadoraDoDiaNBA = createServerFn({ method: "POST" })
 
 /** Calcula e guarda os palpites da calculadora de uma data (também chamado pela tarefa de hora em hora da NBA). */
 export async function calcularDoDiaNBA(data: { data: string }): Promise<{ palpites: PalpiteCalculadoraNBA[] }> {
-    const [{ carregarNBA, pontuacaoTimesNBA }, { carregarTotaisNBA99 }, { projecaoJogoNBA, projecaoRecenteNBA, projecaoCompletaNBA, palpiteCalculadora, preverAprendida }, { mesmoTime }, { supabaseAdmin }] = await Promise.all([
+    const [{ carregarNBA, pontuacaoTimesNBA }, { carregarTotaisNBA99 }, { projecaoJogoNBA, projecaoRecenteNBA, projecaoCompletaNBA, palpiteCalculadora }, { mesmoTime }, { supabaseAdmin }] = await Promise.all([
       import("./nba.server"), import("./odds-99play-nba.functions"), import("./nba-pontuacao"), import("./odds-99play"), import("@/integrations/supabase/client.server"),
     ]);
     const jogos = (await carregarNBA(data.data)).filter((j) => !j.encerrado && Date.parse(j.hora) > Date.now());
     if (!jogos.length) return { palpites: [] };
-    const [times, t, modelo] = await Promise.all([pontuacaoTimesNBA(), carregarTotaisNBA99().catch(() => null), carregarModeloCalculadora().catch(() => null)]);
+    const [times, t, mt] = await Promise.all([pontuacaoTimesNBA(), carregarTotaisNBA99().catch(() => null), carregarModeloTemporadaNBA().catch((e: unknown) => { console.error("Modelo da temporada NBA", e); return null; })]);
+    const { preverTemporada } = await import("./nba-retroteste");
     const totais = t && "totais" in t ? t.totais : [];
     const palpites: PalpiteCalculadoraNBA[] = [];
     // Desfalques de cada jogo (em paralelo, até 25 s cada; sem resposta, conta sem desfalques).
@@ -45,8 +46,8 @@ export async function calcularDoDiaNBA(data: { data: string }): Promise<{ palpit
       palpites.push(palpiteCalculadora({ id: j.id, data: data.data, hora: j.hora, jogo: `${j.fora.nome} @ ${j.casa.nome}`, esperado: proj.total, desvio: proj.desvio,
         pontosCasa: proj.pontosCasa, pontosFora: proj.pontosFora, ...(rec ? { recente: { esperado: rec.total, casa: rec.pontosCasa, fora: rec.pontosFora } } : {}),
         completa: { esperado: comp.total, casa: comp.pontosCasa, fora: comp.pontosFora, ajustes: comp.ajustes }, ...(abertura !== undefined ? { linhaAbertura: abertura } : {}),
-        // Conta que aprende (16/12/2026): a conta normal corrigida pelos pesos tirados dos jogos já conferidos.
-        ...(modelo ? { aprendida: { esperado: preverAprendida(modelo, { esperado: proj.total, ...(rec ? { recente: { esperado: rec.total } } : {}), completa: { esperado: comp.total }, ...(tt ? { linha: tt.linha } : {}) }), jogos: modelo.jogos } } : {}),
+        // Conta que aprende com as temporadas (16/12/2026): pesos tirados dos jogos desta temporada e da anterior.
+        ...(() => { const pv = mt?.modelo && j.casa.id && j.fora.id ? preverTemporada(mt.modelo, mt.jogos, j.casa.id, j.fora.id, j.hora, mt.temporada) : null; return pv && mt?.modelo ? { aprendida: { esperado: pv.total, jogos: mt.modelo.jogos } } : {}; })(),
         ...(d && (d.casa.perda || d.fora.perda) ? { desfalques: { casa: d.casa.perda, fora: d.fora.perda, nomes: [...d.casa.lista, ...d.fora.lista].map((x) => `${x.nome} (${x.status}, −${String(x.perda).replace(".", ",")})`) } } : {}) },
         tt ? { linha: tt.linha, mais: tt.mais, menos: tt.menos } : undefined, tt?.variacoes ?? []));
     }
@@ -122,7 +123,7 @@ export async function carregarModeloCalculadora(): Promise<import("./nba-pontuac
 
 const INSTRUCOES_IA_CALC = `Você é um analista de totais de pontos da NBA. Recebe, para UM jogo, as contas da calculadora do app
 (conta normal pela temporada com desfalques; fase recente dos últimos 10 jogos; versão completa com casa/fora, cansaço,
-confronto direto e movimento da linha; e a conta que aprende com os jogos já conferidos, com quantos jogos ela usou),
+confronto direto e movimento da linha; e a conta que aprende com esta temporada e a anterior, com o erro dela em jogos que não viu),
 a variação esperada, os desfalques, as linhas da 99play com as odds e o histórico de erro de cada versão.
 Decida o total de pontos mais provável e o melhor lado numa das linhas enviadas (só linhas com odd 1,40 ou mais).
 Pese mais a versão que vem errando menos no histórico; com poucos jogos conferidos, não confie muito em nenhuma.
@@ -149,11 +150,12 @@ export async function gerarIACalculadoraNBA(max = 15): Promise<{ candidatos: num
   if (bloqueio) return { candidatos: pend.length, gerados: 0, falhas: ["IA bloqueada"] };
   const config = (await import("./ai/config.server.ts")).configIA();
   if (!config) return { candidatos: pend.length, gerados: 0, falhas: ["IA não configurada"] };
-  const [t, hist, modelo] = await Promise.all([carregarTotaisNBA99().catch(() => null), carregarHistoricoCalculadora().catch(() => []), carregarModeloCalculadora().catch(() => null)]);
+  const [t, hist, mt] = await Promise.all([carregarTotaisNBA99().catch(() => null), carregarHistoricoCalculadora().catch(() => []), carregarModeloTemporadaNBA().catch(() => null)]);
+  const modelo = mt?.modelo ?? null;
   const totais = t && "totais" in t ? t.totais : [];
   const resumo = lib.resumoCalculadora(hist);
   const historicoErro = { jogosConferidos: resumo.jogos, erroMedioNormal: resumo.erroMedio, ...resumo.comparacao,
-    ...(modelo ? { contaQueAprende: { jogos: modelo.jogos, erroNormal: modelo.erroNormal, erroModelo: modelo.erroModelo } } : {}) };
+    ...(modelo ? { contaQueAprende: { jogosDeTreino: modelo.jogos, testeEmJogosQueNaoViu: modelo.teste, variacaoReal: modelo.desvio } } : {}) };
   const { createTextCall } = await import("./ai/responses.server.ts");
   let gerados = 0;
   const falhas: string[] = [];
@@ -192,3 +194,26 @@ export async function gerarIACalculadoraNBA(max = 15): Promise<{ candidatos: num
   }));
   return { candidatos: pend.length, gerados, falhas };
 }
+
+/**
+ * Conta que aprende com as temporadas: pesos refeitos a cada 12 h (`nba-modelo-temporada-v1`) com os jogos desta
+ * temporada e da anterior; devolve também os jogos da temporada atual para prever os de hoje.
+ */
+export async function carregarModeloTemporadaNBA(): Promise<{ modelo: import("./nba-retroteste").ModeloTemporadaNBA | null; jogos: import("./nba-retroteste").JogoHist[]; temporada: number }> {
+  const [{ supabaseAdmin }, { jogosTemporadasNBA }, { treinarModeloTemporada }] = await Promise.all([
+    import("@/integrations/supabase/client.server"), import("./nba.server"), import("./nba-retroteste"),
+  ]);
+  const { jogos, temporada } = await jogosTemporadasNBA();
+  const CHAVE = "nba-modelo-temporada-v1";
+  const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
+  if (c && Date.now() - Date.parse(c.atualizado_em) < 12 * 3600_000) return { modelo: c.resposta as unknown as import("./nba-retroteste").ModeloTemporadaNBA, jogos, temporada };
+  const modelo = treinarModeloTemporada(jogos);
+  if (modelo) await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: modelo as unknown as Json, atualizado_em: new Date().toISOString() });
+  return { modelo, jogos, temporada };
+}
+
+/** Pesos e teste da conta que aprende com as temporadas (sem os jogos), para a página de acerto. */
+export const modeloTemporadaNBA = createServerFn({ method: "GET" }).handler(async () => {
+  const r = await carregarModeloTemporadaNBA().catch(() => null);
+  return r?.modelo ?? null;
+});

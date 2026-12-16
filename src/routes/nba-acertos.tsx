@@ -1,3 +1,4 @@
+import { NOMES_FATORES } from "@/lib/nba-retroteste";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { emReais } from "@/lib/apostas";
 import { useQuery } from "@tanstack/react-query";
@@ -12,7 +13,7 @@ import { chavePalpiteNBA, resumoPorPeriodo } from "@/lib/nba-palpites";
 import { Prob } from "@/components/Prob";
 import { Button } from "@/components/ui/button";
 import { calibracao, leituraCalibracao, resumoCalibracao } from "@/lib/calibracao";
-import { historicoCalculadoraNBA } from "@/lib/nba-calculadora.functions";
+import { historicoCalculadoraNBA, modeloTemporadaNBA } from "@/lib/nba-calculadora.functions";
 import { resumoCalculadora } from "@/lib/nba-pontuacao";
 
 export const Route = createFileRoute("/nba-acertos")({
@@ -243,7 +244,8 @@ function HistoricoCalculadora() {
       <p className="text-xs text-muted-foreground">A "fase recente" junta 35% da forma dos últimos 10 jogos de cada time (pontos feitos e sofridos, os mais novos pesando mais) à conta normal da temporada. As duas versões são guardadas antes do jogo; quem errar menos fica.</p>
       <p className="mt-2 text-xs text-muted-foreground">🧪 Versão completa (teste desde 15/12/2026, a pedido): casa e fora, cansaço (jogo no dia seguinte e viagem), confronto direto e movimento da linha da 99play. {c.jogosCompleta ? <>Erro médio do total: conta normal <strong className={(c.erroTotalNormalC ?? 0) <= (c.erroTotalCompleta ?? 0) ? "text-primary" : "text-foreground"}>{n(c.erroTotalNormalC)}</strong> × completa <strong className={(c.erroTotalCompleta ?? 0) < (c.erroTotalNormalC ?? 0) ? "text-primary" : "text-foreground"}>{n(c.erroTotalCompleta)}</strong> pontos; a completa chegou mais perto em {c.completaMaisPerto} de {c.jogosCompleta} jogos.</> : "Ainda nenhum jogo conferido com a versão completa."}</p>
       <p className="mt-2 text-xs text-muted-foreground">🤖 IA da calculadora (desde 16/12/2026; analisa cada jogo 30 min a 3 h antes, com as contas, as linhas da 99play e este histórico): {c.jogosIA ? <>erro médio do total <strong className="text-foreground">{n(c.erroTotalIA)}</strong> × conta normal {n(c.erroTotalNormalIA)} pontos{c.ladosIA ? <> · lado escolhido: <strong className="text-foreground">{c.acertosIA}/{c.ladosIA}</strong> certos, lucro <strong className={c.lucroIA >= 0 ? "text-primary" : "text-destructive"}>{c.lucroIA > 0 ? "+" : ""}{n(c.lucroIA)} un.</strong>{c.roiIA !== null ? ` (ROI ${n(c.roiIA)}%)` : ""}</> : null}.</> : "ainda nenhum jogo conferido."}</p>
-      <p className="mt-1 text-xs text-muted-foreground">📈 Conta que aprende (pesos tirados dos jogos conferidos, começa igual à conta normal e se afasta só quando os resultados mostram um padrão): {c.jogosAprendida ? <>erro médio <strong className="text-foreground">{n(c.erroTotalAprendida)}</strong> × conta normal {n(c.erroTotalNormalAprendida)} pontos em {c.jogosAprendida} jogos.</> : "ainda nenhum jogo conferido."}</p>
+      <ModeloTemporada />
+      <p className="mt-1 text-xs text-muted-foreground">📈 Conta que aprende nos jogos guardados aqui: {c.jogosAprendida ? <>erro médio <strong className="text-foreground">{n(c.erroTotalAprendida)}</strong> × conta normal {n(c.erroTotalNormalAprendida)} pontos em {c.jogosAprendida} jogos.</> : "ainda nenhum jogo conferido."}</p>
       {!c.jogos ? <p className="mt-2 text-muted-foreground">Ainda nenhum jogo conferido com as duas versões (o teste começou em 15/12/2026).</p> : <>
       <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm">
         <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3">Erro médio (pontos)</th><th className="pr-3 text-right">Conta normal</th><th className="pr-3 text-right">Com fase recente</th><th className="text-right">Jogos</th></tr></thead>
@@ -259,5 +261,18 @@ function HistoricoCalculadora() {
         <p className="text-xs text-muted-foreground">{quando(p.hora)} · esperado {n(p.esperado)}{p.recente ? ` (fase recente ${n(p.recente.esperado)})` : ""}{p.completa ? ` (completa ${n(p.completa.esperado)})` : ""}{p.aprendida ? ` (aprende ${n(p.aprendida.esperado)})` : ""}{p.ia ? ` · 🤖 IA ${n(p.ia.total)}, ${p.ia.lado === "mais" ? "Mais" : "Menos"} de ${n(p.ia.linha)}${p.iaOk === true ? " ✓" : p.iaOk === false ? " ✗" : ""}` : ""}{p.total !== undefined ? ` · real ${p.total} (${p.total - p.esperado > 0 ? "+" : ""}${n(Math.round((p.total - p.esperado) * 10) / 10)})` : ""}{p.linha !== undefined ? ` · ${p.lado === "mais" ? "Mais" : "Menos"} de ${n(p.linha)}${p.chance !== undefined ? ` (${n(p.chance)}%)` : ""}` : ""}</p></div>
       <span className={p.ok === undefined ? "text-xs text-muted-foreground" : p.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>{p.devolucao ? "↔ Devolvida" : p.linha === undefined ? (p.total !== undefined ? "sem linha" : "Aguardando") : p.ok === undefined ? "Aguardando" : p.ok ? "✓" : "✗"}</span>
     </li>)}</ul>
+  </div>;
+}
+
+/** Conta que aprende com as temporadas: com quantos jogos aprendeu, o erro em jogos que não viu e o peso de cada fator. */
+function ModeloTemporada() {
+  const q = useQuery({ queryKey: ["nba", "modelo-temporada"], queryFn: () => modeloTemporadaNBA(), staleTime: 30 * 60_000 });
+  const m = q.data;
+  if (!m) return null;
+  const n = (x: number) => String(Math.round(x * 10) / 10).replace(".", ",");
+  return <div className="mt-2 rounded-lg border border-dashed border-accent/60 p-2 text-xs text-muted-foreground">
+    <p className="text-foreground">📈 Conta que aprende com as temporadas: treinada com <strong>{m.jogos}</strong> jogos (esta temporada e a anterior, com o que se sabia antes de cada jogo).</p>
+    <p>Teste em {m.teste.jogos} jogos que ela não viu: erro médio <strong className={m.teste.erroModelo < m.teste.erroBase ? "text-primary" : "text-foreground"}>{n(m.teste.erroModelo)}</strong> pontos × {n(m.teste.erroBase)} só com as médias da temporada × {n(m.teste.erroRecente)} com a fase recente. Variação real ±{n(m.desvio)}.</p>
+    <p>Peso de cada fator: {NOMES_FATORES.map((f, i) => `${f} ${n(m.pesos[i] ?? 0)}`).join(" · ")}.</p>
   </div>;
 }
