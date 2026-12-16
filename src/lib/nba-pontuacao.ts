@@ -524,3 +524,18 @@ export function compararIA(lista: PalpiteCalculadoraConferido[]) {
     jogosAprendida: ap.length, erroTotalAprendida: media(ap.map((p) => Math.abs(p.total! - p.aprendida!.esperado))), erroTotalNormalAprendida: media(ap.map((p) => Math.abs(p.total! - (p.normal ?? p.esperado)))),
   };
 }
+
+/**
+ * Leva a projeção da calculadora ao total da conta que aprende (16/12/2026: a conta normal prevê pontos a menos):
+ * os pontos de cada time são escalados na mesma proporção, a variação do total passa a ser a real do teste e as
+ * chances da tabela de linhas são refeitas.
+ */
+export function corrigirProjecaoNBA(p: ProjecaoJogoNBA, total: number, desvio: number): ProjecaoJogoNBA {
+  if (!(p.total > 0) || !(total > 0)) return p;
+  const f = total / p.total;
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const pc = p.pontosCasa * f, pf = p.pontosFora * f;
+  return { ...p, total: r1(total), desvio: r1(desvio), pontosCasa: r1(pc), pontosFora: r1(pf),
+    linhas: p.linhas.map((l) => { const mais = chanceMaisNBA(total, desvio, l.linha); return { ...l, mais, menos: Math.round((100 - mais) * 10) / 10 }; }),
+    casa: { ...p.casa, pontos: r1(pc), linhas: linhasTimeNBA(pc, p.casa.desvio) }, fora: { ...p.fora, pontos: r1(pf), linhas: linhasTimeNBA(pf, p.fora.desvio) } };
+}

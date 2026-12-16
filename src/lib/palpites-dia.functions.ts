@@ -146,7 +146,9 @@ async function candidatosDoDia(data: string, probMin: number, oddsAltas: boolean
           const tc = times.find((x) => x.id === j.casa.id), tf = times.find((x) => x.id === j.fora.id);
           if (!tc || !tf || !j.casa.id || !j.fora.id) return;
           const d = await Promise.race([desfalquesCalcNBA(j.casa.id, j.fora.id, j.hora), new Promise<null>((ok) => setTimeout(() => ok(null), 20_000))]).catch(() => null);
-          const p = projecaoJogoNBA(tc, tf, times, undefined, undefined, undefined, d ? { casa: d.casa.perda, fora: d.fora.perda } : undefined);
+          const p0 = projecaoJogoNBA(tc, tf, times, undefined, undefined, undefined, d ? { casa: d.casa.perda, fora: d.fora.perda } : undefined);
+          // Corrigida pela conta que aprende com as temporadas (16/12/2026).
+          const p = p0 ? await (await import("./nba-calculadora.functions")).projecaoNBACorrigida(p0, j.casa.id, j.fora.id, j.hora).catch(() => p0) : null;
           if (p) calc[j.id] = { total: p.total, desvio: p.desvio, casa: { pontos: p.casa.pontos, desvio: p.casa.desvio }, fora: { pontos: p.fora.pontos, desvio: p.fora.desvio } };
         }));
       } catch (e) { console.error("Calculadora nas Certeiras", e); }

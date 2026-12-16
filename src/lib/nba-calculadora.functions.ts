@@ -229,3 +229,17 @@ export const modeloTemporadaNBA = createServerFn({ method: "GET" }).handler(asyn
   const r = await carregarModeloTemporadaNBA().catch(() => null);
   return r?.modelo ?? null;
 });
+
+let modeloMemo: { expira: number; valor: ReturnType<typeof carregarModeloTemporadaNBA> } | null = null;
+/**
+ * Projeção da calculadora corrigida pela conta que aprende com as temporadas (16/12/2026), para Certeiras, Múltipla
+ * combinada e Panorama da NBA. Sem modelo ou sem jogos suficientes, devolve a conta normal.
+ */
+export async function projecaoNBACorrigida(proj: import("./nba-pontuacao").ProjecaoJogoNBA, casaId: string, foraId: string, hora: string): Promise<import("./nba-pontuacao").ProjecaoJogoNBA> {
+  if (!modeloMemo || modeloMemo.expira < Date.now()) modeloMemo = { expira: Date.now() + 10 * 60_000, valor: carregarModeloTemporadaNBA() };
+  const mt = await modeloMemo.valor.catch(() => null);
+  if (!mt?.modelo) return proj;
+  const [{ preverTemporada }, { corrigirProjecaoNBA }] = await Promise.all([import("./nba-retroteste"), import("./nba-pontuacao")]);
+  const pv = preverTemporada(mt.modelo, mt.jogos, casaId, foraId, hora, mt.temporada);
+  return pv ? corrigirProjecaoNBA(proj, pv.total, mt.modelo.desvio) : proj;
+}

@@ -28,3 +28,14 @@ describe("IA e conta que aprende da calculadora", () => {
     expect(c.acertosIA).toBe(1); expect(c.lucroIA).toBeCloseTo(0.9, 2);
   });
 });
+
+import { corrigirProjecaoNBA, type ProjecaoJogoNBA } from "./nba-pontuacao";
+describe("projeção corrigida pela conta que aprende", () => {
+  it("escala os pontos de cada time até o total novo e refaz as chances", () => {
+    const p = { total: 200, desvio: 15, pontosCasa: 100, pontosFora: 100, linhas: [{ linha: 210.5, mais: 24, menos: 76 }],
+      casa: { pontos: 100, desvio: 12, linhas: [] }, fora: { pontos: 100, desvio: 12, linhas: [] } } as unknown as ProjecaoJogoNBA;
+    const c = corrigirProjecaoNBA(p, 220, 19);
+    expect(c.total).toBe(220); expect(c.pontosCasa).toBe(110); expect(c.casa.pontos).toBe(110); expect(c.desvio).toBe(19);
+    expect(c.linhas[0]!.mais).toBeGreaterThan(60);
+  });
+});

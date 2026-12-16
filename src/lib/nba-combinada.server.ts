@@ -43,7 +43,9 @@ export async function combinadaDoDia(data: string, somenteGuardada: boolean): Pr
     // Calculadora do jogo (ritmo, ataque × defesa, desfalques) para a chance da perna de pontos.
     const tc = timesCalc.find((x) => x.id === j.casaId), tf = timesCalc.find((x) => x.id === j.foraId);
     const des = await Promise.race([desfalquesCalcNBA(j.casaId, j.foraId, j.hora), new Promise<null>((ok) => setTimeout(() => ok(null), 20_000))]).catch(() => null);
-    const proj = tc && tf ? projecaoJogoNBA(tc, tf, timesCalc, undefined, undefined, undefined, des ? { casa: des.casa.perda, fora: des.fora.perda } : undefined) : null;
+    const proj0 = tc && tf ? projecaoJogoNBA(tc, tf, timesCalc, undefined, undefined, undefined, des ? { casa: des.casa.perda, fora: des.fora.perda } : undefined) : null;
+    // Corrigida pela conta que aprende com as temporadas (16/12/2026).
+    const proj = proj0 ? await (await import("./nba-calculadora.functions")).projecaoNBACorrigida(proj0, j.casaId, j.foraId, j.hora).catch(() => proj0) : null;
     const chanceCalc = proj ? (pontos: LinhaPontosNBA, timeId: string) => {
       const [esperado, desvio] = pontos.tipo === "total" ? [proj.total, proj.desvio] : timeId === j.casaId ? [proj.casa.pontos, proj.casa.desvio] : timeId === j.foraId ? [proj.fora.pontos, proj.fora.desvio] : [NaN, NaN];
       if (!Number.isFinite(esperado)) return null;

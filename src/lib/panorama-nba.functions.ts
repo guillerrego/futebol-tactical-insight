@@ -56,7 +56,9 @@ export async function gerarPanoramaNBA(data: { eventoId: string; data: string; g
         ate(jog.dadosJogoNBA({ eventoId: j.id, hora: j.hora, casaId: j.casa.id, casa: j.casa.nome, foraId: j.fora.id, fora: j.fora.nome }), 60_000),
       ]);
       const tc = times.find((x) => x.id === j.casa.id), tf = times.find((x) => x.id === j.fora.id);
-      const proj = tc && tf ? pont.projecaoJogoNBA(tc, tf, times, undefined, undefined, undefined, des ? { casa: des.casa.perda, fora: des.fora.perda } : undefined) : null;
+      const proj0 = tc && tf ? pont.projecaoJogoNBA(tc, tf, times, undefined, undefined, undefined, des ? { casa: des.casa.perda, fora: des.fora.perda } : undefined) : null;
+      // Corrigida pela conta que aprende com as temporadas (16/12/2026).
+      const proj = proj0 ? await (await import("./nba-calculadora.functions")).projecaoNBACorrigida(proj0, j.casa.id, j.fora.id, j.hora).catch(() => proj0) : null;
       const t = totais && "totais" in totais ? totais.totais.find((o) => (mesmoTime(o.casa, j.casa.nome) && mesmoTime(o.fora, j.fora.nome)) || (mesmoTime(o.casa, j.fora.nome) && mesmoTime(o.fora, j.casa.nome))) : undefined;
       // Mercados com nome que a conferência entende: totais pela calculadora (ou pelo modelo antigo), vitória e jogadores.
       const r1 = (n: number) => Math.round(n * 10) / 10;
