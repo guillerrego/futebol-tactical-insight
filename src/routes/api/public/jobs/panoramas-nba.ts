@@ -10,7 +10,8 @@ import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 const DE_MS = 30 * 60_000;
 const ATE_MS = 3 * 3600_000;
 const REFAZER_MS = 6 * 3600_000;
-const MAX_POR_RODADA = 15;
+/** Um jogo por chamada (16/12/2026): dois ou mais panoramas na mesma chamada estouravam o limite do servidor (erro 1102). O agendador chama a cada 4 minutos. */
+const MAX_POR_RODADA = 1;
 
 export const Route = createFileRoute("/api/public/jobs/panoramas-nba")({
   server: {
@@ -52,10 +53,12 @@ export const Route = createFileRoute("/api/public/jobs/panoramas-nba")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: feitos } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", candidatos.map((c) => `panorama-nba:${c.id}`));
         const recente = new Set((feitos ?? []).filter((r) => agora - Date.parse((r.resposta as { geradoEm?: string } | null)?.geradoEm ?? "") < REFAZER_MS).map((r) => r.chave.slice("panorama-nba:".length)));
-        const lista = candidatos.filter((c) => !recente.has(c.id)).slice(0, MAX_POR_RODADA);
+        const pendentes = candidatos.filter((c) => !recente.has(c.id)).sort((x, y) => x.id.localeCompare(y.id));
+        const lista = pendentes.slice(0, MAX_POR_RODADA);
+        if (!lista.length) return Response.json({ ok: true, parte, candidatos: candidatos.length, jaTinham: recente.size, gerados: 0 });
         const { gerarPanoramaNBA } = await import("@/lib/panorama-nba.functions");
         const resultados: { evento: string; ok: boolean; erro?: string }[] = [];
-        await Promise.all(Array.from({ length: 2 }, async () => {
+        await Promise.all(Array.from({ length: 1 }, async () => {
           for (let c = lista.shift(); c; c = lista.shift()) {
             const r = await gerarPanoramaNBA({ eventoId: c.id, data: c.data, gerar: true }).catch((e: unknown) => ({ erro: String(e) }));
             resultados.push("texto" in r ? { evento: c.id, ok: true } : { evento: c.id, ok: false, erro: "erro" in r ? r.erro : "sem resposta" });
@@ -63,7 +66,7 @@ export const Route = createFileRoute("/api/public/jobs/panoramas-nba")({
             if ("erro" in r && /crédito|bloque|chave|quota|configurad/i.test(r.erro)) lista.length = 0;
           }
         }));
-        return Response.json({ ok: true, parte, errosPlacar, candidatos: candidatos.length, jaTinham: recente.size, gerados: resultados.filter((x) => x.ok).length, falhas: resultados.filter((x) => !x.ok) });
+        return Response.json({ ok: true, parte, errosPlacar, restantes: pendentes.length - 1, candidatos: candidatos.length, jaTinham: recente.size, gerados: resultados.filter((x) => x.ok).length, falhas: resultados.filter((x) => !x.ok) });
       },
     },
   },
