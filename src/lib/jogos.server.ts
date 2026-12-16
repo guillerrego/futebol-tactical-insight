@@ -111,6 +111,9 @@ export async function handleJogos(request: Request, forcar = false, atualizarFon
   });
   // Força (Elo) e gols esperados (xG) dos times dos jogos que ainda não começaram (pedido do usuário).
   const pendentes = jogos.filter((f) => naoComecou(f.fixture.status.short, f.fixture.date, agora));
+  // Conta que aprende do futebol (16/12/2026): 1x2 pelos gols esperados aprendidos com os resultados guardados.
+  const modeloFut = pendentes.length ? await (await import("./modelo-futebol.server")).modeloFutebol(supabaseAdmin).catch((e) => { console.error("Modelo do futebol", e); return null; }) : null;
+  const { preverFutebol } = await import("./modelo-futebol");
   const [eloTimes, xgTimes] = pendentes.length ? await Promise.all([
     eloFutebol(supabaseAdmin).catch((e) => { console.error("Elo", e); return new Map<number, EloTime>(); }),
     xgDosTimes(supabaseAdmin, pendentes.flatMap((f) => [f.teams.home.id, f.teams.away.id]), 40).catch((e) => { console.error("xG", e); return new Map<number, { pro: number; contra: number; jogos: number }>(); }),
@@ -172,7 +175,14 @@ export async function handleJogos(request: Request, forcar = false, atualizarFon
       }
       const lc = lc0 * ajuste.fatorCasa, lf = lf0 * ajuste.fatorFora;
       const pc0 = pct(p?.percent?.home), pf0 = pct(p?.percent?.away);
-      const percent = pc0 + pf0 > 0 ? { casa: Math.max(1, Math.round(pc0 + ajuste.vitoria)), empate: pct(p?.percent?.draw), fora: Math.max(1, Math.round(pf0 - ajuste.vitoria)) }
+      // 1x2 pela conta que aprende quando os dois times têm 4+ jogos na base: no teste com jogos que ela não viu, o
+      // percentual da API-Football (que dá ~45% de empate em quase todo jogo) errou bem mais o resultado.
+      const pv = modeloFut?.modelo && naoComecou(f.fixture.status.short, f.fixture.date, agora)
+        ? preverFutebol(modeloFut.modelo, modeloFut.jogos, f.teams.home.id, f.teams.away.id, f.league.name, String(f.fixture.date).slice(0, 10)) : null;
+      const resultado = pv ? { casa: Math.round(pv.casa * 1000) / 10, empate: Math.round(pv.empate * 1000) / 10, fora: Math.round(pv.fora * 1000) / 10 } : undefined;
+      if (pv && raw) pilares.push({ nome: "Resultado (conta que aprende)", texto: `Pelos gols esperados aprendidos com ${modeloFut!.modelo!.jogos} jogos guardados (${f.teams.home.name} ${pv.lc.toFixed(2).replace(".", ",")} × ${pv.lf.toFixed(2).replace(".", ",")} ${f.teams.away.name}; ${pv.jogosCasa} e ${pv.jogosFora} jogos na base): ${f.teams.home.name} ${Math.round(pv.casa * 100)}%, empate ${Math.round(pv.empate * 100)}%, ${f.teams.away.name} ${Math.round(pv.fora * 100)}%. A fonte dizia ${pc0}% / ${pct(p?.percent?.draw)}% / ${pf0}%.`, efeito: "substitui o 1x2 da fonte" });
+      const percent = resultado ? { casa: Math.round(resultado.casa), empate: Math.round(resultado.empate), fora: Math.round(resultado.fora) }
+        : pc0 + pf0 > 0 ? { casa: Math.max(1, Math.round(pc0 + ajuste.vitoria)), empate: pct(p?.percent?.draw), fora: Math.max(1, Math.round(pf0 - ajuste.vitoria)) }
         : { casa: pc0, empate: pct(p?.percent?.draw), fora: pf0 };
       return {
         id: f.fixture.id, hora: f.fixture.date, status: f.fixture.status.short,
@@ -181,14 +191,14 @@ export async function handleJogos(request: Request, forcar = false, atualizarFon
         casaId: f.teams.home.id, foraId: f.teams.away.id,
         casa: f.teams.home.name, casaLogo: f.teams.home.logo, fora: f.teams.away.name, foraLogo: f.teams.away.logo,
         placar: atual.placar, placar90: true, ligaId: atual.ligaId, ...(atual.temporada ? { temporada: atual.temporada } : {}), ...(atual.rodada ? { rodada: atual.rodada } : {}),
-        lc, lf, desfalques, pilares, ajustePilares: ajuste, ...(escalacao ? { escalacao } : {}), percentFonte: { casa: pc0, empate: pct(p?.percent?.draw), fora: pf0 },
+        lc, lf, desfalques, pilares, ajustePilares: ajuste, ...(escalacao ? { escalacao } : {}), percentFonte: { casa: pc0, empate: pct(p?.percent?.draw), fora: pf0 }, ...(resultado ? { resultadoModelo: true } : {}),
         dadosColetadosEm: new Date().toISOString(),
         contextoEstatistico: { casa: raw?.teams?.home?.league ?? null, fora: raw?.teams?.away?.league ?? null },
         percent, oddsV: 2, coberturaV: COBERTURA_V, oddsMercados: !oddsRaw && anterior?.oddsMercados ? anterior.oddsMercados : oddsMercados(oddsRaw, f.teams.home.name, f.teams.away.name), dica: p?.advice ?? null, gols: p?.under_over ?? null,
         // Todos os mercados (sem corte), com os mesmos ajustes, para as listas de odds altas.
-        mercadosTodos: calcularMercados(raw, f.teams.home.name, f.teams.away.name, 30, { ...ajuste,
+        mercadosTodos: calcularMercados(raw, f.teams.home.name, f.teams.away.name, 30, { ...ajuste, ...(resultado ? { resultado } : {}),
           porMercado: (nome, prob) => ajustarMercadoPorConfronto(nome, prob, f.teams.home.name, f.teams.away.name, confrontos) }),
-        mercados: calcularMercados(raw, f.teams.home.name, f.teams.away.name, undefined, { ...ajuste,
+        mercados: calcularMercados(raw, f.teams.home.name, f.teams.away.name, undefined, { ...ajuste, ...(resultado ? { resultado } : {}),
           porMercado: (nome, prob) => ajustarMercadoPorConfronto(nome, prob, f.teams.home.name, f.teams.away.name, confrontos) }),
         confrontos,
         melhor: Math.max(percent.casa, percent.empate, percent.fora),

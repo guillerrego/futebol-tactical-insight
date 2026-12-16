@@ -1,0 +1,25 @@
+import { describe, expect, it } from "bun:test";
+import { preverFutebol, resultadoPorGols, treinarModeloFutebol, type JogoFut } from "./modelo-futebol";
+
+// Liga sintética: 12 times com forças diferentes, mando vale gol.
+function liga(): JogoFut[] {
+  const forca = [0.6, 0.8, 1, 1.2, 1.4, 0.9, 1.1, 1.3, 0.7, 1.5, 1, 1.2];
+  let seed = 11; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const pois = (l: number) => { let k = 0, p = Math.exp(-l), s = p; const u = rnd(); while (u > s && k < 10) { k++; p *= l / k; s += p; } return k; };
+  const jogos: JogoFut[] = []; let fx = 1;
+  for (let d = 0; d < 120; d++) for (let k = 0; k < 6; k++) {
+    const c = (d + 2 * k) % 12, f = (d * 5 + 2 * k + 1) % 12;
+    if (c === f) continue;
+    jogos.push({ fx: fx++, data: new Date(Date.UTC(2026, 0, 1) + d * 86_400_000).toISOString().slice(0, 10), liga: "L", c, f, gc: pois(1.5 * forca[c]! / forca[f]!), gf: pois(1.1 * forca[f]! / forca[c]!) });
+  }
+  return jogos;
+}
+describe("conta que aprende do futebol", () => {
+  it("1x2 pela matriz soma 1", () => { const r = resultadoPorGols(1.5, 1.1); expect(r.casa + r.empate + r.fora).toBeCloseTo(1, 5); expect(r.casa).toBeGreaterThan(r.fora); });
+  it("treina, bate a média da liga nos jogos que não viu e prevê o favorito", () => {
+    const jogos = liga(); const m = treinarModeloFutebol(jogos)!;
+    expect(m.teste.brierModelo).toBeLessThan(m.teste.brierLiga);
+    const p = preverFutebol(m, jogos, 9, 0, "L", "2026-06-01")!;
+    expect(p.casa).toBeGreaterThan(0.6);
+  });
+});
