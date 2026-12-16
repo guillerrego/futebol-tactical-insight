@@ -5,7 +5,7 @@
 import { matrizPlacares } from "./mercados";
 
 export type JogoFut = { fx: number; data: string; liga: string; c: number; f: number; gc: number; gf: number };
-type Reg = { data: string; casa: boolean; gp: number; gs: number };
+type Reg = { data: string; casa: boolean; gp: number; gs: number; liga: string };
 type Linha = { fx: number; data: string; gc: number; gf: number; lh: number; la: number; xc: number[]; xf: number[] };
 export type ModeloFutebol = { pesosC: number[]; pesosF: number[]; jogos: number;
   teste: { jogos: number; brierModelo: number; brierLiga: number; loglossModelo: number; loglossLiga: number }; geradoEm: string };
@@ -47,8 +47,8 @@ export function linhasFutebol(jogos: JogoFut[]) {
     const hc = (hist.get(g.c) ?? []).filter((x) => x.data < g.data), hf = (hist.get(g.f) ?? []).filter((x) => x.data < g.data);
     const [lh, la] = medias(g.liga) as [number, number];
     if (hc.length >= MIN_JOGOS && hf.length >= MIN_JOGOS) out.push({ fx: g.fx, data: g.data, gc: g.gc, gf: g.gf, lh, la, ...fatores(estado(hc), estado(hf), lh, la) });
-    hist.set(g.c, [...(hist.get(g.c) ?? []), { data: g.data, casa: true, gp: g.gc, gs: g.gf }]);
-    hist.set(g.f, [...(hist.get(g.f) ?? []), { data: g.data, casa: false, gp: g.gf, gs: g.gc }]);
+    hist.set(g.c, [...(hist.get(g.c) ?? []), { data: g.data, casa: true, gp: g.gc, gs: g.gf, liga: g.liga }]);
+    hist.set(g.f, [...(hist.get(g.f) ?? []), { data: g.data, casa: false, gp: g.gf, gs: g.gc, liga: g.liga }]);
     const L = liga.get(g.liga) ?? { n: 0, h: 0, a: 0 };
     liga.set(g.liga, { n: L.n + 1, h: L.h + g.gc, a: L.a + g.gf }); glob.n++; glob.h += g.gc; glob.a += g.gf;
   }
@@ -119,6 +119,11 @@ export function preverFutebol(m: ModeloFutebol, jogos: JogoFut[], casa: number, 
   const { hist, medias } = linhasFutebol(jogos.filter((j) => j.data < data));
   const hc = hist.get(casa) ?? [], hf = hist.get(fora) ?? [];
   if (hc.length < MIN_JOGOS || hf.length < MIN_JOGOS) return null;
+  // Times de divisões diferentes (copa: time da 4ª divisão × time da 1ª) não são comparáveis pelos gols de cada
+  // um na própria liga: só prevê quando os dois têm 3+ jogos numa mesma liga.
+  const conta = (h: Reg[]) => h.reduce((m, x) => m.set(x.liga, (m.get(x.liga) ?? 0) + 1), new Map<string, number>());
+  const lc0 = conta(hc), lf0 = conta(hf);
+  if (![...lc0].some(([l, n]) => n >= 3 && (lf0.get(l) ?? 0) >= 3)) return null;
   const [lh, la] = medias(liga) as [number, number];
   const x = fatores(estado(hc), estado(hf), lh, la);
   const lc = lambda(m.pesosC, x.xc), lf = lambda(m.pesosF, x.xf);

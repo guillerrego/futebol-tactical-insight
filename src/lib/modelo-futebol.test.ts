@@ -23,3 +23,11 @@ describe("conta que aprende do futebol", () => {
     expect(p.casa).toBeGreaterThan(0.6);
   });
 });
+
+describe("times de divisões diferentes", () => {
+  it("não prevê quando os dois não jogaram 3+ vezes numa mesma liga", () => {
+    const base = liga(); const m = treinarModeloFutebol(base)!;
+    const outra: JogoFut[] = Array.from({ length: 8 }, (_, i) => ({ fx: 90000 + i, data: `2026-0${(i % 5) + 1}-1${i}`, liga: "Quarta divisão", c: 100 + (i % 2), f: 102 + (i % 2), gc: 2, gf: 1 }));
+    expect(preverFutebol(m, [...base, ...outra], 100, 0, "Copa", "2026-06-01")).toBeNull();
+  });
+});
