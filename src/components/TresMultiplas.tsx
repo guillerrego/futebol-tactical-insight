@@ -10,6 +10,7 @@ import { useCupom } from "@/lib/cupom";
 import { historicoTres, tresMultiplas, type EspelhoConferido, type PalpiteDiaConferido, type ResultadoDia, type Travas } from "@/lib/palpites-dia.functions";
 import { cenarioCobertura, cenarioDuplas, cenarioEspelho, pernaQueFalta, resumoEspelho, travarLucro, duplasDaMultipla, maxRecuperar, valoresCobertura, type CoberturaAlta, cenarioTres, resumoTres, CHANCE_PERNA_ALTA, CHANCE_PERNA_TRES, ODD_MAX_ALTA, ODD_MAX_TRES, ODD_MIN_ALTA, ODD_MIN_TRES } from "@/lib/palpites-dia";
 import { linkEvento99 } from "@/lib/odds-99play";
+import { SeloVelvet, useOddsVelvet } from "@/components/OddVelvet";
 import { emReais } from "@/lib/apostas";
 
 const hojeBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -83,6 +84,7 @@ export function TresMultiplas() {
 }
 
 function CartaoMultipla({ p, titulo, levar }: { p: PalpiteDiaConferido; titulo: string; levar: (p: PalpiteDiaConferido) => void }) {
+  const velvet = useOddsVelvet(p.pernas.filter((x) => x.resultado === null));
   return <article className={`rounded-xl border-2 p-4 ${p.resultado === "ganhou" ? "border-primary/70" : p.resultado === "perdeu" ? "border-destructive/60" : "border-border"} bg-card`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold text-foreground">{titulo} · {p.pernas.length} jogos · odd <span className="text-primary">{odd(p.odd)}</span></h3>
@@ -91,7 +93,7 @@ function CartaoMultipla({ p, titulo, levar }: { p: PalpiteDiaConferido; titulo: 
             <ul className="mt-2 divide-y divide-border">{p.pernas.map((x) => <li key={`${x.esporte}-${x.fixture}-${x.mercado}`} className="py-2 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-foreground">{x.esporte === "nba" ? "🏀" : "⚽"} <strong>{x.mercado}</strong></span>
-                <span className="flex items-center gap-2 text-xs text-muted-foreground">odd {odd(x.odd)} · {Math.round(x.chance)}%<Selo r={x.resultado} />
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">odd {odd(x.odd)}{x.resultado === null && <SeloVelvet odd99={x.odd} velvet={velvet(x)} />} · {Math.round(x.chance)}%<Selo r={x.resultado} />
                   {x.evento99 && x.resultado === null && <a href={linkEvento99(x.evento99)} target="_blank" rel="noreferrer" className="rounded-md bg-primary px-2 py-1 text-[11px] font-semibold text-primary-foreground hover:opacity-90">Abrir na 99play ↗</a>}</span>
               </div>
               <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)}{x.confronto ? ` · ${x.confronto}` : ""}{x.pinnacle !== undefined ? ` · Pinnacle ${num(x.pinnacle)}%` : ""}</p>

@@ -35,6 +35,7 @@ import { Route as ApiPublicJobsPanoramasFutebolRouteImport } from './routes/api/
 import { Route as ApiPublicJobsPanoramasNbaRouteImport } from './routes/api/public/jobs/panoramas-nba'
 import { Route as ApiPublicJobsTelegramConfigurarRouteImport } from './routes/api/public/jobs/telegram-configurar'
 import { Route as ApiPublicJobsTestarIaRouteImport } from './routes/api/public/jobs/testar-ia'
+import { Route as ApiPublicJobsTestarVelvetRouteImport } from './routes/api/public/jobs/testar-velvet'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -173,6 +174,12 @@ const ApiPublicJobsTestarIaRoute = ApiPublicJobsTestarIaRouteImport.update({
   path: '/api/public/jobs/testar-ia',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsTestarVelvetRoute =
+  ApiPublicJobsTestarVelvetRouteImport.update({
+    id: '/api/public/jobs/testar-velvet',
+    path: '/api/public/jobs/testar-velvet',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -201,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/panoramas-nba': typeof ApiPublicJobsPanoramasNbaRoute
   '/api/public/jobs/telegram-configurar': typeof ApiPublicJobsTelegramConfigurarRoute
   '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
+  '/api/public/jobs/testar-velvet': typeof ApiPublicJobsTestarVelvetRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -229,6 +237,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/panoramas-nba': typeof ApiPublicJobsPanoramasNbaRoute
   '/api/public/jobs/telegram-configurar': typeof ApiPublicJobsTelegramConfigurarRoute
   '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
+  '/api/public/jobs/testar-velvet': typeof ApiPublicJobsTestarVelvetRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -258,6 +267,7 @@ export interface FileRoutesById {
   '/api/public/jobs/panoramas-nba': typeof ApiPublicJobsPanoramasNbaRoute
   '/api/public/jobs/telegram-configurar': typeof ApiPublicJobsTelegramConfigurarRoute
   '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
+  '/api/public/jobs/testar-velvet': typeof ApiPublicJobsTestarVelvetRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -288,6 +298,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/panoramas-nba'
     | '/api/public/jobs/telegram-configurar'
     | '/api/public/jobs/testar-ia'
+    | '/api/public/jobs/testar-velvet'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -316,6 +327,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/panoramas-nba'
     | '/api/public/jobs/telegram-configurar'
     | '/api/public/jobs/testar-ia'
+    | '/api/public/jobs/testar-velvet'
   id:
     | '__root__'
     | '/'
@@ -344,6 +356,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/panoramas-nba'
     | '/api/public/jobs/telegram-configurar'
     | '/api/public/jobs/testar-ia'
+    | '/api/public/jobs/testar-velvet'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -373,6 +386,7 @@ export interface RootRouteChildren {
   ApiPublicJobsPanoramasNbaRoute: typeof ApiPublicJobsPanoramasNbaRoute
   ApiPublicJobsTelegramConfigurarRoute: typeof ApiPublicJobsTelegramConfigurarRoute
   ApiPublicJobsTestarIaRoute: typeof ApiPublicJobsTestarIaRoute
+  ApiPublicJobsTestarVelvetRoute: typeof ApiPublicJobsTestarVelvetRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -559,6 +573,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsTestarIaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/testar-velvet': {
+      id: '/api/public/jobs/testar-velvet'
+      path: '/api/public/jobs/testar-velvet'
+      fullPath: '/api/public/jobs/testar-velvet'
+      preLoaderRoute: typeof ApiPublicJobsTestarVelvetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -589,6 +610,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsPanoramasNbaRoute: ApiPublicJobsPanoramasNbaRoute,
   ApiPublicJobsTelegramConfigurarRoute: ApiPublicJobsTelegramConfigurarRoute,
   ApiPublicJobsTestarIaRoute: ApiPublicJobsTestarIaRoute,
+  ApiPublicJobsTestarVelvetRoute: ApiPublicJobsTestarVelvetRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

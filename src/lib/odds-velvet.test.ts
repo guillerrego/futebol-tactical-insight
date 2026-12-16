@@ -1,0 +1,47 @@
+import { describe, expect, it } from "bun:test";
+import { acharJogoVelvet, oddVelvet, type EventoVelvet } from "./odds-velvet";
+
+const fut: EventoVelvet = { id: 1, startDate: "2026-12-17T20:00:00Z", competitors: [{ name: "Napoli" }, { name: "Fiorentina" }], markets: [
+  { name: "Vencedor do encontro", odds: [{ label: "1", price: 4.44 }, { label: "Empate", price: 3.35 }, { label: "2", price: 1.8 }] },
+  { name: "Chance dupla", odds: [{ label: "1 ou empate", price: 1.94 }, { label: "1 ou 2", price: 1.3 }, { label: "Empate ou 2", price: 1.18 }] },
+  { name: "Total de gols", odds: [{ label: "Mais de 2,5", price: 1.64 }, { label: "Menos de 2,5", price: 2.2 }, { label: "Mais de 2,25", price: 1.42 }] },
+  { name: "Ambas equipes marcam", odds: [{ label: "Sim", price: 1.34 }, { label: "Não", price: 2.87 }] },
+  { name: "1 para marcar", odds: [{ label: "Sim", price: 1.34 }, { label: "Não", price: 2.87 }] },
+  { name: "2 - Total de Gols", odds: [{ label: "Mais de 1,5", price: 1.78 }] },
+  { name: "Handicap", odds: [{ label: "1 (+1,5)", price: 1.23 }, { label: "1 (+1)", price: 1.4 }] },
+  { name: "1x2 e ambas equipes marcam", odds: [{ label: "1 e sim", price: 4.4 }] },
+] };
+const nba: EventoVelvet = { id: 2, startDate: "2026-12-17T00:00:00Z", competitors: [{ name: "Boston Celtics" }, { name: "Washington Wizards" }], markets: [
+  { name: "Vencedor (incluindo Prorrogação)", odds: [{ label: "1", price: 1.15 }, { label: "2", price: 4.3 }] },
+  { name: "Total  (incluindo Prorrogação)", odds: [{ label: "Mais de 218,5", price: 1.86 }, { label: "Menos de 218,5", price: 1.86 }] },
+  { name: "1 Pontos Totais (incluindo Prorrogação)", odds: [{ label: "Mais de 112,5", price: 1.64 }] },
+  { name: "Handicap (incluindo Prorrogação)", odds: [{ label: "1 (-8,5)", price: 1.57 }, { label: "2 (+8,5)", price: 2.3 }] },
+] };
+
+describe("Velvet", () => {
+  it("futebol com os nomes do app", () => {
+    const o = (m: string) => oddVelvet(fut, "futebol", "Napoli", "Fiorentina", m);
+    expect(o("Vitória Napoli")).toBe(4.44);
+    expect(o("Empate")).toBe(3.35);
+    expect(o("Napoli ou empate")).toBe(1.94);
+    expect(o("Fiorentina ou empate")).toBe(1.18);
+    expect(o("Mais de 2.5 gols")).toBe(1.64);
+    expect(o("Ambos marcam: sim")).toBe(1.34);
+    expect(o("Napoli marca")).toBe(1.34);
+    expect(o("Fiorentina: Mais de 1.5 gols")).toBe(1.78);
+    expect(o("Handicap Napoli +1.5")).toBe(1.23);
+    expect(o("Vitória Napoli e ambos marcam")).toBe(4.4);
+  });
+  it("NBA", () => {
+    const o = (m: string) => oddVelvet(nba, "nba", "Boston Celtics", "Washington Wizards", m);
+    expect(o("Mais de 218.5 pontos")).toBe(1.86);
+    expect(o("Boston Celtics: Mais de 112.5 pontos")).toBe(1.64);
+    expect(o("Vitória Washington Wizards")).toBe(4.3);
+    expect(o("Handicap Boston Celtics -8.5")).toBe(1.57);
+    expect(o("Handicap Washington Wizards +8.5")).toBe(2.3);
+  });
+  it("acha o jogo pelo nome e hora", () => {
+    expect(acharJogoVelvet([fut, nba], "SSC Napoli", "Fiorentina", "2026-12-17T20:00:00Z")?.id).toBe(1);
+    expect(acharJogoVelvet([fut], "Napoli", "Fiorentina", "2026-12-20T20:00:00Z")).toBeNull();
+  });
+});

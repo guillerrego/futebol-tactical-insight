@@ -6,6 +6,7 @@ import { Prob } from "@/components/Prob";
 import { BotaoCupom } from "@/components/BotaoCupom";
 import { palpitesIADoDia } from "@/lib/palpites-dia.functions";
 import { linkEvento99 } from "@/lib/odds-99play";
+import { SeloVelvet, useOddsVelvet } from "@/components/OddVelvet";
 
 const hora = (h: string) => new Date(h).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const odd = (n: number) => n.toFixed(2).replace(".", ",");
@@ -19,6 +20,7 @@ export function PalpitesIADia({ data }: { data: string }) {
   const r = gerar.data ?? q.data;
   const dia = r && "dia" in r ? r.dia : null;
   const erro = r && "erro" in r ? r.erro : null;
+  const velvet = useOddsVelvet(dia?.palpites.filter((p) => p.resultado === null) ?? []);
   const conferidos = dia?.palpites.filter((p) => p.resultado === "ganhou" || p.resultado === "perdeu") ?? [];
   return <section className="mb-6 rounded-xl border-2 border-accent bg-card p-4" aria-label="Palpites da IA do dia">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -38,7 +40,7 @@ export function PalpitesIADia({ data }: { data: string }) {
         <ul className="mt-2 divide-y divide-border">{dia.palpites.map((p) => <li key={`${p.esporte}-${p.fixture}-${p.mercado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
           <div className="min-w-0">
             <p className="text-foreground">{p.esporte === "nba" ? "🏀" : "⚽"} <strong>{p.mercado}</strong> {p.confianca === "alta" && <span className="ml-1 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">confiança alta</span>}</p>
-            <p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · odd {odd(p.odd)} · EV +{String(p.ev).replace(".", ",")}%</p>
+            <p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · odd {odd(p.odd)} · EV +{String(p.ev).replace(".", ",")}%{p.resultado === null && <> <SeloVelvet odd99={p.odd} velvet={velvet(p)} /></>}</p>
             {p.motivo && <p className="text-[11px] text-muted-foreground">🤖 {p.motivo}</p>}
           </div>
           <span className="flex items-center gap-2"><Prob prob={Math.round(p.chance)} />
