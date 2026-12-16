@@ -1,11 +1,15 @@
 // Painel "O que está dando lucro" (pedido do usuário): cada seção do app numa linha, com acerto real × prometido,
 // lucro e ROI apostando 1 unidade em cada palpite. Regras puras, sem rede.
 
-export type ItemDesempenho = { prob: number; ok: boolean | null; odd?: number | null };
+export type ItemDesempenho = { prob: number; ok: boolean | null; odd?: number | null; /** Dia (AAAA-MM-DD, Brasília) do palpite. */ data?: string | undefined };
+/** Início da versão nova (16/12/2026: conta que aprende na NBA e no 1x2 do futebol, Múltipla da esperança, etc.). */
+export const VERSAO_NOVA = "2026-12-16";
 export type Veredito = "lucro" | "prejuizo" | "pouca-amostra" | "sem-odd" | "sem-historico";
 export type LinhaDesempenho = {
   secao: string; esporte: "futebol" | "nba" | "ambos"; resolvidos: number; acertos: number; acerto: number | null; chanceMedia: number | null;
   comOdd: number; lucro: number; roi: number | null; oddEstimada: boolean; veredito: Veredito; nota?: string;
+  /** Os mesmos números só com os palpites desde a versão nova (`VERSAO_NOVA`). */
+  nova?: Omit<LinhaDesempenho, "secao" | "esporte" | "nova" | "nota">;
 };
 
 /** Amostra mínima para dar veredito. */
@@ -13,6 +17,10 @@ export const AMOSTRA_MINIMA_DESEMPENHO = 30;
 
 /** Resume uma seção: só palpites conferidos (ok verdadeiro/falso); lucro só dos que têm odd. */
 export function linhaDesempenho(secao: string, esporte: "futebol" | "nba" | "ambos", itens: ItemDesempenho[], oddEstimada = false): LinhaDesempenho {
+  const { secao: _s, esporte: _e, ...nova } = calcular(secao, esporte, itens.filter((x) => !!x.data && x.data >= VERSAO_NOVA), oddEstimada);
+  return { ...calcular(secao, esporte, itens, oddEstimada), nova };
+}
+function calcular(secao: string, esporte: "futebol" | "nba" | "ambos", itens: ItemDesempenho[], oddEstimada: boolean): LinhaDesempenho {
   const r = itens.filter((x) => x.ok === true || x.ok === false);
   const acertos = r.filter((x) => x.ok).length;
   const comOdd = r.filter((x) => x.odd && x.odd > 1);

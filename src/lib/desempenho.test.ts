@@ -17,3 +17,11 @@ describe("painel de desempenho", () => {
     expect(ordenarDesempenho([semHistorico("S", "futebol", ""), perde, pouca, lucro]).map((l) => l.secao)).toEqual(["L", "X", "P", "S"]);
   });
 });
+
+import { linhaDesempenho as ld2 } from "./desempenho";
+describe("visão desde a versão nova", () => {
+  it("separa os palpites a partir de 16/12/2026", () => {
+    const l = ld2("X", "futebol", [{ prob: 70, ok: true, odd: 1.5, data: "2026-12-10" }, { prob: 70, ok: false, odd: 1.5, data: "2026-12-16" }, { prob: 70, ok: true, odd: 1.5, data: "2026-12-17" }]);
+    expect(l.resolvidos).toBe(3); expect(l.nova!.resolvidos).toBe(2); expect(l.nova!.acertos).toBe(1);
+  });
+});

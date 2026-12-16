@@ -5,7 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { painelDesempenho } from "@/lib/desempenho.functions";
 import { comparacao1x2Futebol } from "@/lib/modelo-futebol.functions";
-import { AMOSTRA_MINIMA_DESEMPENHO, type LinhaDesempenho } from "@/lib/desempenho";
+import { AMOSTRA_MINIMA_DESEMPENHO, VERSAO_NOVA, ordenarDesempenho, type LinhaDesempenho } from "@/lib/desempenho";
+import { useState } from "react";
 
 export const Route = createFileRoute("/desempenho")({
   head: () => ({ meta: [{ title: "O que está dando lucro — Craque IA" }, { name: "description", content: "Acerto, lucro e ROI de cada seção do app, para saber onde focar." }] }),
@@ -50,14 +51,22 @@ function Comparacao1x2() {
 
 function Conteudo() {
   const ler = useServerFn(painelDesempenho);
+  const [visao, setVisao] = useState<"tudo" | "nova">("nova");
   const q = useQuery({ queryKey: ["painel-desempenho"], queryFn: () => ler(), staleTime: 5 * 60_000, refetchInterval: 10 * 60_000 });
   if (q.isLoading) return <p className="text-center text-muted-foreground animate-pulse">Conferindo o histórico de todas as seções… (pode levar alguns segundos)</p>;
   if (q.isError || !q.data) return <p role="alert" className="text-center text-destructive">Não foi possível carregar agora. Tente de novo.</p>;
-  const comDados = q.data.linhas.filter((l) => l.veredito !== "sem-historico");
-  const sem = q.data.linhas.filter((l) => l.veredito === "sem-historico");
+  // "Desde 16/12 (versão nova)": os mesmos números só com os palpites da versão nova; nada é apagado.
+  const linhasVisao = visao === "nova" ? ordenarDesempenho(q.data.linhas.map((l) => (l.nova && l.veredito !== "sem-historico" ? { ...l, ...l.nova } : l))) : q.data.linhas;
+  const comDados = linhasVisao.filter((l) => l.veredito !== "sem-historico");
+  const sem = linhasVisao.filter((l) => l.veredito === "sem-historico");
   const foco = comDados.filter((l) => l.veredito === "lucro");
   const evitar = comDados.filter((l) => l.veredito === "prejuizo");
   return <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+      <button type="button" onClick={() => setVisao("nova")} className={`rounded-md px-3 py-1.5 ${visao === "nova" ? "bg-primary font-semibold text-primary-foreground" : "border border-border text-muted-foreground"}`}>Desde {VERSAO_NOVA.split("-").reverse().join("/")} (versão nova)</button>
+      <button type="button" onClick={() => setVisao("tudo")} className={`rounded-md px-3 py-1.5 ${visao === "tudo" ? "bg-primary font-semibold text-primary-foreground" : "border border-border text-muted-foreground"}`}>Tudo</button>
+    </div>
+    {visao === "nova" && <p className="text-center text-xs text-muted-foreground">Só os palpites de jogos desde {VERSAO_NOVA.split("-").reverse().join("/")}, com a conta que aprende (NBA e 1x2 do futebol) e as novidades do dia. A correção das chances, as pausas de mercado e as IAs continuam aprendendo com todo o histórico.</p>}
     <section className="rounded-xl border-2 border-primary/50 bg-card p-4 text-sm">
       <h2 className="font-semibold text-foreground">Resumo</h2>
       <p className="mt-1 text-foreground"><strong className="text-primary">Focar:</strong> {foco.length ? foco.map((l) => l.secao).join(" · ") : `nenhuma seção ainda tem ${AMOSTRA_MINIMA_DESEMPENHO}+ palpites com lucro.`}</p>
