@@ -16,7 +16,7 @@ export const calculadoraDoDiaNBA = createServerFn({ method: "POST" })
 
 /** Calcula e guarda os palpites da calculadora de uma data (também chamado pela tarefa de hora em hora da NBA). */
 export async function calcularDoDiaNBA(data: { data: string }): Promise<{ palpites: PalpiteCalculadoraNBA[] }> {
-    const [{ carregarNBA, pontuacaoTimesNBA }, { carregarTotaisNBA99 }, { projecaoJogoNBA, projecaoRecenteNBA, palpiteCalculadora }, { mesmoTime }, { supabaseAdmin }] = await Promise.all([
+    const [{ carregarNBA, pontuacaoTimesNBA }, { carregarTotaisNBA99 }, { projecaoJogoNBA, projecaoRecenteNBA, projecaoCompletaNBA, palpiteCalculadora }, { mesmoTime }, { supabaseAdmin }] = await Promise.all([
       import("./nba.server"), import("./odds-99play-nba.functions"), import("./nba-pontuacao"), import("./odds-99play"), import("@/integrations/supabase/client.server"),
     ]);
     const jogos = (await carregarNBA(data.data)).filter((j) => !j.encerrado && Date.parse(j.hora) > Date.now());
@@ -37,8 +37,14 @@ export async function calcularDoDiaNBA(data: { data: string }): Promise<{ palpit
       const tt = totais.find((o) => (mesmoTime(o.casa, j.casa.nome) && mesmoTime(o.fora, j.fora.nome)) || (mesmoTime(o.casa, j.fora.nome) && mesmoTime(o.fora, j.casa.nome)));
       // Teste A/B (15/12/2026): a mesma conta com a fase recente, guardada junto para comparar o erro depois.
       const rec = projecaoRecenteNBA(proj, casa, fora);
+      // Versão completa (15/12/2026): casa/fora, cansaço, confronto direto e movimento da linha desde a primeira leitura.
+      const { data: guardado } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", `nba-calc:${j.id}`).maybeSingle();
+      const g = guardado?.resposta as unknown as PalpiteCalculadoraNBA | null;
+      const abertura = g?.linhaAbertura ?? g?.linha ?? tt?.linha;
+      const comp = projecaoCompletaNBA(proj, casa, fora, j.hora, { abertura, atual: tt?.linha });
       palpites.push(palpiteCalculadora({ id: j.id, data: data.data, hora: j.hora, jogo: `${j.fora.nome} @ ${j.casa.nome}`, esperado: proj.total, desvio: proj.desvio,
         pontosCasa: proj.pontosCasa, pontosFora: proj.pontosFora, ...(rec ? { recente: { esperado: rec.total, casa: rec.pontosCasa, fora: rec.pontosFora } } : {}),
+        completa: { esperado: comp.total, casa: comp.pontosCasa, fora: comp.pontosFora, ajustes: comp.ajustes }, ...(abertura !== undefined ? { linhaAbertura: abertura } : {}),
         ...(d && (d.casa.perda || d.fora.perda) ? { desfalques: { casa: d.casa.perda, fora: d.fora.perda, nomes: [...d.casa.lista, ...d.fora.lista].map((x) => `${x.nome} (${x.status}, −${String(x.perda).replace(".", ",")})`) } } : {}) },
         tt ? { linha: tt.linha, mais: tt.mais, menos: tt.menos } : undefined, tt?.variacoes ?? []));
     }
@@ -47,6 +53,14 @@ export async function calcularDoDiaNBA(data: { data: string }): Promise<{ palpit
       const chave = `nba-calc:${p.id}`;
       const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
       const antes = c?.resposta as unknown as PalpiteCalculadoraNBA | null;
+      // Versão completa e linha de abertura: atualizadas a cada cálculo até o jogo começar, sem mudar o resto do que já valia.
+      if (antes && p.completa) {
+        const novo = { ...antes, completa: p.completa, ...(antes.linhaAbertura === undefined && p.linhaAbertura !== undefined ? { linhaAbertura: p.linhaAbertura } : {}),
+          ...(!antes.recente && p.recente ? { pontosCasa: p.pontosCasa, pontosFora: p.pontosFora, recente: p.recente } : {}),
+          ...(antes.linha === undefined && p.linha !== undefined ? { ...p, esperado: antes.esperado, desvio: antes.desvio, completa: p.completa } : {}) };
+        await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, resposta: novo as unknown as Json, atualizado_em: new Date().toISOString() });
+        continue;
+      }
       // Guardado antes do teste A/B: ganha só as contas novas (pontos por time e fase recente), sem mudar o que já valia.
       if (antes && !antes.recente && p.recente) {
         await supabaseAdmin.from("analises_futebol_cache").upsert({ chave, atualizado_em: new Date().toISOString(),

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { pontuacaoTimesNBA } from "@/lib/nba.functions";
-import { projecaoJogoNBA, projecaoRecenteNBA, type JogoMarca, type PontuacaoTimeNBA } from "@/lib/nba-pontuacao";
+import { projecaoCompletaNBA, projecaoJogoNBA, projecaoRecenteNBA, type JogoMarca, type PontuacaoTimeNBA } from "@/lib/nba-pontuacao";
 import { Prob } from "@/components/Prob";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -102,6 +102,11 @@ function Calculadora({ times }: { times: PontuacaoTimeNBA[] }) {
           <p className="text-foreground">🧪 Com fase recente (teste): total <strong>{num(r.total)}</strong> · {casa.nome} <strong>{num(r.pontosCasa)}</strong> × <strong>{num(r.pontosFora)}</strong> {fora.nome}</p>
           <p className="text-muted-foreground">Últimos 10 jogos: {casa.nome} ataque {pct(r.fatores.ataqueCasa)}, defesa {pct(r.fatores.defesaCasa)} (pontos cedidos) · {fora.nome} ataque {pct(r.fatores.ataqueFora)}, defesa {pct(r.fatores.defesaFora)}. O acerto das duas versões é comparado no "Acerto da calculadora".</p>
         </div>); })()}
+      {(() => { const c = projecaoCompletaNBA(p, casa, fora, new Date().toISOString()); return (
+        <div className="rounded-lg border border-dashed border-accent/60 p-2 text-xs">
+          <p className="text-foreground">🧪 Versão completa (teste): total <strong>{num(c.total)}</strong> · {casa.nome} <strong>{num(c.pontosCasa)}</strong> × <strong>{num(c.pontosFora)}</strong> {fora.nome}</p>
+          <p className="text-muted-foreground">{c.ajustes.length ? c.ajustes.map((a) => `${a.nome}: ${a.pontos > 0 ? "+" : ""}${num(a.pontos)} (${a.detalhe})`).join(" · ") : "Casa e fora, cansaço e confronto direto não mudaram a conta."} O movimento da linha só entra nos "Jogos do dia", que acompanham a linha da 99play.</p>
+        </div>); })()}
       <p className="text-xs text-muted-foreground">Variação usada: ±{num(p.desvio)} pontos (média de maior − menor total ÷ 4 = {num(p.desvioFaixa)} e da variação real dos jogos = {num(p.desvioReal)}).</p>
       <div className="overflow-x-auto"><table className="w-full min-w-[320px] text-left text-sm">
         <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3">Linha</th><th className="pr-3 text-right">Mais de</th><th className="text-right">Menos de</th></tr></thead>
@@ -151,7 +156,7 @@ function JogosDaCalculadora({ data }: { data: string }) {
       : !q.data?.palpites.length ? <p className="mt-2 text-sm text-muted-foreground">Nenhum jogo ainda por começar nesta data.</p>
       : <ul className="mt-2 divide-y divide-border">{q.data.palpites.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
         <div className="min-w-0"><p className="text-foreground"><strong>{p.jogo}</strong></p>
-          <p className="text-xs text-muted-foreground">Total esperado <strong className="text-foreground">{num(p.esperado)}</strong> (±{num(p.desvio)}){p.recente ? <> · 🧪 fase recente <strong className="text-foreground">{num(p.recente.esperado)}</strong></> : null}{p.linha !== undefined ? <> · linha da 99play {num(p.linha)} → <strong className="text-foreground">{p.lado === "mais" ? "Mais" : "Menos"} de {num(p.linha)}</strong>{p.odd ? ` @ ${p.odd.toFixed(2).replace(".", ",")}` : ""}</> : " · sem linha da 99play ainda"}</p></div>
+          <p className="text-xs text-muted-foreground">Total esperado <strong className="text-foreground">{num(p.esperado)}</strong> (±{num(p.desvio)}){p.recente ? <> · 🧪 fase recente <strong className="text-foreground">{num(p.recente.esperado)}</strong></> : null}{p.completa ? <> · 🧪 completa <strong className="text-foreground">{num(p.completa.esperado)}</strong></> : null}{p.linha !== undefined ? <> · linha da 99play {num(p.linha)} → <strong className="text-foreground">{p.lado === "mais" ? "Mais" : "Menos"} de {num(p.linha)}</strong>{p.odd ? ` @ ${p.odd.toFixed(2).replace(".", ",")}` : ""}</> : " · sem linha da 99play ainda"}</p></div>
         {p.chance !== undefined && <Prob prob={p.chance} />}
         {p.desfalques && <p className="w-full text-[11px] text-destructive">Desfalques: −{num(p.desfalques.casa + p.desfalques.fora)} pts · {p.desfalques.nomes.join(" · ")}</p>}
         {p.chanceMais !== undefined && p.chanceMenos !== undefined && <div className="w-full text-xs">
