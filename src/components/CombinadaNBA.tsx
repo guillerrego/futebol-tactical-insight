@@ -60,7 +60,7 @@ export function CombinadaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
           </div>
           <ul className="mt-2 space-y-1 text-sm">{p.pernas.map((x) => <li key={x.nome} className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-foreground">{x.nome}</span>
-            <span className="text-xs text-muted-foreground"><Prob prob={x.prob} /> · odd {odd(x.odd)}{x.oddEstimada ? " (estimada)" : " (99play)"}</span>
+            <span className="text-xs text-muted-foreground"><Prob prob={x.prob} /> · odd {odd(x.odd)}{x.tipo === "jogador" && x.oddVelvet ? " (Velvet)" : x.oddEstimada ? " (estimada)" : " (99play)"}</span>
           </li>)}</ul>
         </div>)}</div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">

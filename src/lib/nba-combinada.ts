@@ -20,12 +20,14 @@ export const CHANCE_MIN_COMBINADA_NBA = 0.3;
 
 export type LinhaPontosNBA = { tipo: "time" | "total"; lado: "mais" | "menos"; linha: number; odd: number };
 export type PernaCombinadaNBA =
-  | { tipo: "jogador"; jogadorId: string; jogador: string; time: string; estat: EstatNBA; linha: number; nome: string; prob: number; odd: number; oddEstimada: true }
+  | { tipo: "jogador"; jogadorId: string; jogador: string; time: string; estat: EstatNBA; linha: number; nome: string; prob: number; odd: number; oddEstimada: boolean; oddVelvet?: boolean }
   | { tipo: "time" | "total"; lado?: "mais" | "menos"; timeId?: string; time?: string; linha: number; nome: string; prob: number; odd: number; oddEstimada: false };
 export type ParCombinadoNBA = { eventoId: string; hora: string; jogo: string; pernas: PernaCombinadaNBA[]; conjunta: number; independente: number; amostra: number; odd: number;
   /** "calculadora" = chance dos pontos vem da calculadora (ritmo, ataque × defesa e desfalques); desde 12/12/2026. */
   fonte?: "calculadora" };
-export type MultiplaCombinadaNBA = { data: string; criadaEm: string; pares: ParCombinadoNBA[]; chance: number; chanceIndependente: number; odd: number; fonte?: "calculadora" };
+export type MultiplaCombinadaNBA = { data: string; criadaEm: string; pares: ParCombinadoNBA[]; chance: number; chanceIndependente: number; odd: number; fonte?: "calculadora";
+  /** Perna de jogador com a odd real da Velvet quando ela tem a linha (16/12/2026). */
+  velvet?: boolean };
 /** Correlação jogador × pontos medida nos jogos reais, aplicada à chance da calculadora (entre −10% e +15%). */
 export const CORRELACAO_MIN_NBA = 0.9, CORRELACAO_MAX_NBA = 1.15;
 

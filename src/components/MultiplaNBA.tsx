@@ -48,12 +48,12 @@ export function MultiplaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
     {guardada.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Conferindo a múltipla do dia…</p>
       : m ? <>
         <ul className="mt-3 divide-y divide-border">{m.pernas.map((p) => <li key={`${p.eventoId}-${p.jogadorId}-${p.estat}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-          <div className="min-w-0"><p className="text-foreground"><strong>{p.jogador}</strong> · {p.nome}</p><p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · odd estimada {odd(p.oddEstimada)}</p></div>
+          <div className="min-w-0"><p className="text-foreground"><strong>{p.jogador}</strong> · {p.nome}</p><p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · {p.oddVelvet ? <span className="font-semibold text-emerald-300">odd Velvet {odd(p.oddEstimada)}</span> : <>odd estimada {odd(p.oddEstimada)}</>}</p></div>
           <Prob prob={p.prob} />
         </li>)}</ul>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
           <span className="text-foreground">Chance de acertar tudo: <strong><Prob prob={m.chance} /></strong></span>
-          <span className="text-foreground">Odd estimada: <strong>{odd(m.oddEstimada)}</strong> <span className="text-xs text-muted-foreground">(justa {odd(m.oddJusta)})</span></span>
+          <span className="text-foreground">{m.pernas.every((p) => p.oddVelvet) ? "Odd (Velvet)" : m.pernas.some((p) => p.oddVelvet) ? "Odd (Velvet + estimada)" : "Odd estimada"}: <strong>{odd(m.oddEstimada)}</strong> <span className="text-xs text-muted-foreground">(justa {odd(m.oddJusta)})</span></span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Odds estimadas pela probabilidade, já descontando a margem típica da casa. Confira as linhas e odds reais na 99play antes de apostar. Sem garantia de acerto.</p>
         {(m.oddEstimada < 1.45 || m.oddEstimada > 1.85) && m.pernas.every((p) => Date.parse(p.hora) > Date.now()) && <div className="mt-2 space-y-1">

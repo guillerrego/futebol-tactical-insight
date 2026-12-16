@@ -22,7 +22,7 @@ export async function combinadaDoDia(data: string, somenteGuardada: boolean): Pr
   const salva = await lerSalva();
   // Pontos pela calculadora e só os melhores jogadores (pedido do usuário em 12/12/2026): a de hoje montada do jeito
   // antigo é refeita enquanto nenhum jogo dela começou.
-  const refazer = !!salva && salva.fonte !== "calculadora" && salva.pares.every((p) => Date.parse(p.hora) > Date.now());
+  const refazer = !!salva && (salva.fonte !== "calculadora" || !salva.velvet) && salva.pares.every((p) => Date.parse(p.hora) > Date.now());
   if (salva && (!refazer || somenteGuardada)) return { multipla: salva };
   if (somenteGuardada) return { nenhuma: true };
 
@@ -85,7 +85,14 @@ export async function combinadaDoDia(data: string, somenteGuardada: boolean): Pr
     return melhorParNBA({ id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, candidatos, porTime, totais, d.box, chanceCalc);
   })).filter((p): p is ParCombinadoNBA => p !== null);
 
-  const multipla = montarCombinadaNBA(pares, data);
+  // Perna de jogador com a odd real da Velvet quando ela tem a linha (16/12/2026, pedido do usuário).
+  const { oddsJogadoresVelvet } = await import("./odds-velvet.functions");
+  const velvet = await oddsJogadoresVelvet(pares.flatMap((p) => p.pernas.filter((x) => x.tipo === "jogador").map((x) => ({ jogo: p.jogo, hora: p.hora, mercado: x.nome }))));
+  for (const p of pares) {
+    for (const x of p.pernas) if (x.tipo === "jogador") { const o = velvet.get(`${p.jogo}|${x.nome}`); if (o) { x.odd = o; x.oddEstimada = false; x.oddVelvet = true; } }
+    p.odd = Math.round(p.pernas.reduce((o, x) => o * x.odd, 1) * 100) / 100;
+  }
+  const multipla = { ...montarCombinadaNBA(pares, data), velvet: true };
   if (multipla.pares.length < 2) return { erro: "Não há pares jogador + pontos com chance suficiente em 2 jogos ou mais nesta data." };
   const { error } = await supabaseAdmin.from("analises_futebol_cache").upsert(
     { chave: CHAVE(data), resposta: multipla as unknown as Json, atualizado_em: new Date().toISOString() },

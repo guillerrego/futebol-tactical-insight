@@ -13,8 +13,12 @@ export type JogoMultiplaNBA = { id: string; hora: string; casa: string; fora: st
 export type PernaMultiplaNBA = {
   eventoId: string; hora: string; jogo: string; jogadorId: string; jogador: string; time: string;
   estat: MercadoJogadorNBA["estat"]; linha: number; nome: string; prob: number; oddJusta: number; oddEstimada: number;
+  /** A odd é a real da Velvet Spin (16/12/2026); sem isso, é estimada pela chance. */
+  oddVelvet?: boolean;
 };
-export type MultiplaNBA = { data: string; criadaEm: string; pernas: PernaMultiplaNBA[]; chance: number; oddJusta: number; oddEstimada: number };
+export type MultiplaNBA = { data: string; criadaEm: string; pernas: PernaMultiplaNBA[]; chance: number; oddJusta: number; oddEstimada: number;
+  /** Montada já procurando as odds reais da Velvet (16/12/2026). */
+  velvet?: boolean };
 export type PernaConferidaNBA = PernaMultiplaNBA & { valor?: number; ok?: boolean; devolucao?: boolean };
 export type MultiplaConferidaNBA = Omit<MultiplaNBA, "pernas"> & { pernas: PernaConferidaNBA[]; id: string; ok?: boolean; devolucao?: boolean };
 
@@ -31,14 +35,18 @@ const MAX_PERNAS_FAIXA = 8;
  * com a maior chance de acertar tudo (busca em feixe). Só uma perna por jogo — nunca 2 jogadores do mesmo jogo
  * (pedido do usuário em 12/12/2026). Sem combinação na faixa, devolve sem pernas.
  */
-export function montarMultiplaNBA(jogos: { jogo: JogoMultiplaNBA; mercados: MercadoJogadorNBA[] }[], data: string, agora = Date.now()): MultiplaNBA {
+export function montarMultiplaNBA(jogos: { jogo: JogoMultiplaNBA; mercados: MercadoJogadorNBA[] }[], data: string, agora = Date.now(),
+  oddReal?: (eventoId: string, m: MercadoJogadorNBA) => number | undefined): MultiplaNBA {
   const candidatas: PernaMultiplaNBA[] = [];
   for (const { jogo, mercados } of jogos) {
     if (!(Date.parse(jogo.hora) > agora)) continue;
     const porJogador = new Map<string, MercadoJogadorNBA>();
     for (const m of mercados.filter((x) => !x.duvida).sort((a, b) => b.prob - a.prob || b.linha - a.linha)) if (!porJogador.has(m.jogadorId)) porJogador.set(m.jogadorId, m);
-    for (const m of [...porJogador.values()].slice(0, 4)) candidatas.push({ eventoId: jogo.id, hora: jogo.hora, jogo: `${jogo.fora} @ ${jogo.casa}`, jogadorId: m.jogadorId, jogador: m.jogador,
-      time: m.time, estat: m.estat, linha: m.linha, nome: m.nome, prob: m.prob, oddJusta: oddJustaNBA(m.prob), oddEstimada: oddEstimadaNBA(m.prob) });
+    for (const m of [...porJogador.values()].slice(0, 4)) {
+      const real = oddReal?.(jogo.id, m);
+      candidatas.push({ eventoId: jogo.id, hora: jogo.hora, jogo: `${jogo.fora} @ ${jogo.casa}`, jogadorId: m.jogadorId, jogador: m.jogador,
+        time: m.time, estat: m.estat, linha: m.linha, nome: m.nome, prob: m.prob, oddJusta: oddJustaNBA(m.prob), oddEstimada: real ?? oddEstimadaNBA(m.prob), ...(real ? { oddVelvet: true } : {}) });
+    }
   }
   candidatas.sort((a, b) => b.prob - a.prob || a.hora.localeCompare(b.hora));
   const pernas = (buscarFaixaNBA(candidatas, 1) ?? []).sort((a, b) => a.hora.localeCompare(b.hora));

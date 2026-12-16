@@ -211,13 +211,19 @@ export async function multiplaDoDia(data: string, somenteGuardada = false): Prom
   // Faixa de odd 1,45–1,85 (pedido do usuário): a de hoje montada fora dela é refeita enquanto nenhum jogo começou.
   // Um jogador por jogo (pedido do usuário em 12/12/2026): a de hoje com 2 do mesmo jogo também é refeita enquanto nenhum jogo começou.
   const repeteJogo = !!salva && new Set(salva.pernas.map((p) => p.eventoId)).size < salva.pernas.length;
-  const foraDaFaixa = !!salva && ((salva.oddEstimada < ODD_MIN_MULTIPLA_NBA || salva.oddEstimada > ODD_MAX_MULTIPLA_NBA) || repeteJogo) && salva.pernas.every((p) => Date.parse(p.hora) > Date.now());
+  // Odds reais da Velvet (16/12/2026, pedido do usuário): a de hoje montada sem procurar na Velvet é refeita enquanto nenhum jogo começou.
+  const foraDaFaixa = !!salva && ((salva.oddEstimada < ODD_MIN_MULTIPLA_NBA || salva.oddEstimada > ODD_MAX_MULTIPLA_NBA) || repeteJogo || !salva.velvet) && salva.pernas.every((p) => Date.parse(p.hora) > Date.now());
   if (salva && (!foraDaFaixa || somenteGuardada)) return { multipla: salva, guardada: true };
   if (somenteGuardada) return { nenhuma: true };
   const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
   if (!jogos.length) return { erro: "Nenhum jogo desta data ainda por começar para montar a múltipla." };
   const resultados = await emLotes(jogos, 2, async (j) => ({ j, r: await mercadosJogadoresDoJogo(j) }));
-  const multipla = montarMultiplaNBA(resultados.map(({ j, r }) => ({ jogo: { id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, mercados: "mercados" in r ? r.mercados : [] })), data);
+  const { oddsJogadoresVelvet } = await import("./odds-velvet.functions");
+  const nomeJogo = (j: { casa: string; fora: string }) => `${j.fora} @ ${j.casa}`;
+  const velvet = await oddsJogadoresVelvet(resultados.flatMap(({ j, r }) => ("mercados" in r ? r.mercados : []).filter((m) => !m.duvida).map((m) => ({ jogo: nomeJogo(j), hora: j.hora, mercado: `${m.jogador} · ${m.nome}` }))));
+  const jogoPorId = new Map(resultados.map(({ j }) => [j.eventoId, j]));
+  const multipla = { ...montarMultiplaNBA(resultados.map(({ j, r }) => ({ jogo: { id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, mercados: "mercados" in r ? r.mercados : [] })), data, Date.now(),
+    (id, m) => { const j = jogoPorId.get(id); return j ? velvet.get(`${nomeJogo(j)}|${m.jogador} · ${m.nome}`) : undefined; }), velvet: true };
   if (multipla.pernas.length < 2) return { erro: "Não deu para chegar numa odd de 1,45 a 1,85 com jogadores de 80% ou mais, um por jogo, hoje (poucos jogos ou poucas linhas)." };
   const { error } = await supabaseAdmin.from("analises_futebol_cache").upsert(
     { chave: CHAVE_MULTIPLA(data), resposta: multipla as unknown as Json, atualizado_em: new Date().toISOString() },
@@ -254,7 +260,7 @@ export async function multiplaOdd50(data: string, somenteGuardada = false) {
   const lerSalva = async () => (await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", CHAVE_ODD50(data)).maybeSingle()).data?.resposta as unknown as MultiplaNBA | undefined;
   let m = await lerSalva();
   // Múltipla de hoje montada antes da análise dos últimos 5 e 10 jogos: pode ser remontada enquanto nenhum jogo começou.
-  const semForma = !!m && !m.pernas.some((p) => "forma" in p) && m.pernas.every((p) => Date.parse(p.hora) > Date.now());
+  const semForma = !!m && (!m.pernas.some((p) => "forma" in p) || !m.velvet) && m.pernas.every((p) => Date.parse(p.hora) > Date.now());
   if (!m || (semForma && !somenteGuardada)) {
     if (somenteGuardada) return { nenhuma: true as const };
     const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
@@ -266,7 +272,12 @@ export async function multiplaOdd50(data: string, somenteGuardada = false) {
       for (const x of r.mercados) elegiveis.set(x.jogadorId, (elegiveis.get(x.jogadorId) ?? false) || x.duvida);
       return pernasUltimoJogoNBA({ id: j.eventoId, hora: j.hora, casa: j.casa, fora: j.fora }, d.jogadores, d.contexto, elegiveis);
     })).flat();
-    const nova = montarOdd50(cands, data);
+    // Odd real da Velvet em cada perna quando ela tem a linha (16/12/2026); senão a estimada.
+    const { oddsJogadoresVelvet } = await import("./odds-velvet.functions");
+    const velvet = await oddsJogadoresVelvet(cands.map((c) => ({ jogo: c.jogo, hora: c.hora, mercado: `${c.jogador} · ${c.nome}` })));
+    for (const c of cands) { const o = velvet.get(`${c.jogo}|${c.jogador} · ${c.nome}`); if (o) { c.oddEstimada = o; c.oddVelvet = true; } }
+    const montada = montarOdd50(cands, data);
+    const nova = montada ? { ...montada, velvet: true } : null;
     if (!nova) return { erro: "Não deu para chegar perto de odd 50 com os principais jogadores de hoje (poucos jogos ou poucas linhas de odd alta)." };
     await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE_ODD50(data), resposta: nova as unknown as Json, atualizado_em: new Date().toISOString() }, { onConflict: "chave", ignoreDuplicates: !semForma });
     m = (await lerSalva()) ?? nova;

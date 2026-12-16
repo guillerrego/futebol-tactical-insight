@@ -83,6 +83,17 @@ export async function oddsVelvetInterno(itens: ItemVelvet[]): Promise<(number | 
   });
 }
 
+/** Odds reais de pernas de jogadores da NBA (chave = `${jogo}|${mercado}`, mercado "Nome · 25+ pontos"). Nunca lança. */
+export async function oddsJogadoresVelvet(pernas: { jogo: string; hora: string; mercado: string }[]): Promise<Map<string, number>> {
+  const mapa = new Map<string, number>();
+  try {
+    const unicas = [...new Map(pernas.map((p) => [`${p.jogo}|${p.mercado}`, p])).values()];
+    const odds = await oddsVelvetInterno(unicas.map((p) => ({ esporte: "nba", jogo: p.jogo, hora: p.hora, mercado: p.mercado })));
+    unicas.forEach((p, i) => { const o = odds[i]; if (o) mapa.set(`${p.jogo}|${p.mercado}`, o); });
+  } catch (e) { console.error("velvet jogadores", String(e)); }
+  return mapa;
+}
+
 export const oddsVelvet = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ itens: z.array(z.object({ esporte: z.enum(["futebol", "nba"]), jogo: z.string().max(160), hora: z.string().max(40).optional(), mercado: z.string().max(160) })).max(80) }))
