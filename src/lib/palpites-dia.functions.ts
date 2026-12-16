@@ -102,14 +102,38 @@ async function pausasCerteiras(): Promise<import("./palpites-dia").PausaMercado[
   return lib.mercadosPausados(itens, tipoMercado);
 }
 
+/**
+ * Jogos já usados nas outras listas do dia (16/12/2026, pedido do usuário: o mesmo jogo aparecia em quase todas as
+ * listas e o risco ficava concentrado). Conta em quantas listas (Certeiras, Múltipla da esperança, IA do dia) cada jogo
+ * já está, sem contar a própria lista; quem já está em 2 fica de fora das novas escolhas.
+ */
+export const MAX_LISTAS_POR_JOGO = 2;
+async function jogosBloqueados(data: string, exceto: "dia4" | "mult3" | "ia-dia"): Promise<Set<string>> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const chaves = (["dia4", "mult3", "ia-dia"] as const).filter((k) => k !== exceto).map((k) => `${k}:${data}`);
+  const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", chaves);
+  const conta = new Map<string, number>();
+  for (const r of rows ?? []) {
+    const v = r.resposta as { palpites?: { pernas?: { esporte: string; fixture: number }[]; esporte?: string; fixture?: number }[]; multiplas?: { pernas: { esporte: string; fixture: number }[] }[]; alta?: { pernas: { esporte: string; fixture: number }[] } } | null;
+    const jogos = new Set<string>();
+    for (const p of v?.palpites ?? []) for (const x of p.pernas ?? (p.fixture ? [p as { esporte: string; fixture: number }] : [])) jogos.add(`${x.esporte}:${x.fixture}`);
+    for (const m of [...(v?.multiplas ?? []), ...(v?.alta ? [v.alta] : [])]) for (const x of m.pernas) jogos.add(`${x.esporte}:${x.fixture}`);
+    for (const j of jogos) conta.set(j, (conta.get(j) ?? 0) + 1);
+  }
+  return new Set([...conta].filter(([, n]) => n >= MAX_LISTAS_POR_JOGO).map(([j]) => j));
+}
+const foraDosBloqueados = <T extends { esporte: string; fixture: number }>(xs: T[], b: Set<string>) => xs.filter((x) => !b.has(`${x.esporte}:${x.fixture}`));
+
 async function montar(data: string, existentes: PalpiteDia[]): Promise<PalpiteDia[]> {
   const [lib, { tipoMercado }] = await Promise.all([import("./palpites-dia"), import("./mercados-dia")]);
-  const [cands, pausas, pin] = await Promise.all([
+  const [cands0, pausas, pin, bloq] = await Promise.all([
     candidatosDoDia(data, 60, false),
     pausasCerteiras().catch((e) => { console.error("Pausas das Certeiras", e); return []; }),
     // Pinnacle (se a chave da The Odds API estiver configurada); até 30 s, sem ela segue sem o filtro.
     Promise.race([lerValoresPinnacle(data).then((r) => r.valores), new Promise<[]>((ok) => setTimeout(() => ok([]), 30_000))]).catch(() => []),
+    jogosBloqueados(data, "dia4").catch(() => new Set<string>()),
   ]);
+  const cands = foraDosBloqueados(cands0, bloq);
   const mapaPin = new Map(pin.map((v) => [`${v.esporte}:${v.fixture}:${v.mercado}`, v.chance]));
   return lib.montarPalpitesDia(lib.filtrarCertas(cands, new Set(pausas.map((p) => p.tipo)), mapaPin, tipoMercado), existentes);
 }
@@ -796,9 +820,9 @@ export async function palpitesIADoDiaInterno(data: { data: string; gerar: boolea
       if (!apiKey) return { erro: "A IA não está configurada: falta a chave GEMINI_API_KEY (ou OPENAI_API_KEY)." };
       const { mercadoOddsAltas, lerEscolhaIA } = await import("./palpites-dia");
       const comPrazo = <T,>(p: Promise<T[]>) => Promise.race([p.catch(() => [] as T[]), new Promise<T[]>((ok) => setTimeout(() => ok([]), 25_000))]);
-      const [base, altas] = await Promise.all([comPrazo(candidatosDoDia(data.data, 55, false)), comPrazo(candidatosOddsAltas(data.data))]);
+      const [base, altas, bloq] = await Promise.all([comPrazo(candidatosDoDia(data.data, 55, false)), comPrazo(candidatosOddsAltas(data.data)), jogosBloqueados(data.data, "ia-dia").catch(() => new Set<string>())]);
       const vistos = new Set<string>();
-      const lista = [...base, ...altas.filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x))]
+      const lista = foraDosBloqueados([...base, ...altas.filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x))], bloq)
         .filter((x) => { const k = `${x.esporte}|${x.fixture}|${x.mercado}`; if (vistos.has(k)) return false; vistos.add(k); return temValor(x.ev) && x.chance >= 55 && Date.parse(x.hora) > Date.now() + 10 * 60_000; })
         .sort((a, b) => b.chance * (1 + b.ev / 100) - a.chance * (1 + a.ev / 100)).slice(0, 60);
       if (!lista.length) return { erro: "Nenhum palpite com valor (EV de 5%+) para a IA escolher agora. Tente mais perto dos jogos." };
@@ -1144,11 +1168,14 @@ export async function tresMultiplasInterno(data: { data: string }): Promise<{ mu
         ]);
         const antes = JSON.stringify(s);
         const mapaPin = new Map(pin.map((v) => [`${v.esporte}:${v.fixture}:${v.mercado}`, v.chance]));
-        const filtrados = lib.filtrarCertas(cands, new Set(pausas.map((p) => p.tipo)), mapaPin, tipoMercado);
+        const bloq = await jogosBloqueados(data.data, "mult3").catch(() => new Set<string>());
+        const filtrados = foraDosBloqueados(lib.filtrarCertas(cands, new Set(pausas.map((p) => p.tipo)), mapaPin, tipoMercado), bloq);
         const jogos = (ms: (PalpiteDia | undefined)[]) => new Set(ms.flatMap((m) => m?.pernas.map((p) => `${p.esporte}:${p.fixture}`) ?? []));
         if (s.multiplas.length < lib.QTD_TRES) s.multiplas = lib.montarTresMultiplas(filtrados, s.multiplas);
         if (!s.alta) s.alta = lib.montarMultiplaAlta(filtrados, jogos(s.multiplas)) ?? undefined;
-        const pelasOdds = lib.chancesPelasOdds(cands, mapaPin);
+        // Coberturas e espelho usam todos os mercados (são do mesmo jogo da perna); só a escolha da múltipla evita jogos bloqueados.
+        const pelasOddsTodos = lib.chancesPelasOdds(cands, mapaPin);
+        const pelasOdds = foraDosBloqueados(pelasOddsTodos, bloq);
         if (!s.altaOdds) s.altaOdds = lib.montarMultiplaAlta(pelasOdds, jogos([...s.multiplas, s.alta]), lib.REGRA_ALTA_ODDS) ?? undefined;
         if (precisaCobrir(s.alta, s.coberturas, s.coberturasEm, s.espelho)) {
           const n = lib.coberturasDaAlta(s.alta!, cands);
@@ -1157,8 +1184,8 @@ export async function tresMultiplasInterno(data: { data: string }): Promise<{ mu
           if (n.length >= (s.coberturas?.length ?? 0)) s.coberturas = n;
         }
         if (precisaCobrir(s.altaOdds, s.coberturasOdds, s.coberturasOddsEm, s.espelhoOdds)) {
-          const n = lib.coberturasDaAlta(s.altaOdds!, pelasOdds);
-          s.espelhoOdds = lib.espelhoDaAlta(s.altaOdds!, pelasOdds) ?? s.espelhoOdds;
+          const n = lib.coberturasDaAlta(s.altaOdds!, pelasOddsTodos);
+          s.espelhoOdds = lib.espelhoDaAlta(s.altaOdds!, pelasOddsTodos) ?? s.espelhoOdds;
           s.coberturasOddsEm = new Date().toISOString();
           if (n.length >= (s.coberturasOdds?.length ?? 0)) s.coberturasOdds = n;
         }
