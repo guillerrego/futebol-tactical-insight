@@ -7,6 +7,7 @@ import { emLotes } from "@/lib/fonte-futebol";
 import { melhoresDestaquesNBA, MINUTOS_DESTAQUE_NBA, type DestaqueNBA } from "@/lib/nba-destaques";
 import { oddMinimaNBA } from "@/lib/nba-valor";
 import { useCalibracao } from "@/lib/use-calibracao";
+import { SeloVelvetJogador, useOddsVelvet } from "@/components/OddVelvet";
 import type { JogoNBA } from "@/lib/nba";
 
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
@@ -21,6 +22,7 @@ export function DestaquesNBA({ jogos }: { jogos: JogoNBA[] }) {
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const [erro, setErro] = useState("");
   const cal = useCalibracao();
+  const velvet = useOddsVelvet((lista ?? []).map((d) => ({ esporte: "nba", jogo: d.jogo.nome, hora: d.jogo.hora, mercado: `${d.jogador} · ${d.nome}` })));
   const abertos = jogos.filter((j) => j.casa.id && j.fora.id && !j.encerrado && j.casa.placar === undefined && Date.parse(j.hora) > Date.now());
 
   async function calcular() {
@@ -56,7 +58,7 @@ export function DestaquesNBA({ jogos }: { jogos: JogoNBA[] }) {
               <span className="ml-1">· média {num(d.notas.media5)} × temporada {num(d.notas.temporada)}{d.notas.tendencia === "alta" ? " 📈 em alta" : d.notas.tendencia === "baixa" ? " 📉 em baixa" : ""}</span></p>}
           </div>
           <span className="flex items-center gap-2">
-            <span className="flex flex-col items-end"><Prob prob={d.prob} /><span className="text-[11px] text-muted-foreground">vale com odd ≥ {oddMinimaNBA(cal.corrigir("nbaJogadores", d.prob)).toFixed(2).replace(".", ",")}</span>{cal.corrigir("nbaJogadores", d.prob) < d.prob - 0.9 && <span className="text-[11px] text-amber-200">real ~{Math.round(cal.corrigir("nbaJogadores", d.prob))}%</span>}</span>
+            <span className="flex flex-col items-end"><Prob prob={d.prob} /><span className="text-[11px] text-muted-foreground">vale com odd ≥ {oddMinimaNBA(cal.corrigir("nbaJogadores", d.prob)).toFixed(2).replace(".", ",")}</span>{cal.corrigir("nbaJogadores", d.prob) < d.prob - 0.9 && <span className="text-[11px] text-amber-200">real ~{Math.round(cal.corrigir("nbaJogadores", d.prob))}%</span>}<SeloVelvetJogador chance={cal.corrigir("nbaJogadores", d.prob)} velvet={velvet({ esporte: "nba", jogo: d.jogo.nome, mercado: `${d.jogador} · ${d.nome}` })} /></span>
             <BotaoCupom sel={{ fixture_id: Number(d.jogo.id), jogo: d.jogo.nome, mercado: `${d.jogador} · ${d.nome}`, probabilidade: d.prob }} />
           </span>
         </li>)}</ol>)}

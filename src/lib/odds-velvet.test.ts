@@ -15,6 +15,9 @@ const nba: EventoVelvet = { id: 2, startDate: "2026-12-17T00:00:00Z", competitor
   { name: "Vencedor (incluindo Prorrogação)", odds: [{ label: "1", price: 1.15 }, { label: "2", price: 4.3 }] },
   { name: "Total  (incluindo Prorrogação)", odds: [{ label: "Mais de 218,5", price: 1.86 }, { label: "Menos de 218,5", price: 1.86 }] },
   { name: "1 Pontos Totais (incluindo Prorrogação)", odds: [{ label: "Mais de 112,5", price: 1.64 }] },
+  { name: "Pontos (incluindo Prorrogação)", odds: [{ label: "Jayson Tatum — Jayson Tatum (BOS) mais 24,5", price: 1.5 }, { label: "Jayson Tatum — Jayson Tatum (BOS) mais 29,5", price: 2.4 }] },
+  { name: "Pts-Reb-Ast (incluindo Prorrogação)", odds: [{ label: "Jayson Tatum — Jayson Tatum (BOS) mais 39,5", price: 1.7 }] },
+  { name: "Rebotes Mais de/Menos de (incluindo Prorrogação)", odds: [{ label: "Nikola Vučević — Nikola Vučević (BOS) mais 9,5", price: 1.8 }, { label: "Nikola Vučević — Nikola Vučević (BOS) menos 9,5", price: 1.9 }] },
   { name: "Handicap (incluindo Prorrogação)", odds: [{ label: "1 (-8,5)", price: 1.57 }, { label: "2 (+8,5)", price: 2.3 }] },
 ] };
 
@@ -43,6 +46,14 @@ describe("Velvet", () => {
   it("NBA com minúsculas como nas listas", () => {
     expect(oddVelvet(nba, "nba", "Boston Celtics", "Washington Wizards", "Washington Wizards: mais de 112.5 pontos")).toBeUndefined();
     expect(oddVelvet(nba, "nba", "Boston Celtics", "Washington Wizards", "Boston Celtics: mais de 112.5 pontos")).toBe(1.64);
+  });
+  it("jogadores", () => {
+    const o = (m: string) => oddVelvet(nba, "nba", "Boston Celtics", "Washington Wizards", m);
+    expect(o("Jayson Tatum · 25+ pontos")).toBe(1.5);
+    expect(o("Jayson Tatum: 30+ pontos")).toBe(2.4);
+    expect(o("Jayson Tatum · 40+ pontos + rebotes + assistências")).toBe(1.7);
+    expect(o("Nikola Vucevic · 10+ rebotes")).toBe(1.8);
+    expect(o("Jayson Tatum · 27+ pontos")).toBeUndefined();
   });
   it("acha o jogo pelo nome e hora", () => {
     expect(acharJogoVelvet([fut, nba], "SSC Napoli", "Fiorentina", "2026-12-17T20:00:00Z")?.id).toBe(1);

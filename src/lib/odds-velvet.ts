@@ -54,6 +54,8 @@ export function oddVelvet(e: EventoVelvet, esporte: "futebol" | "nba", casa: str
     return undefined;
   };
   const vNome = n.competitors[0]!.name, fNome = n.competitors[1]!.name;
+  const jog = oddJogadorVelvet(e, mercado);
+  if (jog !== null) return jog;
   let r = mercado.trim().match(/^(?:total do jogo:\s*)?(Mais|Menos) de (\d+(?:\.\d+)?) pontos$/i);
   if (r) return achar((x) => x.startsWith("Total (incluindo"), `${cap(r![1]!)} de ${virg(r![2]!)}`);
   r = mercado.trim().match(/^(.+?):\s*(Mais|Menos) de (\d+(?:\.\d+)?) pontos$/i);
@@ -81,4 +83,51 @@ export function acharJogoVelvet(lista: EventoVelvet[], casa: string, fora: strin
   if (!notas.length) return null;
   if (notas[1] && notas[1].c + notas[1].f === notas[0]!.c + notas[0]!.f) return null;
   return notas[0]!.e;
+}
+
+/** Estatística do app → nome do mercado em escada ("N+") da Velvet e do mercado Mais de/Menos de. */
+const ESTAT_VELVET: [RegExp, string, RegExp][] = [
+  [/^pontos \+ rebotes \+ assist[eê]ncias$/i, "Pts-Reb-Ast (incluindo", /^Pontos ?- ?Rebotes ?- ?Assist[eê]ncias Mais de\/Menos de/i],
+  [/^pontos \+ rebotes$/i, "Pts-Reb (incluindo", /^Pontos-Rebotes Mais de\/Menos de/i],
+  [/^pontos \+ assist[eê]ncias$/i, "Pts-Ast (incluindo", /^Pontos-Assist[eê]ncias Mais de\/Menos de/i],
+  [/^rebotes \+ assist[eê]ncias$/i, "Reb.-Ast (incluindo", /^Rebotes-Assist[eê]ncias Mais de\/Menos de/i],
+  [/^pontos$/i, "Pontos (incluindo", /^Pontos Mais de\/Menos de/i],
+  [/^rebotes$/i, "Rebotes (incluindo", /^Rebotes Mais de\/Menos de/i],
+  [/^assist[eê]ncias$/i, "Assistências (incluindo", /^Assist[eê]ncias Mais de\/Menos de/i],
+  [/^cestas de 3$/i, "3pt conseguidos (incluindo", /^3pt conseguidos Mais de\/Menos de/i],
+];
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+/** Mesmo jogador: nome igual sem acentos/pontuação, ou mesmo sobrenome e mesma inicial. */
+export function mesmoJogador(a: string, b: string) {
+  const x = semAcento(a), y = semAcento(b);
+  if (x === y) return true;
+  const px = x.split(" "), py = y.split(" ");
+  const sx = px.filter((w) => !/^(jr|sr|ii|iii|iv)$/.test(w)), sy = py.filter((w) => !/^(jr|sr|ii|iii|iv)$/.test(w));
+  return sx.length > 1 && sy.length > 1 && sx[sx.length - 1] === sy[sy.length - 1] && sx[0]![0] === sy[0]![0];
+}
+
+/**
+ * Odd de mercado de jogador ("Nome · 25+ pontos" ou "Nome: 25+ pontos"). Rótulos da Velvet (16/12/2026):
+ * "Shai Gilgeous-Alexander — Shai Gilgeous-Alexander (OKC) mais 24,5" (= 25 ou mais). Procura primeiro a escada,
+ * depois o mercado Mais de/Menos de na mesma linha. null = não é mercado de jogador; undefined = não achou.
+ */
+export function oddJogadorVelvet(e: EventoVelvet, mercado: string): number | undefined | null {
+  const r = mercado.trim().match(/^(.+?)\s*[·:]\s*(\d+)\+\s*(.+)$/);
+  if (!r) return null;
+  const linha = `${Number(r[2]) - 1},5`;
+  const tipo = ESTAT_VELVET.find(([re]) => re.test(r[3]!.trim()));
+  if (!tipo) return undefined;
+  const [, escada, maisMenos] = tipo;
+  for (const teste of [(nome: string) => nome.startsWith(escada), (nome: string) => maisMenos.test(nome)]) {
+    for (const m of e.markets ?? []) {
+      const nome = m.name.replace(/\s+/g, " ").trim();
+      if (!teste(nome) || /quarto|tempo|parte/i.test(nome)) continue;
+      for (const o of m.odds ?? []) {
+        if (!o.price || o.price <= 1 || (o.status ?? 0) !== 0) continue;
+        const l = o.label.match(/^(.+?) — .+? mais (\d+,\d)$/i);
+        if (l && l[2] === linha && mesmoJogador(l[1]!, r[1]!)) return o.price;
+      }
+    }
+  }
+  return undefined;
 }

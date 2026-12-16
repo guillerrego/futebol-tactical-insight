@@ -37,6 +37,12 @@ export const Route = createFileRoute("/api/public/jobs/testar-velvet")({
         const falha = await authenticateCronRequest(request);
         if (falha) return falha;
         const evento = new URL(request.url).searchParams.get("evento") ?? "18487371";
+        const corpo = await request.json().catch(() => ({})) as { itens?: { esporte: "futebol" | "nba"; jogo: string; hora?: string; mercado: string }[] };
+        if (corpo.itens?.length) {
+          const { oddsVelvetInterno } = await import("@/lib/odds-velvet.functions");
+          const odds = await oddsVelvetInterno(corpo.itens.slice(0, 40));
+          return Response.json({ itens: corpo.itens.slice(0, 40).map((i, n) => `${i.mercado} | velvet ${odds[n] ?? "-"}`) });
+        }
         const data = new URL(request.url).searchParams.get("data");
         if (data) {
           // Confere a comparação com os palpites guardados do dia (Certeiras + Múltipla da esperança + IA do dia).
