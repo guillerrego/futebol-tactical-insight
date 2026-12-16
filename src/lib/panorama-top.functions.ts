@@ -36,7 +36,9 @@ export async function guardarTop8(admin: Awaited<typeof import("@/integrations/s
 export const top8Panoramas = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), gerar: z.boolean(), esporte: z.enum(["futebol", "nba"]).default("futebol") }))
-  .handler(async ({ data }): Promise<Top | { nenhum: true } | { erro: string }> => {
+  .handler(({ data }) => top8PanoramasInterno(data));
+/** Corpo de `top8Panoramas`, também chamado pelas tarefas automáticas (16/12/2026). */
+export async function top8PanoramasInterno(data: { data: string; gerar: boolean; esporte: "futebol" | "nba" }): Promise<Top | { nenhum: true } | { erro: string }> {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       // Um Top 8 por esporte (pedido do usuário em 14/12/2026: NBA listada separada do futebol).
@@ -102,4 +104,4 @@ export const top8Panoramas = createServerFn({ method: "POST" })
       console.error("8 mais favoráveis", e);
       return { erro: "Não foi possível escolher agora." };
     }
-  });
+}

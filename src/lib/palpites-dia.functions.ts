@@ -18,7 +18,9 @@ const hojeBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "Americ
 export const palpitesDoDia = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
-  .handler(async ({ data }): Promise<{ palpites: PalpiteDiaConferido[]; geradoEm: string | null; aviso?: string; pausados?: import("./palpites-dia").PausaMercado[] }> => {
+  .handler(({ data }) => palpitesDoDiaInterno(data));
+/** Corpo de `palpitesDoDia`, também chamado pelas tarefas automáticas (16/12/2026). */
+export async function palpitesDoDiaInterno(data: { data: string }): Promise<{ palpites: PalpiteDiaConferido[]; geradoEm: string | null; aviso?: string; pausados?: import("./palpites-dia").PausaMercado[] }> {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const chave = `dia4:${data.data}`;
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
@@ -44,7 +46,7 @@ export const palpitesDoDia = createServerFn({ method: "GET" })
     if (data.data >= hojeBRT()) palpites = await completarEvento99(palpites).catch(() => palpites);
     const pausados = data.data >= hojeBRT() ? await pausasCerteiras().catch(() => []) : [];
     return { palpites: await conferir(palpites, supabaseAdmin), geradoEm, ...(aviso ? { aviso } : {}), ...(pausados.length ? { pausados } : {}) };
-  });
+}
 
 /**
  * Histórico dos "4 do dia": todos os dias guardados, conferidos, do mais recente para o mais antigo (até 120 dias).
@@ -773,7 +775,9 @@ type DiaIA = { palpites: PalpiteIADia[]; resumo: string; geradoEm: string };
 export const palpitesIADoDia = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), gerar: z.boolean() }))
-  .handler(async ({ data }): Promise<{ dia: (Omit<DiaIA, "palpites"> & { palpites: (PalpiteIADia & { resultado: ResultadoDia })[] }) | null } | { erro: string }> => {
+  .handler(({ data }) => palpitesIADoDiaInterno(data));
+/** Corpo de `palpitesIADoDia`, também chamado pelas tarefas automáticas (16/12/2026). */
+export async function palpitesIADoDiaInterno(data: { data: string; gerar: boolean }): Promise<{ dia: (Omit<DiaIA, "palpites"> & { palpites: (PalpiteIADia & { resultado: ResultadoDia })[] }) | null } | { erro: string }> {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const chave = `ia-dia:${data.data}`;
@@ -827,7 +831,7 @@ export const palpitesIADoDia = createServerFn({ method: "POST" })
       console.error("Palpites IA do dia", e);
       return { erro: "Não foi possível gerar os palpites da IA agora." };
     }
-  });
+}
 
 /** Histórico dos palpites da IA do dia, conferido (até 120 dias, 5 minutos de cache), para o painel. */
 export async function carregarHistoricoIADia(): Promise<{ palpites: (PalpiteIADia & { resultado: ResultadoDia })[] }> {
@@ -856,7 +860,9 @@ export async function carregarHistoricoIADia(): Promise<{ palpites: (PalpiteIADi
 export const melhoresMercadosDia = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
-  .handler(async ({ data }) => {
+  .handler(({ data }) => melhoresMercadosDiaInterno(data));
+/** Corpo de `melhoresMercadosDia`, também chamado pelas tarefas automáticas (16/12/2026). */
+export async function melhoresMercadosDiaInterno(data: { data: string }) {
     const [{ mercadoOddsAltas }, { rankingMercados }] = await Promise.all([import("./palpites-dia"), import("./mercados-dia")]);
     const [normais, altas] = await Promise.all([baseFutebol3a5(data.data).catch(() => []), candidatosOddsAltas(data.data).catch(() => [])]);
     const todos = [...normais.filter((x) => x.esporte === "futebol"), ...altas.filter((x) => x.esporte === "futebol" && mercadoOddsAltas(x))];
@@ -865,7 +871,7 @@ export const melhoresMercadosDia = createServerFn({ method: "POST" })
     await salvarMelhoresMercados(data.data, completo.flatMap((l) => l.bons.map((x) => ({ ...x, tipo: l.tipo })))).catch((e) => console.error("salvar melhores mercados", e));
     const ranking = completo.map((l) => ({ ...l, bons: l.bons.slice(0, 5), totalBons: l.bons.length }));
     return { ranking, jogos: new Set(todos.map((x) => x.fixture)).size, lidoEm: new Date().toISOString() };
-  });
+}
 
 export type ItemMelhoresMercados = import("./palpites-dia").CandidatoDia & { tipo: import("./mercados-dia").TipoMercado };
 
@@ -1113,9 +1119,11 @@ export type Travas = { alta?: Trava; altaOdds?: Trava; espelho?: Trava; espelhoO
 export const tresMultiplas = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
-  .handler(async ({ data }): Promise<{ multiplas: PalpiteDiaConferido[]; alta: PalpiteDiaConferido | null; coberturas: CoberturaAlta[]; avisoAlta?: string;
+  .handler(({ data }) => tresMultiplasInterno(data));
+/** Corpo de `tresMultiplas`, também chamado pelas tarefas automáticas (16/12/2026). */
+export async function tresMultiplasInterno(data: { data: string }): Promise<{ multiplas: PalpiteDiaConferido[]; alta: PalpiteDiaConferido | null; coberturas: CoberturaAlta[]; avisoAlta?: string;
     altaOdds: PalpiteDiaConferido | null; coberturasOdds: CoberturaAlta[]; avisoAltaOdds?: string; espelho: EspelhoConferido | null; espelhoOdds: EspelhoConferido | null;
-    travas: Travas; geradoEm: string | null; aviso?: string }> => {
+    travas: Travas; geradoEm: string | null; aviso?: string }> {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const lib = await import("./palpites-dia");
     const chave = `mult3:${data.data}`;
@@ -1203,7 +1211,7 @@ export const tresMultiplas = createServerFn({ method: "GET" })
     return { multiplas: await conferir(multiplas, supabaseAdmin), alta: altaC, coberturas: alta ? coberturas : [], altaOdds: altaOddsC, coberturasOdds: altaOdds ? coberturasOdds : [],
       espelho: espelhoC, espelhoOdds: espelhoOddsC, travas,
       geradoEm: s.geradoEm || null, ...(aviso ? { aviso } : {}), ...(avisoAlta ? { avisoAlta } : {}), ...(avisoAltaOdds ? { avisoAltaOdds } : {}) };
-  });
+}
 
 /** Histórico das 3 múltiplas (até 120 dias, 5 minutos de cache), usado pela aba e pelo painel de desempenho. */
 type DiaTres = { data: string; multiplas: PalpiteDiaConferido[]; alta?: PalpiteDiaConferido; altaOdds?: PalpiteDiaConferido };
