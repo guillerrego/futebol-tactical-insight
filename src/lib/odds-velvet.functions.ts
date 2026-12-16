@@ -10,7 +10,12 @@ const CABECALHOS = { Accept: "application/json", "User-Agent": "Mozilla/5.0 (Win
 
 async function ler<T>(caminho: string): Promise<T | null> {
   try {
-    const r = await fetch(`${API}${caminho}`, { headers: CABECALHOS, signal: AbortSignal.timeout(12_000) });
+    let r = await fetch(`${API}${caminho}`, { headers: CABECALHOS, signal: AbortSignal.timeout(12_000) });
+    // A Velvet devolve 503 de vez em quando (16/12/2026); duas novas tentativas com pausa curta.
+    for (let k = 0; k < 2 && (r.status === 503 || r.status === 502 || r.status === 429); k++) {
+      await new Promise((ok) => setTimeout(ok, 700 * (k + 1)));
+      r = await fetch(`${API}${caminho}`, { headers: CABECALHOS, signal: AbortSignal.timeout(12_000) });
+    }
     if (!r.ok) { console.error(`velvet [${r.status}] ${caminho}`); return null; }
     return ((await r.json()) as { data: T }).data;
   } catch (e) { console.error(`velvet ${caminho}: ${String(e)}`); return null; }
@@ -38,6 +43,7 @@ async function detalheVelvet(id: number): Promise<EventoVelvet | null> {
   if (c && Date.now() - c.em < PRAZO) return c.e;
   const d = await ler<{ event: EventoVelvet }>(`/events/${id}`);
   const e = d?.event ?? null;
+  if (!e) return c?.e ?? null; // falha não fica guardada: tenta de novo na próxima vez
   if (detalhes.size > 400) detalhes.clear();
   detalhes.set(id, { em: Date.now(), e });
   return e;
