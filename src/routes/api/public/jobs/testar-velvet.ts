@@ -37,6 +37,19 @@ export const Route = createFileRoute("/api/public/jobs/testar-velvet")({
         const falha = await authenticateCronRequest(request);
         if (falha) return falha;
         const evento = new URL(request.url).searchParams.get("evento") ?? "18487371";
+        const data = new URL(request.url).searchParams.get("data");
+        if (data) {
+          // Confere a comparação com os palpites guardados do dia (Certeiras + Múltipla da esperança + IA do dia).
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: linhas } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", [`dia4:${data}`, `mult3:${data}`, `ia-dia:${data}`]);
+          const pernas: { esporte: "futebol" | "nba"; jogo: string; hora: string; mercado: string; odd: number }[] = [];
+          const juntar = (v: unknown) => { if (Array.isArray(v)) v.forEach(juntar); else if (v && typeof v === "object") { const o = v as Record<string, unknown>; if (typeof o["mercado"] === "string" && typeof o["jogo"] === "string" && typeof o["odd"] === "number" && (o["esporte"] === "futebol" || o["esporte"] === "nba")) pernas.push({ esporte: o["esporte"], jogo: o["jogo"], hora: String(o["hora"] ?? ""), mercado: o["mercado"], odd: o["odd"] }); else Object.values(o).forEach(juntar); } };
+          for (const l of linhas ?? []) juntar(l.resposta);
+          const unicas = [...new Map(pernas.map((p) => [`${p.jogo}|${p.mercado}`, p])).values()].filter((p) => Date.parse(p.hora) > Date.now()).slice(0, 60);
+          const { oddsVelvetInterno } = await import("@/lib/odds-velvet.functions");
+          const odds = await oddsVelvetInterno(unicas);
+          return Response.json({ total: unicas.length, achadas: odds.filter(Boolean).length, itens: unicas.map((p, i) => `${p.esporte} | ${p.jogo} | ${p.mercado} | 99play ${p.odd} | velvet ${odds[i] ?? "-"}`) });
+        }
         const resultados = [await tentar("/events/upcoming"), await tentar(`/events/${encodeURIComponent(evento)}`)];
         return Response.json({ ok: resultados.every((r) => r.status === 200), resultados });
       },
