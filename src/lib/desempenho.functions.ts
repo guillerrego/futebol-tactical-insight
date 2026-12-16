@@ -19,6 +19,11 @@ export const painelDesempenho = createServerFn({ method: "GET" })
     const { oddEstimadaNBA } = await import("./nba-multipla");
     const res = (r: string | null | undefined): boolean | null => (r === "ganhou" ? true : r === "perdeu" ? false : null);
     const falhou = (secao: string, esporte: "futebol" | "nba" | "ambos") => (e: unknown) => { console.error("Painel", secao, e); return [semHistorico(secao, esporte, "Não foi possível ler o histórico agora.")]; };
+    // Cada seção tem 20 s; se passar, aparece "ainda conferindo" e o painel guarda só por 1 minuto (o agendador
+    // `aquecer-estatisticas` deixa os históricos prontos, então na próxima abertura eles vêm do cache).
+    let parcial = false;
+    const comPrazo = <T,>(p: Promise<T>, secao: string, esporte: "futebol" | "nba" | "ambos"): Promise<T | LinhaDesempenho[]> =>
+      Promise.race([p, new Promise<LinhaDesempenho[]>((ok) => setTimeout(() => { parcial = true; ok([semHistorico(secao, esporte, "Ainda conferindo o histórico: abra de novo em 1 minuto.")]); }, 20_000))]);
 
     const tarefas: Promise<LinhaDesempenho[]>[] = [
       // Futebol: lista EV+ (palpites guardados antes do jogo, com a odd da 99play).
@@ -109,12 +114,14 @@ export const painelDesempenho = createServerFn({ method: "GET" })
         linhaDesempenho("🚀 Múltipla odd 7,5+ (3 jogos)", "ambos", h.dias.flatMap((d) => d.alta ? [d.alta] : []).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd }))),
         linhaDesempenho("📈 Múltipla odd 7,5+ só pelas odds", "ambos", h.dias.flatMap((d) => d.altaOdds ? [d.altaOdds] : []).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd })))];
     })().catch(falhou("💰 Múltipla da esperança (3 de odd 1,75+)", "ambos")));
-    const linhas = (await Promise.all(tarefas)).flat();
+    const nomes = ["Lista EV+ (futebol)", "Certeiras do dia", "Palpites que se repetem", "NBA · totais", "NBA · jogadores", "NBA · Múltipla combinada", "Valor pela Pinnacle", "NBA · Calculadora", "Palpites da IA do dia", "Melhores mercados do dia (futebol)", "Panorama da partida (IA)", "Panorama da partida (IA) · NBA", "As 8 mais favoráveis dos panoramas", "💰 Múltipla da esperança"];
+    const linhas = (await Promise.all(tarefas.map((t, i) => comPrazo(t, nomes[i] ?? "Seção", "ambos")))).flat() as LinhaDesempenho[];
     linhas.push(
       semHistorico("Múltipla odd 3 a 5", "futebol", "Não guarda histórico."),
       semHistorico("NBA · Cruzamento dos jogadores", "nba", "Não guarda histórico."),
     );
     const out = { linhas: ordenarDesempenho(linhas), geradoEm: new Date().toISOString() };
-    await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
+    // Parcial: grava com data antiga para valer só ~1 minuto (o cache dura 10).
+    await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date(Date.now() - (parcial ? 9 * 60_000 : 0)).toISOString() });
     return out;
   });
