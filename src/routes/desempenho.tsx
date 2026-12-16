@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { painelDesempenho } from "@/lib/desempenho.functions";
+import { comparacao1x2Futebol } from "@/lib/modelo-futebol.functions";
 import { AMOSTRA_MINIMA_DESEMPENHO, type LinhaDesempenho } from "@/lib/desempenho";
 
 export const Route = createFileRoute("/desempenho")({
@@ -21,6 +22,32 @@ const SELO: Record<LinhaDesempenho["veredito"], { texto: string; cls: string }> 
   "sem-historico": { texto: "Sem histórico", cls: "bg-muted text-muted-foreground" },
 };
 
+/** ⚽ 1x2: conta que aprende × fonte (API-Football) nos jogos que já terminaram (16/12/2026). */
+function Comparacao1x2() {
+  const q = useQuery({ queryKey: ["fut-1x2-comparacao"], queryFn: () => comparacao1x2Futebol(), staleTime: 10 * 60_000 });
+  const c = q.data;
+  if (!c) return null;
+  const n3 = (x: number | null) => (x === null ? "—" : String(x).replace(".", ","));
+  const melhor = c.modeloNosComFonte.brier !== null && c.fonte.brier !== null ? (c.modeloNosComFonte.brier < c.fonte.brier ? "modelo" : c.modeloNosComFonte.brier > c.fonte.brier ? "fonte" : "empate") : null;
+  return <section className="rounded-xl border border-border bg-card p-4 text-sm">
+    <h2 className="font-semibold text-foreground">⚽ Resultado (1x2): conta que aprende × fonte</h2>
+    <p className="text-xs text-muted-foreground">Desde 16/12/2026 o 1x2 do app vem da conta que aprende com os resultados guardados; a previsão da API-Football continua guardada para comparar. Erro = Brier (menor é melhor; chutar a média da liga dá ~0,66).</p>
+    {!c.jogos ? <p className="mt-2 text-muted-foreground">Ainda nenhum jogo terminado com a conta nova. Os primeiros entram hoje.</p> : <>
+      <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm">
+        <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3"></th><th className="pr-3 text-right">Erro</th><th className="pr-3 text-right">Favorito acertou</th><th className="text-right">Empate previsto</th></tr></thead>
+        <tbody className="text-foreground">
+          <tr className="border-t border-border"><td className="py-1.5 pr-3">Conta que aprende (todos, {c.jogos} jogos)</td><td className="pr-3 text-right">{n3(c.modelo.brier)}</td><td className="pr-3 text-right">{pct(c.modelo.acertoFavorito)}</td><td className="text-right">{pct(c.modelo.empatePrevisto)}</td></tr>
+          {c.comFonte > 0 && <>
+            <tr className="border-t border-border"><td className="py-1.5 pr-3">Conta que aprende ({c.comFonte} jogos com previsão da fonte)</td><td className={`pr-3 text-right ${melhor === "modelo" ? "font-semibold text-primary" : ""}`}>{n3(c.modeloNosComFonte.brier)}</td><td className="pr-3 text-right">{pct(c.modeloNosComFonte.acertoFavorito)}</td><td className="text-right">{pct(c.modeloNosComFonte.empatePrevisto)}</td></tr>
+            <tr className="border-t border-border"><td className="py-1.5 pr-3">Fonte (API-Football), mesmos jogos</td><td className={`pr-3 text-right ${melhor === "fonte" ? "font-semibold text-primary" : ""}`}>{n3(c.fonte.brier)}</td><td className="pr-3 text-right">{pct(c.fonte.acertoFavorito)}</td><td className="text-right">{pct(c.fonte.empatePrevisto)}</td></tr>
+          </>}
+        </tbody>
+      </table></div>
+      <p className="mt-2 text-xs text-muted-foreground">Empate real nesses jogos: {pct(c.empateReal)}. {c.jogos < 100 ? `Com ${c.jogos} jogos ainda pode ser sorte; a comparação fica confiável a partir de uns 100.` : ""}</p>
+    </>}
+  </section>;
+}
+
 function Conteudo() {
   const ler = useServerFn(painelDesempenho);
   const q = useQuery({ queryKey: ["painel-desempenho"], queryFn: () => ler(), staleTime: 5 * 60_000, refetchInterval: 10 * 60_000 });
@@ -36,6 +63,7 @@ function Conteudo() {
       <p className="mt-1 text-foreground"><strong className="text-primary">Focar:</strong> {foco.length ? foco.map((l) => l.secao).join(" · ") : `nenhuma seção ainda tem ${AMOSTRA_MINIMA_DESEMPENHO}+ palpites com lucro.`}</p>
       <p className="mt-1 text-foreground"><strong className="text-destructive">Evitar:</strong> {evitar.length ? evitar.map((l) => l.secao).join(" · ") : "nenhuma seção com prejuízo e amostra suficiente."}</p>
     </section>
+    <Comparacao1x2 />
     <section className="rounded-xl border border-border bg-card p-4">
       <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm">
         <thead className="text-xs text-muted-foreground"><tr><th className="py-1 pr-3">Seção</th><th className="pr-3 text-right">Conferidos</th><th className="pr-3 text-right">Acerto</th><th className="pr-3 text-right">Prometido</th><th className="pr-3 text-right">Lucro</th><th className="pr-3 text-right">ROI</th><th className="text-right"></th></tr></thead>

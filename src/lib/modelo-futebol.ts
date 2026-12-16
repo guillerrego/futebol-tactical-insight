@@ -129,3 +129,27 @@ export function preverFutebol(m: ModeloFutebol, jogos: JogoFut[], casa: number, 
   const lc = lambda(m.pesosC, x.xc), lf = lambda(m.pesosF, x.xf);
   return { lc: Math.round(lc * 100) / 100, lf: Math.round(lf * 100) / 100, ...resultadoPorGols(lc, lf), jogosCasa: hc.length, jogosFora: hf.length };
 }
+
+/**
+ * 1x2 da conta que aprende × da fonte (API-Football) nos jogos que já terminaram (16/12/2026). Erro (Brier: soma dos
+ * quadrados da diferença entre a chance dada e o que aconteceu; menor é melhor) e quantas vezes o mais provável de
+ * cada um aconteceu. A fonte só entra nos jogos em que ela deu previsão (há copas em que vem 0/0/0).
+ */
+export type JogoComparado = { jogo: string; data: string; placar: string; modelo: { casa: number; empate: number; fora: number }; fonte: { casa: number; empate: number; fora: number } };
+export function compararResultados(jogos: JogoComparado[]) {
+  const res = (p: string) => { const [a, b] = p.split(" × ").map(Number); return a! > b! ? 0 : a === b ? 1 : 2; };
+  const norm = (x: { casa: number; empate: number; fora: number }) => { const s = x.casa + x.empate + x.fora; return s > 0 ? [x.casa / s, x.empate / s, x.fora / s] : null; };
+  const brier = (p: number[], r: number) => p.reduce((s, v, i) => s + (v - (i === r ? 1 : 0)) ** 2, 0);
+  const maior = (p: number[]) => p.indexOf(Math.max(...p));
+  const r3 = (n: number) => Math.round(n * 1000) / 1000, r1 = (n: number) => Math.round(n * 10) / 10;
+  const todos = jogos.filter((j) => /^\d+ × \d+$/.test(j.placar) && norm(j.modelo));
+  const comFonte = todos.filter((j) => norm(j.fonte));
+  const media = (v: number[]) => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : null);
+  const m = (lista: JogoComparado[], qual: "modelo" | "fonte") => {
+    const xs = lista.map((j) => ({ p: norm(j[qual])!, r: res(j.placar) }));
+    return { brier: xs.length ? r3(media(xs.map((x) => brier(x.p, x.r)))!) : null, acertoFavorito: xs.length ? r1(xs.filter((x) => maior(x.p) === x.r).length / xs.length * 100) : null,
+      empatePrevisto: xs.length ? r1(media(xs.map((x) => x.p[1]! * 100))!) : null };
+  };
+  return { jogos: todos.length, empateReal: todos.length ? r1(todos.filter((j) => res(j.placar) === 1).length / todos.length * 100) : null,
+    modelo: m(todos, "modelo"), comFonte: comFonte.length, modeloNosComFonte: m(comFonte, "modelo"), fonte: m(comFonte, "fonte") };
+}

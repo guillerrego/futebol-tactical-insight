@@ -12,7 +12,7 @@ export const painelDesempenho = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<{ linhas: LinhaDesempenho[]; geradoEm: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const CHAVE = "painel-desempenho-v6";
+    const CHAVE = "painel-desempenho-v7";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
     if (c && Date.now() - Date.parse(c.atualizado_em) < 10 * 60_000) return c.resposta as unknown as { linhas: LinhaDesempenho[]; geradoEm: string };
     const { linhaDesempenho, semHistorico, ordenarDesempenho } = await import("./desempenho");
@@ -113,7 +113,9 @@ export const painelDesempenho = createServerFn({ method: "GET" })
       const h = await carregarHistoricoTres();
       return [linhaDesempenho("💰 Múltipla da esperança (3 de odd 1,75+)", "ambos", h.dias.flatMap((d) => d.multiplas).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd }))),
         linhaDesempenho("🚀 Múltipla odd 7,5+ (3 jogos)", "ambos", h.dias.flatMap((d) => d.alta ? [d.alta] : []).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd }))),
-        linhaDesempenho("📈 Múltipla odd 7,5+ só pelas odds", "ambos", h.dias.flatMap((d) => d.altaOdds ? [d.altaOdds] : []).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd })))];
+        linhaDesempenho("📈 Múltipla odd 7,5+ só pelas odds", "ambos", h.dias.flatMap((d) => d.altaOdds ? [d.altaOdds] : []).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd }))),
+        // Cobertura (16/12/2026): principal e espelho como duas apostas de 1 unidade no mesmo dia.
+        linhaDesempenho("🪞 7,5+ com espelho (as duas apostas)", "ambos", h.dias.flatMap((d) => d.alta && d.espelho ? [d.alta, d.espelho] : []).map((m) => ({ prob: m.chance, ok: res(m.resultado), odd: m.odd })))];
     })().catch(falhou("💰 Múltipla da esperança (3 de odd 1,75+)", "ambos")));
     const nomes = ["Lista EV+ (futebol)", "Certeiras do dia", "Palpites que se repetem", "NBA · totais", "NBA · jogadores", "NBA · Múltipla combinada", "Valor pela Pinnacle", "NBA · Calculadora", "Palpites da IA do dia", "Melhores mercados do dia (futebol)", "Panorama da partida (IA)", "Panorama da partida (IA) · NBA", "As 8 mais favoráveis dos panoramas", "💰 Múltipla da esperança"];
     const linhas = (await Promise.all(tarefas.map((t, i) => comPrazo(t, nomes[i] ?? "Seção", "ambos")))).flat() as LinhaDesempenho[];

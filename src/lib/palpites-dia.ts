@@ -881,3 +881,21 @@ export function contrarioDaPerna(perna: CandidatoDia, cands: CandidatoDia[]): Ca
   ops.sort((a, b) => Number(a.ww) - Number(b.ww) || b.c.odd - a.c.odd);
   return ops[0]?.c ?? null;
 }
+
+/**
+ * Cobertura com espelho medida nos dias já fechados (16/12/2026): só a principal (1 unidade) × principal + espelho
+ * (1 unidade em cada, "mesmo valor") e × espelho que empata o dia (principal ÷ (odd − 1)). Só dias em que as duas
+ * foram conferidas.
+ */
+export function resumoEspelho(dias: { principal?: { odd: number; resultado: "ganhou" | "perdeu" | "anulada" | null } | undefined; espelho?: { odd: number; resultado: "ganhou" | "perdeu" | "anulada" | null } | undefined }[]) {
+  const ok = (r: string | null | undefined) => r === "ganhou" || r === "perdeu";
+  const xs = dias.filter((d) => d.principal && d.espelho && ok(d.principal.resultado) && ok(d.espelho.resultado));
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const ret = (m: { odd: number; resultado: string | null }, v: number) => (m.resultado === "ganhou" ? v * m.odd : 0);
+  const sem = xs.map((d) => ret(d.principal!, 1) - 1);
+  const igual = xs.map((d) => ret(d.principal!, 1) + ret(d.espelho!, 1) - 2);
+  const empata = xs.map((d) => { const v = 1 / Math.max(0.01, d.espelho!.odd - 1); return ret(d.principal!, 1) + ret(d.espelho!, v) - 1 - v; });
+  const res = (l: number[]) => ({ lucro: r2(l.reduce((s, x) => s + x, 0)), diasLucro: l.filter((x) => x > 1e-9).length, pior: l.length ? r2(Math.min(...l)) : 0 });
+  return { dias: xs.length, principalBateu: xs.filter((d) => d.principal!.resultado === "ganhou").length, espelhoBateu: xs.filter((d) => d.espelho!.resultado === "ganhou").length,
+    soPrincipal: res(sem), mesmoValor: res(igual), espelhoEmpata: res(empata) };
+}

@@ -1214,10 +1214,12 @@ export async function tresMultiplasInterno(data: { data: string }): Promise<{ mu
 }
 
 /** Histórico das 3 múltiplas (até 120 dias, 5 minutos de cache), usado pela aba e pelo painel de desempenho. */
-type DiaTres = { data: string; multiplas: PalpiteDiaConferido[]; alta?: PalpiteDiaConferido; altaOdds?: PalpiteDiaConferido };
+type DiaTres = { data: string; multiplas: PalpiteDiaConferido[]; alta?: PalpiteDiaConferido; altaOdds?: PalpiteDiaConferido;
+  /** Espelhos das duas odd 7,5+ conferidos (16/12/2026, para medir a cobertura). */
+  espelho?: PalpiteDiaConferido; espelhoOdds?: PalpiteDiaConferido };
 export async function carregarHistoricoTres(): Promise<{ dias: DiaTres[] }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const CHAVE = "mult3-historico-v3";
+  const CHAVE = "mult3-historico-v4";
   const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
   if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: DiaTres[] };
   const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "mult3:%").order("chave", { ascending: false }).limit(120);
@@ -1227,7 +1229,11 @@ export async function carregarHistoricoTres(): Promise<{ dias: DiaTres[] }> {
     const ms = v?.multiplas ?? [];
     const alta = v?.alta ? (await conferir([v.alta], supabaseAdmin))[0] : undefined;
     const altaOdds = v?.altaOdds ? (await conferir([v.altaOdds], supabaseAdmin))[0] : undefined;
-    if (ms.length || alta || altaOdds) dias.push({ data: r.chave.slice(6), multiplas: await conferir(ms, supabaseAdmin), ...(alta ? { alta } : {}), ...(altaOdds ? { altaOdds } : {}) });
+    const ve = v as { espelho?: { pernas: PalpiteDia["pernas"]; odd: number; chance: number }; espelhoOdds?: { pernas: PalpiteDia["pernas"]; odd: number; chance: number } } | null;
+    const espC = async (e?: { pernas: PalpiteDia["pernas"]; odd: number; chance: number }) => (e ? (await conferir([{ tipo: "multipla", pernas: e.pernas, odd: e.odd, chance: e.chance }], supabaseAdmin))[0] : undefined);
+    const [espelho, espelhoOdds] = await Promise.all([espC(alta ? ve?.espelho : undefined), espC(altaOdds ? ve?.espelhoOdds : undefined)]);
+    if (ms.length || alta || altaOdds) dias.push({ data: r.chave.slice(6), multiplas: await conferir(ms, supabaseAdmin), ...(alta ? { alta } : {}), ...(altaOdds ? { altaOdds } : {}),
+      ...(espelho ? { espelho } : {}), ...(espelhoOdds ? { espelhoOdds } : {}) });
   }
   const out = { dias };
   await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });

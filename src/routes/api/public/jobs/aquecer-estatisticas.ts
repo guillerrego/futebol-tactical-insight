@@ -25,6 +25,7 @@ const SECOES: Record<string, () => Promise<unknown>> = {
   "nba-forma": async () => (await import("@/lib/nba-jogadores.server")).historicoJogadoresNBA("nba-forma:"),
   "nba-multipla": async () => (await import("@/lib/nba-jogadores.server")).historicoMultiplasNBA(),
   "nba-odd50": async () => (await import("@/lib/nba-jogadores.server")).historicoMultiplasNBA("nba-odd50:"),
+  "futebol-1x2": async () => (await import("@/lib/modelo-futebol.functions")).carregarComparacao1x2(),
   "nba-combinada": async () => (await import("@/lib/nba-combinada.server")).historicoCombinadasNBA(),
 };
 export const SECOES_ESTATISTICAS = Object.keys(SECOES);

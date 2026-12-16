@@ -31,3 +31,16 @@ describe("times de divisões diferentes", () => {
     expect(preverFutebol(m, [...base, ...outra], 100, 0, "Copa", "2026-06-01")).toBeNull();
   });
 });
+
+import { compararResultados } from "./modelo-futebol";
+describe("1x2 conta que aprende × fonte", () => {
+  it("mede erro e acerto do favorito; fonte sem previsão fica de fora", () => {
+    const r = compararResultados([
+      { jogo: "A", data: "", placar: "2 × 0", modelo: { casa: 60, empate: 25, fora: 15 }, fonte: { casa: 10, empate: 45, fora: 45 } },
+      { jogo: "B", data: "", placar: "1 × 1", modelo: { casa: 40, empate: 30, fora: 30 }, fonte: { casa: 0, empate: 0, fora: 0 } },
+    ]);
+    expect(r.jogos).toBe(2); expect(r.comFonte).toBe(1);
+    expect(r.modeloNosComFonte.brier!).toBeLessThan(r.fonte.brier!);
+    expect(r.modelo.acertoFavorito).toBe(50);
+  });
+});

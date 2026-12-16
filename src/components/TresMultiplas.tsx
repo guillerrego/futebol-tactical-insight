@@ -8,7 +8,7 @@ import { Prob } from "@/components/Prob";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { useCupom } from "@/lib/cupom";
 import { historicoTres, tresMultiplas, type EspelhoConferido, type PalpiteDiaConferido, type ResultadoDia, type Travas } from "@/lib/palpites-dia.functions";
-import { cenarioCobertura, cenarioDuplas, cenarioEspelho, pernaQueFalta, travarLucro, duplasDaMultipla, maxRecuperar, valoresCobertura, type CoberturaAlta, cenarioTres, resumoTres, CHANCE_PERNA_ALTA, CHANCE_PERNA_TRES, ODD_MAX_ALTA, ODD_MAX_TRES, ODD_MIN_ALTA, ODD_MIN_TRES } from "@/lib/palpites-dia";
+import { cenarioCobertura, cenarioDuplas, cenarioEspelho, pernaQueFalta, resumoEspelho, travarLucro, duplasDaMultipla, maxRecuperar, valoresCobertura, type CoberturaAlta, cenarioTres, resumoTres, CHANCE_PERNA_ALTA, CHANCE_PERNA_TRES, ODD_MAX_ALTA, ODD_MAX_TRES, ODD_MIN_ALTA, ODD_MIN_TRES } from "@/lib/palpites-dia";
 import { linkEvento99 } from "@/lib/odds-99play";
 import { emReais } from "@/lib/apostas";
 
@@ -218,7 +218,7 @@ function HistoricoTres() {
   const q = useQuery({ queryKey: ["mult3", "historico"], queryFn: () => ler(), refetchInterval: 5 * 60_000 });
   if (!q.data?.dias.length) return null;
   const r = resumoTres(q.data.dias);
-  if (!r.resolvidas && !q.data.dias.some((d) => d.alta?.resultado || d.altaOdds?.resultado)) return null;
+  if (!r.resolvidas && !q.data.dias.some((d) => d.alta?.resultado || d.altaOdds?.resultado || d.espelho?.resultado)) return null;
   return <section className="mt-6 rounded-xl border border-border bg-card p-4 text-sm">
     <h3 className="font-semibold text-foreground">📊 Histórico da Múltipla da esperança</h3>
     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -234,6 +234,17 @@ function HistoricoTres() {
       return <p className="mt-3 text-xs text-muted-foreground">🚀 Odd 7,5+: <strong className="text-foreground">{as.filter((m) => m.resultado === "ganhou").length} de {as.length}</strong> bateram · <span className={l >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(l * 100) / 100)}</span></p>; })()}
     {(() => { const as = q.data.dias.flatMap((d) => d.altaOdds && (d.altaOdds.resultado === "ganhou" || d.altaOdds.resultado === "perdeu") ? [d.altaOdds] : []); if (!as.length) return null; const l = as.reduce((t, m) => t + (m.resultado === "ganhou" ? m.odd - 1 : -1), 0);
       return <p className="mt-1 text-xs text-muted-foreground">📈 Odd 7,5+ só pelas odds: <strong className="text-foreground">{as.filter((m) => m.resultado === "ganhou").length} de {as.length}</strong> bateram · <span className={l >= 0 ? "text-primary" : "text-destructive"}>{un(Math.round(l * 100) / 100)}</span></p>; })()}
+    {([["🚀 7,5+", "alta", "espelho"], ["📈 7,5+ só pelas odds", "altaOdds", "espelhoOdds"]] as const).map(([nome, kp, ke]) => {
+      const e = resumoEspelho(q.data.dias.map((d) => ({ principal: d[kp], espelho: d[ke] })));
+      if (!e.dias) return null;
+      const cel = (x: { lucro: number; diasLucro: number; pior: number }) => <><span className={x.lucro >= 0 ? "text-primary" : "text-destructive"}>{un(x.lucro)}</span> · {x.diasLucro}/{e.dias} dias no lucro · pior {un(x.pior)}</>;
+      return <div key={kp} className="mt-3 rounded-lg border border-border p-2 text-xs text-muted-foreground">
+        <p className="text-foreground">🪞 {nome} com espelho ({e.dias} dias conferidos; principal bateu {e.principalBateu}, espelho {e.espelhoBateu})</p>
+        <p>Só a principal (1 un.): {cel(e.soPrincipal)}</p>
+        <p>Principal + espelho, mesmo valor: {cel(e.mesmoValor)}</p>
+        <p>Principal + espelho que empata o dia: {cel(e.espelhoEmpata)}</p>
+      </div>;
+    })}
     {r.resolvidas < 60 && <p className="mt-2 text-[11px] text-muted-foreground">Com menos de 60 múltiplas conferidas, o resultado ainda pode ser sorte.</p>}
   </section>;
 }
