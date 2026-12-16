@@ -27,7 +27,9 @@ export const Route = createFileRoute("/api/public/jobs/avisos")({
         if (falha) return falha;
         const token = process.env["TELEGRAM_BOT_TOKEN"]?.trim(), chat = process.env["TELEGRAM_CHAT_ID"]?.trim();
         if (!token || !chat) return Response.json({ ok: false, erro: "Faltam TELEGRAM_BOT_TOKEN e/ou TELEGRAM_CHAT_ID nos Secrets do worker." }, { status: 400 });
-        const turno = (new URL(request.url).searchParams.get("turno") ?? "manha") as Turno;
+        const turnoRaw = new URL(request.url).searchParams.get("turno") ?? "manha";
+        if (!["manha", "noite", "teste"].includes(turnoRaw)) return Response.json({ ok: false, erro: `turno inválido: ${turnoRaw}` }, { status: 400 });
+        const turno = turnoRaw as Turno;
         const app = (process.env["ENDERECO_APP"] ?? "https://craque-ia.guyllerregoo.workers.dev").replace(/\/$/, "");
         if (turno === "teste") {
           await enviar(token, chat, `✅ <b>Craque IA</b> conectado. Os avisos das melhores oportunidades vão chegar aqui.\n<a href="${app}">Abrir o app</a>`);
