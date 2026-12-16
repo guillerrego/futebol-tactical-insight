@@ -24,7 +24,7 @@ async function tentar(caminho: string) {
         resumo = { jogo: ev.name, mercados: ev.markets?.length ?? 0, nomes: (ev.markets ?? []).slice(0, 8).map((m) => m.name) };
       }
     } catch { /* não é JSON */ }
-    return { caminho, status: r.status, ms: Date.now() - inicio, resumo };
+    return { caminho, status: r.status, ms: Date.now() - inicio, tipo: r.headers.get("content-type"), resumo, cru: texto.slice(0, 600) };
   } catch (e) {
     return { caminho, status: 0, ms: Date.now() - inicio, erro: String(e) };
   }
