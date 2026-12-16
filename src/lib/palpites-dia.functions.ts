@@ -1243,3 +1243,28 @@ export async function carregarHistoricoTres(): Promise<{ dias: DiaTres[] }> {
 export const historicoTres = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(() => carregarHistoricoTres());
+
+/**
+ * Enviados no Telegram (16/12/2026): cada palpite mandado pelos avisos (`tg:{data}:{turno}`), conferido como as
+ * Certeiras. Até 120 dias; cache de 5 min (`tg-historico-v1`).
+ */
+export type EnviadoTelegram = { data: string; turno: string; bloco: string; palpite: PalpiteDiaConferido };
+export async function carregarHistoricoTelegram(): Promise<{ itens: EnviadoTelegram[] }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const CHAVE = "tg-historico-v1";
+  const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
+  if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { itens: EnviadoTelegram[] };
+  const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").like("chave", "tg:%").order("chave", { ascending: false }).limit(240);
+  const itens: EnviadoTelegram[] = [];
+  for (const r of rows ?? []) {
+    const [, data, turno] = r.chave.split(":");
+    const v = r.resposta as unknown as { enviados?: { bloco: string; palpite: PalpiteDia }[] } | null;
+    const lista = v?.enviados ?? [];
+    if (!lista.length) continue;
+    const conf = await conferir(lista.map((e) => e.palpite), supabaseAdmin);
+    conf.forEach((p, i) => itens.push({ data: data!, turno: turno!, bloco: lista[i]!.bloco, palpite: p }));
+  }
+  const out = { itens };
+  await supabaseAdmin.from("analises_futebol_cache").upsert({ chave: CHAVE, resposta: out as unknown as Json, atualizado_em: new Date().toISOString() });
+  return out;
+}

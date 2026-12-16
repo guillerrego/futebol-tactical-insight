@@ -12,7 +12,7 @@ export const painelDesempenho = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<{ linhas: LinhaDesempenho[]; geradoEm: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const CHAVE = "painel-desempenho-v8";
+    const CHAVE = "painel-desempenho-v9";
     const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
     if (c && Date.now() - Date.parse(c.atualizado_em) < 10 * 60_000) return c.resposta as unknown as { linhas: LinhaDesempenho[]; geradoEm: string };
     const { linhaDesempenho, semHistorico, ordenarDesempenho } = await import("./desempenho");
@@ -123,7 +123,14 @@ export const painelDesempenho = createServerFn({ method: "GET" })
         // Cobertura (16/12/2026): principal e espelho como duas apostas de 1 unidade no mesmo dia.
         linhaDesempenho("🪞 7,5+ com espelho (as duas apostas)", "ambos", h.dias.flatMap((d) => d.alta && d.espelho ? [d.alta, d.espelho] : []).map((m) => ({ data: dt(m), prob: m.chance, ok: res(m.resultado), odd: m.odd })))];
     })().catch(falhou("💰 Múltipla da esperança (3 de odd 1,75+)", "ambos")));
-    const nomes = ["Lista EV+ (futebol)", "Certeiras do dia", "Palpites que se repetem", "NBA · totais", "NBA · jogadores", "NBA · Múltipla combinada", "Valor pela Pinnacle", "NBA · Calculadora", "Palpites da IA do dia", "Melhores mercados do dia (futebol)", "Panorama da partida (IA)", "Panorama da partida (IA) · NBA", "As 8 mais favoráveis dos panoramas", "💰 Múltipla da esperança"];
+    tarefas.push((async () => {
+      const { carregarHistoricoTelegram } = await import("./palpites-dia.functions");
+      const xs = (await carregarHistoricoTelegram()).itens;
+      const it = (f: (b: string) => boolean) => xs.filter((x) => f(x.bloco)).map((x) => ({ data: x.data, prob: x.palpite.chance, ok: res(x.palpite.resultado), odd: x.palpite.odd || null }));
+      const blocos = [...new Set(xs.map((x) => x.bloco))];
+      return [linhaDesempenho("📲 Enviados no Telegram (tudo)", "ambos", it(() => true)), ...blocos.map((b) => linhaDesempenho(`📲 Telegram · ${b}`, "ambos", it((x) => x === b)))];
+    })().catch(falhou("📲 Enviados no Telegram", "ambos")));
+    const nomes = ["Lista EV+ (futebol)", "Certeiras do dia", "Palpites que se repetem", "NBA · totais", "NBA · jogadores", "NBA · Múltipla combinada", "Valor pela Pinnacle", "NBA · Calculadora", "Palpites da IA do dia", "Melhores mercados do dia (futebol)", "Panorama da partida (IA)", "Panorama da partida (IA) · NBA", "As 8 mais favoráveis dos panoramas", "💰 Múltipla da esperança", "📲 Enviados no Telegram"];
     const linhas = (await Promise.all(tarefas.map((t, i) => comPrazo(t, nomes[i] ?? "Seção", "ambos")))).flat() as LinhaDesempenho[];
     linhas.push(
       semHistorico("Múltipla odd 3 a 5", "futebol", "Não guarda histórico."),
