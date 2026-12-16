@@ -25,6 +25,7 @@ import { Route as RepetidosEstatisticasRouteImport } from './routes/repetidos-es
 import { Route as Top8EstatisticasRouteImport } from './routes/top8-estatisticas'
 import { Route as ApiAcertosRouteImport } from './routes/api/acertos'
 import { Route as ApiJogosRouteImport } from './routes/api/jogos'
+import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
 import { Route as ApiPublicJobsAquecerEstatisticasRouteImport } from './routes/api/public/jobs/aquecer-estatisticas'
 import { Route as ApiPublicJobsAtualizarJogosRouteImport } from './routes/api/public/jobs/atualizar-jogos'
 import { Route as ApiPublicJobsAvisosRouteImport } from './routes/api/public/jobs/avisos'
@@ -32,7 +33,7 @@ import { Route as ApiPublicJobsFechamentoOddsRouteImport } from './routes/api/pu
 import { Route as ApiPublicJobsListasDoDiaRouteImport } from './routes/api/public/jobs/listas-do-dia'
 import { Route as ApiPublicJobsPanoramasFutebolRouteImport } from './routes/api/public/jobs/panoramas-futebol'
 import { Route as ApiPublicJobsPanoramasNbaRouteImport } from './routes/api/public/jobs/panoramas-nba'
-import { Route as ApiPublicJobsTelegramUltimasRouteImport } from './routes/api/public/jobs/telegram-ultimas'
+import { Route as ApiPublicJobsTelegramConfigurarRouteImport } from './routes/api/public/jobs/telegram-configurar'
 import { Route as ApiPublicJobsTestarIaRouteImport } from './routes/api/public/jobs/testar-ia'
 
 const IndexRoute = IndexRouteImport.update({
@@ -115,6 +116,11 @@ const ApiJogosRoute = ApiJogosRouteImport.update({
   path: '/api/jogos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTelegramRoute = ApiPublicTelegramRouteImport.update({
+  id: '/api/public/telegram',
+  path: '/api/public/telegram',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsAquecerEstatisticasRoute =
   ApiPublicJobsAquecerEstatisticasRouteImport.update({
     id: '/api/public/jobs/aquecer-estatisticas',
@@ -156,10 +162,10 @@ const ApiPublicJobsPanoramasNbaRoute =
     path: '/api/public/jobs/panoramas-nba',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicJobsTelegramUltimasRoute =
-  ApiPublicJobsTelegramUltimasRouteImport.update({
-    id: '/api/public/jobs/telegram-ultimas',
-    path: '/api/public/jobs/telegram-ultimas',
+const ApiPublicJobsTelegramConfigurarRoute =
+  ApiPublicJobsTelegramConfigurarRouteImport.update({
+    id: '/api/public/jobs/telegram-configurar',
+    path: '/api/public/jobs/telegram-configurar',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicJobsTestarIaRoute = ApiPublicJobsTestarIaRouteImport.update({
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/top8-estatisticas': typeof Top8EstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
+  '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/jobs/aquecer-estatisticas': typeof ApiPublicJobsAquecerEstatisticasRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
   '/api/public/jobs/avisos': typeof ApiPublicJobsAvisosRoute
@@ -192,7 +199,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/listas-do-dia': typeof ApiPublicJobsListasDoDiaRoute
   '/api/public/jobs/panoramas-futebol': typeof ApiPublicJobsPanoramasFutebolRoute
   '/api/public/jobs/panoramas-nba': typeof ApiPublicJobsPanoramasNbaRoute
-  '/api/public/jobs/telegram-ultimas': typeof ApiPublicJobsTelegramUltimasRoute
+  '/api/public/jobs/telegram-configurar': typeof ApiPublicJobsTelegramConfigurarRoute
   '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
 }
 export interface FileRoutesByTo {
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/top8-estatisticas': typeof Top8EstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
+  '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/jobs/aquecer-estatisticas': typeof ApiPublicJobsAquecerEstatisticasRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
   '/api/public/jobs/avisos': typeof ApiPublicJobsAvisosRoute
@@ -219,7 +227,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/listas-do-dia': typeof ApiPublicJobsListasDoDiaRoute
   '/api/public/jobs/panoramas-futebol': typeof ApiPublicJobsPanoramasFutebolRoute
   '/api/public/jobs/panoramas-nba': typeof ApiPublicJobsPanoramasNbaRoute
-  '/api/public/jobs/telegram-ultimas': typeof ApiPublicJobsTelegramUltimasRoute
+  '/api/public/jobs/telegram-configurar': typeof ApiPublicJobsTelegramConfigurarRoute
   '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
 }
 export interface FileRoutesById {
@@ -240,6 +248,7 @@ export interface FileRoutesById {
   '/top8-estatisticas': typeof Top8EstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
+  '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/jobs/aquecer-estatisticas': typeof ApiPublicJobsAquecerEstatisticasRoute
   '/api/public/jobs/atualizar-jogos': typeof ApiPublicJobsAtualizarJogosRoute
   '/api/public/jobs/avisos': typeof ApiPublicJobsAvisosRoute
@@ -247,7 +256,7 @@ export interface FileRoutesById {
   '/api/public/jobs/listas-do-dia': typeof ApiPublicJobsListasDoDiaRoute
   '/api/public/jobs/panoramas-futebol': typeof ApiPublicJobsPanoramasFutebolRoute
   '/api/public/jobs/panoramas-nba': typeof ApiPublicJobsPanoramasNbaRoute
-  '/api/public/jobs/telegram-ultimas': typeof ApiPublicJobsTelegramUltimasRoute
+  '/api/public/jobs/telegram-configurar': typeof ApiPublicJobsTelegramConfigurarRoute
   '/api/public/jobs/testar-ia': typeof ApiPublicJobsTestarIaRoute
 }
 export interface FileRouteTypes {
@@ -269,6 +278,7 @@ export interface FileRouteTypes {
     | '/top8-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
+    | '/api/public/telegram'
     | '/api/public/jobs/aquecer-estatisticas'
     | '/api/public/jobs/atualizar-jogos'
     | '/api/public/jobs/avisos'
@@ -276,7 +286,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/listas-do-dia'
     | '/api/public/jobs/panoramas-futebol'
     | '/api/public/jobs/panoramas-nba'
-    | '/api/public/jobs/telegram-ultimas'
+    | '/api/public/jobs/telegram-configurar'
     | '/api/public/jobs/testar-ia'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -296,6 +306,7 @@ export interface FileRouteTypes {
     | '/top8-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
+    | '/api/public/telegram'
     | '/api/public/jobs/aquecer-estatisticas'
     | '/api/public/jobs/atualizar-jogos'
     | '/api/public/jobs/avisos'
@@ -303,7 +314,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/listas-do-dia'
     | '/api/public/jobs/panoramas-futebol'
     | '/api/public/jobs/panoramas-nba'
-    | '/api/public/jobs/telegram-ultimas'
+    | '/api/public/jobs/telegram-configurar'
     | '/api/public/jobs/testar-ia'
   id:
     | '__root__'
@@ -323,6 +334,7 @@ export interface FileRouteTypes {
     | '/top8-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
+    | '/api/public/telegram'
     | '/api/public/jobs/aquecer-estatisticas'
     | '/api/public/jobs/atualizar-jogos'
     | '/api/public/jobs/avisos'
@@ -330,7 +342,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/listas-do-dia'
     | '/api/public/jobs/panoramas-futebol'
     | '/api/public/jobs/panoramas-nba'
-    | '/api/public/jobs/telegram-ultimas'
+    | '/api/public/jobs/telegram-configurar'
     | '/api/public/jobs/testar-ia'
   fileRoutesById: FileRoutesById
 }
@@ -351,6 +363,7 @@ export interface RootRouteChildren {
   Top8EstatisticasRoute: typeof Top8EstatisticasRoute
   ApiAcertosRoute: typeof ApiAcertosRoute
   ApiJogosRoute: typeof ApiJogosRoute
+  ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
   ApiPublicJobsAquecerEstatisticasRoute: typeof ApiPublicJobsAquecerEstatisticasRoute
   ApiPublicJobsAtualizarJogosRoute: typeof ApiPublicJobsAtualizarJogosRoute
   ApiPublicJobsAvisosRoute: typeof ApiPublicJobsAvisosRoute
@@ -358,7 +371,7 @@ export interface RootRouteChildren {
   ApiPublicJobsListasDoDiaRoute: typeof ApiPublicJobsListasDoDiaRoute
   ApiPublicJobsPanoramasFutebolRoute: typeof ApiPublicJobsPanoramasFutebolRoute
   ApiPublicJobsPanoramasNbaRoute: typeof ApiPublicJobsPanoramasNbaRoute
-  ApiPublicJobsTelegramUltimasRoute: typeof ApiPublicJobsTelegramUltimasRoute
+  ApiPublicJobsTelegramConfigurarRoute: typeof ApiPublicJobsTelegramConfigurarRoute
   ApiPublicJobsTestarIaRoute: typeof ApiPublicJobsTestarIaRoute
 }
 
@@ -476,6 +489,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiJogosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/telegram': {
+      id: '/api/public/telegram'
+      path: '/api/public/telegram'
+      fullPath: '/api/public/telegram'
+      preLoaderRoute: typeof ApiPublicTelegramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/aquecer-estatisticas': {
       id: '/api/public/jobs/aquecer-estatisticas'
       path: '/api/public/jobs/aquecer-estatisticas'
@@ -525,11 +545,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsPanoramasNbaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/jobs/telegram-ultimas': {
-      id: '/api/public/jobs/telegram-ultimas'
-      path: '/api/public/jobs/telegram-ultimas'
-      fullPath: '/api/public/jobs/telegram-ultimas'
-      preLoaderRoute: typeof ApiPublicJobsTelegramUltimasRouteImport
+    '/api/public/jobs/telegram-configurar': {
+      id: '/api/public/jobs/telegram-configurar'
+      path: '/api/public/jobs/telegram-configurar'
+      fullPath: '/api/public/jobs/telegram-configurar'
+      preLoaderRoute: typeof ApiPublicJobsTelegramConfigurarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/jobs/testar-ia': {
@@ -559,6 +579,7 @@ const rootRouteChildren: RootRouteChildren = {
   Top8EstatisticasRoute: Top8EstatisticasRoute,
   ApiAcertosRoute: ApiAcertosRoute,
   ApiJogosRoute: ApiJogosRoute,
+  ApiPublicTelegramRoute: ApiPublicTelegramRoute,
   ApiPublicJobsAquecerEstatisticasRoute: ApiPublicJobsAquecerEstatisticasRoute,
   ApiPublicJobsAtualizarJogosRoute: ApiPublicJobsAtualizarJogosRoute,
   ApiPublicJobsAvisosRoute: ApiPublicJobsAvisosRoute,
@@ -566,7 +587,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsListasDoDiaRoute: ApiPublicJobsListasDoDiaRoute,
   ApiPublicJobsPanoramasFutebolRoute: ApiPublicJobsPanoramasFutebolRoute,
   ApiPublicJobsPanoramasNbaRoute: ApiPublicJobsPanoramasNbaRoute,
-  ApiPublicJobsTelegramUltimasRoute: ApiPublicJobsTelegramUltimasRoute,
+  ApiPublicJobsTelegramConfigurarRoute: ApiPublicJobsTelegramConfigurarRoute,
   ApiPublicJobsTestarIaRoute: ApiPublicJobsTestarIaRoute,
 }
 export const routeTree = rootRouteImport
