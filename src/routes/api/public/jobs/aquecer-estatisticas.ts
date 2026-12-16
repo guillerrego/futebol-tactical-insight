@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
 /**
- * Aquece os históricos (15/12/2026: o painel "O que está dando lucro" montava todos de uma vez numa só requisição e
- * passava do limite do Worker, deixando históricos parados em "aguardando"). Chamada pelo agendador do banco com
+ * Aquece os históricos (15/12/2026: cada histórico só era reconferido quando alguém abria a página dele, e ficavam
+ * palpites parados em "aguardando"). Chamada pelo agendador do banco com
  * `?so=<nome>` — uma seção por requisição, cada uma com seu próprio limite — ou sem `so` para listar os nomes.
  * Cada carregador grava o próprio cache, então o painel e as páginas de estatísticas leem tudo pronto.
  */
