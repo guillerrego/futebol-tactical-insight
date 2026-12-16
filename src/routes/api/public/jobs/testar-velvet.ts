@@ -1,0 +1,45 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
+
+/** Teste (16/12/2026): o servidor do app consegue ler as odds da Velvet Spin (Altenar)? Só leitura, nada é gravado. */
+const BASE = "https://velvetspin.fun/sports-native-api-apuesterapido4/api/v2";
+
+async function tentar(caminho: string) {
+  const inicio = Date.now();
+  try {
+    const r = await fetch(`${BASE}${caminho}`, {
+      headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    const texto = await r.text();
+    let resumo: unknown = texto.slice(0, 200);
+    try {
+      const j = JSON.parse(texto) as { data?: unknown };
+      const d = j.data as Record<string, unknown> | unknown[] | undefined;
+      if (Array.isArray(d)) {
+        const jogos = d.flatMap((c) => ((c as { events?: unknown[] }).events ?? []) as { name?: string; startDate?: string; markets?: unknown[] }[]);
+        resumo = { campeonatos: d.length, jogos: jogos.length, exemplos: jogos.slice(0, 3).map((e) => `${e.name} (${e.startDate}) mercados=${e.markets?.length ?? 0}`) };
+      } else if (d && typeof d === "object") {
+        const ev = d as { name?: string; markets?: { name?: string }[] };
+        resumo = { jogo: ev.name, mercados: ev.markets?.length ?? 0, nomes: (ev.markets ?? []).slice(0, 8).map((m) => m.name) };
+      }
+    } catch { /* não é JSON */ }
+    return { caminho, status: r.status, ms: Date.now() - inicio, resumo };
+  } catch (e) {
+    return { caminho, status: 0, ms: Date.now() - inicio, erro: String(e) };
+  }
+}
+
+export const Route = createFileRoute("/api/public/jobs/testar-velvet")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const falha = await authenticateCronRequest(request);
+        if (falha) return falha;
+        const evento = new URL(request.url).searchParams.get("evento") ?? "18487371";
+        const resultados = [await tentar("/events/upcoming"), await tentar(`/events/${encodeURIComponent(evento)}`)];
+        return Response.json({ ok: resultados.every((r) => r.status === 200), resultados });
+      },
+    },
+  },
+});
