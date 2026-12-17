@@ -1,4 +1,4 @@
-import { palitosFutebol } from "@/lib/palitos-futebol";
+import { palitosEspeciaisFut, palitosFutebol, type JogoEspecialFut } from "@/lib/palitos-futebol";
 /**
  * Gráfico de palitos dos últimos jogos de um jogador (16/12/2026, pedido do usuário): uma barra por jogo, do mais antigo
  * ao mais recente; verde quando bateu a linha do palpite (mais: valor ≥ linha; menos: valor < linha), vermelha quando
@@ -59,8 +59,11 @@ export function PalitosPontosNBA({ casa, fora, resultado, linha }: { casa: TimeC
 }
 
 /** Palitos de um mercado de futebol: um gráfico por time envolvido (últimos 10 jogos de cada). */
-export function PalitosFutebol({ mercado, casa, fora, ultimosCasa, ultimosFora }: { mercado: string; casa: string; fora: string; ultimosCasa?: import("@/lib/ultimos").Ultimos; ultimosFora?: import("@/lib/ultimos").Ultimos }) {
-  const gs = palitosFutebol(mercado, casa, fora, ultimosCasa, ultimosFora);
+export function PalitosFutebol({ mercado, casa, fora, ultimosCasa, ultimosFora, especiais }: { mercado: string; casa: string; fora: string; ultimosCasa?: import("@/lib/ultimos").Ultimos; ultimosFora?: import("@/lib/ultimos").Ultimos;
+  /** 1º/2º tempo, escanteios e cartões dos últimos jogos de cada time (`palitosEspeciais`). */
+  especiais?: { casa: JogoEspecialFut[]; fora: JogoEspecialFut[] } }) {
+  const esp = palitosEspeciaisFut(mercado, casa, fora, especiais);
+  const gs = esp.length ? esp : palitosFutebol(mercado, casa, fora, ultimosCasa, ultimosFora);
   if (!gs.length) return null;
   return <div className="flex flex-wrap gap-4">{gs.map((g) => <GraficoPalitos key={g.time} jogos={g.jogos} {...(g.linha !== undefined ? { linha: g.linha } : {})} lado={/Menos/.test(mercado) ? "menos" : "mais"} rotulo={g.titulo} />)}</div>;
 }

@@ -33,3 +33,29 @@ export function palitosFutebol(mercado: string, casa: string, fora: string, uCas
   }
   return out;
 }
+
+/** Jogo passado com 1º/2º tempo, escanteios e cartões (vem de `palitosEspeciais`). */
+export type JogoEspecialFut = { data: string; gp1: number; gc1: number; gp2: number; gc2: number; esc: number | null; car: number | null; car1: number | null; car2: number | null };
+
+/**
+ * Palitos de 1º tempo, 2º tempo, escanteios e cartões: um gráfico por time com o total do jogo naquele período/estatística.
+ * Nomes do app: "1º tempo: Mais de 0.5 gols", "2º tempo: Mais de 1.5 gols", "Escanteios: Mais de 9.5", "Cartões: Menos de 4.5"
+ * (e "1º tempo/2º tempo - cartões: …" se um dia existirem).
+ */
+export function palitosEspeciaisFut(mercado: string, casa: string, fora: string, dados?: { casa: JogoEspecialFut[]; fora: JogoEspecialFut[] }): GraficoFut[] {
+  const m = mercado.match(/^(1º tempo|2º tempo|Escanteios|Cartões)(?: - (cartões|escanteios))?: (Mais|Menos) de ([\d.]+)(?: gols)?$/i);
+  if (!m || !dados) return [];
+  const tipo = m[1]!.toLowerCase(), sub = m[2]?.toLowerCase(), linha = Number(m[4]);
+  const valor = (g: JogoEspecialFut): number | null =>
+    tipo === "escanteios" ? g.esc
+      : tipo === "cartões" ? g.car
+      : tipo === "1º tempo" ? (sub === "cartões" ? g.car1 : g.gp1 + g.gc1)
+      : sub === "cartões" ? g.car2 : g.gp2 + g.gc2;
+  const nome = tipo === "escanteios" ? "escanteios" : tipo === "cartões" ? "cartões" : `${sub === "cartões" ? "cartões" : "gols"} no ${tipo}`;
+  const out: GraficoFut[] = [];
+  for (const [time, lista] of [[casa, dados.casa], [fora, dados.fora]] as const) {
+    const jogos = lista.flatMap((g) => { const v = valor(g); return v === null ? [] : [{ valor: v, hora: g.data, ok: m[3] === "Mais" ? v > linha : v < linha, texto: String(v) }]; });
+    if (jogos.length) out.push({ time, linha, titulo: `jogos do ${time}: ${m[3]!.toLowerCase()} de ${String(linha).replace(".", ",")} ${nome}`, jogos });
+  }
+  return out;
+}

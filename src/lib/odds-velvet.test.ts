@@ -93,3 +93,22 @@ describe("palitos do futebol", () => {
     expect(palitosFutebol("Escanteios: Mais de 9.5", "Flamengo", "Palmeiras", casa, fora)).toHaveLength(0);
   });
 });
+
+import { lerDetalheFut } from "./palitos-especiais.functions";
+import { palitosEspeciaisFut } from "./palitos-futebol";
+describe("palitos de 1º tempo, escanteios e cartões", () => {
+  it("lê o detalhe do jogo da API", () => {
+    const d = lerDetalheFut({ fixture: { id: 1, status: { short: "FT" } }, teams: { home: { id: 10 }, away: { id: 20 } }, score: { halftime: { home: 1, away: 0 } }, goals: { home: 2, away: 1 },
+      statistics: [{ team: { id: 10 }, statistics: [{ type: "Corner Kicks", value: 6 }, { type: "Yellow Cards", value: 2 }, { type: "Red Cards", value: null }] }, { team: { id: 20 }, statistics: [{ type: "Corner Kicks", value: 3 }, { type: "Yellow Cards", value: 1 }] }],
+      events: [{ type: "Card", time: { elapsed: 30 }, team: { id: 10 } }, { type: "Card", time: { elapsed: 70 }, team: { id: 20 } }, { type: "Goal", time: { elapsed: 10 }, team: { id: 10 } }] });
+    expect(d).toEqual({ ht: [1, 0], ft: [2, 1], esc: [6, 3], car: [2, 1], car1: [1, 0], casaId: 10, foraId: 20 });
+  });
+  it("monta os gráficos", () => {
+    const g = { data: "2026-12-10", gp1: 1, gc1: 0, gp2: 1, gc2: 1, esc: 9, car: 3, car1: 1, car2: 2 };
+    const dados = { casa: [g, { ...g, esc: 12, gp1: 0 }], fora: [g] };
+    expect(palitosEspeciaisFut("Escanteios: Mais de 9.5", "A", "B", dados)[0]!.jogos.map((j) => j.ok)).toEqual([false, true]);
+    expect(palitosEspeciaisFut("1º tempo: Mais de 0.5 gols", "A", "B", dados)[0]!.jogos.map((j) => j.valor)).toEqual([1, 0]);
+    expect(palitosEspeciaisFut("Cartões: Menos de 4.5", "A", "B", dados)).toHaveLength(2);
+    expect(palitosEspeciaisFut("Mais de 2.5 gols", "A", "B", dados)).toHaveLength(0);
+  });
+});
