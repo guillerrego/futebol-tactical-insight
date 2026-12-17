@@ -60,3 +60,15 @@ describe("Velvet", () => {
     expect(acharJogoVelvet([fut], "Napoli", "Fiorentina", "2026-12-20T20:00:00Z")).toBeNull();
   });
 });
+
+import { graficoJogadorNBA } from "./nba-jogadores";
+describe("gráfico de palitos", () => {
+  it("últimos 10, do mais antigo ao mais recente", () => {
+    const jogos = Array.from({ length: 12 }, (_, i) => ({ jogo: String(i), hora: `2026-12-${String(i + 1).padStart(2, "0")}T00:00:00Z`, min: 30, pts: i, reb: 1, ast: 2, tres: 0 }));
+    const g = graficoJogadorNBA([...jogos].reverse(), "pts");
+    expect(g).toHaveLength(10);
+    expect(g[0]!.valor).toBe(2);
+    expect(g[9]!.valor).toBe(11);
+    expect(graficoJogadorNBA(jogos, "pra")[9]!.valor).toBe(14);
+  });
+});

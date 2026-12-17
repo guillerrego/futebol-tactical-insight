@@ -8,6 +8,7 @@ import { LIMITE_JOGADOR_NBA, ULTIMOS_JOGADOR_NBA } from "@/lib/nba-jogadores";
 import type { JogoNBA } from "@/lib/nba";
 import { ajusteDeRisco, oddMinimaNBA } from "@/lib/nba-valor";
 import { useCalibracao } from "@/lib/use-calibracao";
+import { GraficoPalitos } from "@/components/GraficoPalitos";
 import { SeloVelvetJogador, useOddsVelvet } from "@/components/OddVelvet";
 
 const INICIAL = 12;
@@ -49,6 +50,7 @@ export function JogadoresNBA({ j }: { j: JogoNBA }) {
           <div className="min-w-0">
             <p className="text-foreground"><strong>{m.jogador}</strong> · {m.nome}{m.duvida && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-200">Dúvida no boletim</span>}</p>
             <p className="text-xs text-muted-foreground">{m.time} · média {decimal(m.media)} · bateu {m.temporada.acertos}/{m.temporada.jogos} · últimos {m.ultimos.jogos}: {m.ultimos.acertos}/{m.ultimos.jogos}{m.funcao ? ` · ${m.funcao.posicao ? `${m.funcao.posicao}, ` : ""}${m.funcao.rotulo.toLowerCase()}` : ""}{m.ajustes?.length ? " (já com os ajustes)" : ""}{m.nota ? <> · ⭐ nota {String(m.nota.ultima).replace(".", ",")} no último jogo, {String(m.nota.media5).replace(".", ",")} nos últimos 5{m.nota.tendencia === "alta" ? " 📈" : m.nota.tendencia === "baixa" ? " 📉" : ""}</> : null}</p>
+            {m.grafico?.length ? <GraficoPalitos jogos={m.grafico} linha={m.linha} rotulo={`bateu ${m.nome} nos últimos ${m.grafico.length}`} /> : null}
             {m.ajustes?.length ? <p className="mt-1 flex flex-wrap gap-1">{m.ajustes.map((a) => <span key={a} className={`rounded px-1.5 py-0.5 text-[11px] ${ajusteDeRisco(a) ? "bg-amber-500/20 font-semibold text-amber-200" : "bg-accent/15 text-foreground"}`}>{ajusteDeRisco(a) ? `⚠ ${a}` : a}</span>)}</p> : null}
             {m.setenta && <p className="text-xs text-muted-foreground">70% da média pela minutagem (~{Math.round(m.setenta.minutos)} min, média ajustada {decimal(m.setenta.mediaAjustada)}): <strong className="text-foreground">{m.setenta.linha}+</strong> · {m.setenta.amostraPequena ? <>poucos jogos com {m.setenta.faixa[0]}–{m.setenta.faixa[1]} min, usando a temporada: {m.setenta.temporada.acertos}/{m.setenta.temporada.jogos}</> : <>em jogos com {m.setenta.faixa[0]}–{m.setenta.faixa[1]} min: {m.setenta.temporada.acertos}/{m.setenta.temporada.jogos}</>} · <Prob prob={m.setenta.prob} /></p>}
           </div>

@@ -58,6 +58,8 @@ export type MercadoJogadorNBA = {
   nota?: import("./nba-notas").NotaResumoNBA;
   /** Posição e o que o jogador faz de melhor; só entram mercados dessa especialidade (desde 13/12/2026). */
   funcao?: FuncaoNBA;
+  /** Gráfico de palitos (16/12/2026, pedido do usuário): valor da estatística nos últimos 10 jogos, do mais antigo ao mais recente. */
+  grafico?: { valor: number; hora: string }[];
   /**
    * Comparação: 70% da média ajustada à minutagem esperada (média dos últimos 5 jogos) e quantas vezes
    * o jogador bateu essa linha nos jogos em que teve minutagem parecida.
@@ -258,12 +260,17 @@ export function mercadosJogadoresNBA(
         if (c.prob < limite) break;
         melhor = { jogadorId: j.id, jogador: j.nome, time: j.time, estat, linha, nome: `${linha}+ ${nome}`, prob: c.prob,
           temporada: c.temporada, ultimos: c.ultimos, media: Math.round(j.jogos.reduce((s, l) => s + valorEstatNBA(l, estat), 0) / j.jogos.length * 10) / 10, duvida: Boolean(d),
-          ajustes, setenta: setentaPorMinutagemNBA(j.jogos, estat), ...(nota ? { nota } : {}), ...(funcao ? { funcao } : {}) };
+          ajustes, setenta: setentaPorMinutagemNBA(j.jogos, estat), ...(nota ? { nota } : {}), ...(funcao ? { funcao } : {}), grafico: graficoJogadorNBA(j.jogos, estat) };
       }
       if (melhor) out.push(melhor);
     }
   }
   return out.sort((a, b) => b.prob - a.prob || b.linha - a.linha);
+}
+
+/** Últimos N jogos (padrão 10) da estatística, do mais antigo ao mais recente, para o gráfico de palitos. */
+export function graficoJogadorNBA(jogos: LinhaJogadorNBA[], estat: EstatNBA, n = ULTIMOS_JOGADOR_NBA): { valor: number; hora: string }[] {
+  return [...jogos].sort((a, b) => a.hora.localeCompare(b.hora)).slice(-n).map((l) => ({ valor: valorEstatNBA(l, estat), hora: l.hora }));
 }
 
 /** Palpite de jogador guardado antes do início do jogo, para o histórico de acertos. */

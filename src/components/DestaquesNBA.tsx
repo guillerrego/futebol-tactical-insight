@@ -7,6 +7,7 @@ import { emLotes } from "@/lib/fonte-futebol";
 import { melhoresDestaquesNBA, MINUTOS_DESTAQUE_NBA, type DestaqueNBA } from "@/lib/nba-destaques";
 import { oddMinimaNBA } from "@/lib/nba-valor";
 import { useCalibracao } from "@/lib/use-calibracao";
+import { GraficoPalitos } from "@/components/GraficoPalitos";
 import { SeloVelvetJogador, useOddsVelvet } from "@/components/OddVelvet";
 import type { JogoNBA } from "@/lib/nba";
 
@@ -53,6 +54,7 @@ export function DestaquesNBA({ jogos }: { jogos: JogoNBA[] }) {
           <div className="min-w-0">
             <p className="text-foreground"><span className="mr-1 text-muted-foreground">{i + 1}.</span><strong>{d.jogador}</strong> · {d.nome}</p>
             <p className="text-xs text-muted-foreground">{d.time} · {d.jogo.nome} · {hora(d.jogo.hora)}</p>
+            {d.grafico?.length ? <GraficoPalitos jogos={d.grafico} linha={d.linha} rotulo={`bateu ${d.nome} nos últimos ${d.grafico.length}`} /> : null}
             <p className="mt-1 flex flex-wrap gap-1">{d.motivos.map((m) => <span key={m} className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] text-foreground">{m}</span>)}</p>
             {d.notas && <p className="mt-1 text-xs text-muted-foreground">⭐ Notas por partida (últimos {d.notas.ultimas.length}, do mais recente):{d.notas.ultimas.map((n, k) => <strong key={k} className={`ml-1 ${corNota(n)}`}>{num(n)}</strong>)}
               <span className="ml-1">· média {num(d.notas.media5)} × temporada {num(d.notas.temporada)}{d.notas.tendencia === "alta" ? " 📈 em alta" : d.notas.tendencia === "baixa" ? " 📉 em baixa" : ""}</span></p>}
