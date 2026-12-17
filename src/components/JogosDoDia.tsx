@@ -10,6 +10,7 @@ import { AnalisePartida } from "./AnalisePartida";
 import { useServerFn } from "@tanstack/react-start";
 import { buscarOdds99 } from "@/lib/odds-99play.functions";
 import { linkEvento99, oddsDoJogo, oportunidadesEV } from "@/lib/odds-99play";
+import { PalitosFutebol } from "@/components/GraficoPalitos";
 import { registrarEV } from "@/lib/ev-palpites.functions";
 import { useCalibracao } from "@/lib/use-calibracao";
 import { EscanteiosJogo } from "@/components/EscanteiosJogo";
@@ -194,7 +195,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
                 {grupo.jogo && <p className="mt-1 break-words text-xs text-muted-foreground">{grupo.jogo.liga} · {new Date(grupo.jogo.hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}</p>}
               </header>
               <ul className="divide-y divide-border">{grupo.oportunidades.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              <strong className="min-w-0 break-words">{o.resultado}</strong>
+              <div className="min-w-0"><strong className="break-words">{o.resultado}</strong>{grupo.jogo && <PalitosFutebol mercado={o.resultado} casa={grupo.jogo.casa} fora={grupo.jogo.fora} {...(grupo.jogo.ultimosCasa ? { ultimosCasa: grupo.jogo.ultimosCasa } : {})} {...(grupo.jogo.ultimosFora ? { ultimosFora: grupo.jogo.ultimosFora } : {})} />}</div>
               <span className="flex flex-wrap items-center gap-2 text-xs"><span><Prob prob={o.prob} /></span><span>odd {o.odd.toFixed(2).replace(".", ",")}</span><span className="rounded bg-primary px-2 py-0.5 font-bold text-primary-foreground">EV +{o.ev}%</span>
                 <BotaoCupom sel={{ fixture_id: o.id, jogo: o.jogo, mercado: o.resultado, probabilidade: o.prob }} className="h-8" />
                 <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs">
@@ -205,7 +206,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
               </span>
             </li>)}</ul></article>)}</div> : <p role={odds99.isError ? "alert" : "status"} className={`mt-2 text-sm ${odds99.isError ? "text-destructive" : "text-muted-foreground"}`}>{!jogos ? "Carregando jogos…" : !times99.length ? "Não há jogos em aberto nesta data para comparar com a 99play." : odds99.isError ? "Não foi possível consultar as odds da 99play. Clique em Atualizar para tentar novamente." : odds99.isPending ? "Lendo odds da 99play…" : !lista99.length ? "A 99play não retornou odds para os jogos desta data." : "As odds foram consultadas, mas nenhuma oportunidade atende aos critérios EV+ nesta data."}</p>}
           </section>); })()}
-        <MelhoresMercados data={data} />
+        <MelhoresMercados data={data} {...(jogos ? { jogos } : {})} />
         <MultiplaOdd3a5 data={data} />
         {jogos && <GolsPorTime jogos={jogos} />}
         {userId && jogos && <PalpitesRepetidos data={data} jogos={jogos} lista99={lista99} corrigir={corrigirFut} />}

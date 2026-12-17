@@ -72,3 +72,24 @@ describe("gráfico de palitos", () => {
     expect(graficoJogadorNBA(jogos, "pra")[9]!.valor).toBe(14);
   });
 });
+
+import { palitosFutebol } from "./palitos-futebol";
+describe("palitos do futebol", () => {
+  const u = (jogos: [number, number][]) => ({ jogos: [], dez: jogos.map(([gp, gc], i) => ({ data: `2026-12-${String(20 - i).padStart(2, "0")}`, adversario: "X", mandante: true, gp, gc, r: (gp > gc ? "V" : gp === gc ? "E" : "D") as "V" | "E" | "D" })), v: 0, e: 0, d: 0, golsPro: 0, golsContra: 0, over25: 0, ambos: 0 });
+  const casa = u([[2, 1], [0, 0], [3, 2]]), fora = u([[1, 1], [0, 2]]);
+  it("gols do jogo: um gráfico por time", () => {
+    const g = palitosFutebol("Mais de 2.5 gols", "Flamengo", "Palmeiras", casa, fora);
+    expect(g).toHaveLength(2);
+    expect(g[0]!.jogos.map((j) => j.ok)).toEqual([true, false, true]);
+    expect(g[0]!.linha).toBe(2.5);
+  });
+  it("mercado de um time: só ele", () => {
+    const g = palitosFutebol("Palmeiras: Mais de 0.5 gols", "Flamengo", "Palmeiras", casa, fora);
+    expect(g).toHaveLength(1);
+    expect(g[0]!.jogos.map((j) => j.valor)).toEqual([0, 1]);
+    expect(palitosFutebol("Flamengo ou empate", "Flamengo", "Palmeiras", casa, fora)[0]!.jogos.map((j) => j.ok)).toEqual([true, true, true]);
+  });
+  it("escanteios sem gráfico", () => {
+    expect(palitosFutebol("Escanteios: Mais de 9.5", "Flamengo", "Palmeiras", casa, fora)).toHaveLength(0);
+  });
+});

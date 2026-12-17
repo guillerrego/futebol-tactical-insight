@@ -4,6 +4,8 @@ export type Ultimos = {
   v: number; e: number; d: number; golsPro: number; golsContra: number; over25: number; ambos: number;
   /** Gols por jogo nos últimos até 10 jogos, com peso maior nos mais recentes (0,85 por jogo para trás); usado na conta. */
   mediaPeso?: { pro: number; contra: number; jogos: number };
+  /** Até 10 últimos jogos (mais recentes primeiro), para o gráfico de palitos (16/12/2026). */
+  dez?: { data: string; adversario: string; mandante: boolean; gp: number; gc: number; r: "V" | "E" | "D" }[];
 };
 
 /** Jogos usados na média com peso e o fator de cada jogo para trás (o mais recente vale 1, o anterior 0,85…). */
@@ -36,6 +38,7 @@ export function resumoUltimos(rows: Resultado[], teamId: number, n = 7): Ultimos
   const pct = (k: number) => (jogos.length ? Math.round((k / jogos.length) * 100) : 0);
   return {
     jogos,
+    dez: todos,
     v: jogos.filter((j) => j.r === "V").length,
     e: jogos.filter((j) => j.r === "E").length,
     d: jogos.filter((j) => j.r === "D").length,

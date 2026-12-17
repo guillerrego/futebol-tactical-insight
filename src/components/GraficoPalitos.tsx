@@ -1,34 +1,37 @@
+import { palitosFutebol } from "@/lib/palitos-futebol";
 /**
  * Gráfico de palitos dos últimos jogos de um jogador (16/12/2026, pedido do usuário): uma barra por jogo, do mais antigo
  * ao mais recente; verde quando bateu a linha do palpite (mais: valor ≥ linha; menos: valor < linha), vermelha quando
  * não bateu; tracejado na linha.
  */
-const dia = (h: string) => new Date(h).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+const dia = (h: string) => new Date(h.length === 10 ? `${h}T12:00:00Z` : h).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 
-export function GraficoPalitos({ jogos, linha, rotulo, lado = "mais" }: { jogos: { valor: number; hora: string }[]; linha: number; rotulo?: string; lado?: "mais" | "menos" }) {
+export function GraficoPalitos({ jogos, linha, rotulo, lado = "mais" }: { jogos: { valor: number; hora: string; ok?: boolean; texto?: string }[]; linha?: number; rotulo?: string; lado?: "mais" | "menos" }) {
   if (!jogos.length) return null;
-  const bate = (v: number) => (lado === "menos" ? v < linha : v >= linha);
-  const bateu = jogos.filter((j) => bate(j.valor)).length;
+  // `ok` vindo de fora (futebol: resultado, ambos marcam…) vale mais que a comparação com a linha.
+  const bateJogo = (j: { valor: number; ok?: boolean }) => (j.ok !== undefined ? j.ok : linha === undefined ? false : lado === "menos" ? j.valor < linha : j.valor >= linha);
+  const bateu = jogos.filter(bateJogo).length;
   const larg = 14, esp = 4, alt = 44, topo = 10;
   // Pontos de time e total (100+) ficam todos perto da linha: a escala começa em 70% do menor valor para dar para ver a diferença.
-  const minimo = linha >= 60 ? Math.floor(Math.min(linha, ...jogos.map((j) => j.valor)) * 0.85) : 0;
-  const maximo = Math.max(linha * (minimo ? 1.08 : 1.25), ...jogos.map((j) => j.valor), 1);
+  const ref = linha ?? 0;
+  const minimo = ref >= 60 ? Math.floor(Math.min(ref, ...jogos.map((j) => j.valor)) * 0.85) : 0;
+  const maximo = Math.max(ref * (minimo ? 1.08 : 1.25), ...jogos.map((j) => j.valor), 1);
   const y = (v: number) => topo + alt - ((v - minimo) / (maximo - minimo)) * alt;
   const w = jogos.length * (larg + esp) - esp;
   const cor = bateu / jogos.length >= 0.7 ? "text-emerald-300" : bateu / jogos.length >= 0.5 ? "text-amber-200" : "text-red-300";
-  return <figure className="mt-1 inline-flex items-end gap-2" aria-label={`Bateu ${lado === "menos" ? "menos de" : "mais de"} ${linha} em ${bateu} dos últimos ${jogos.length} jogos`}>
+  return <figure className="mt-1 inline-flex items-end gap-2" aria-label={`Bateu em ${bateu} dos últimos ${jogos.length} jogos`}>
     <svg width={w} height={topo + alt + 2} role="img" className="overflow-visible">
-      <title>{`Últimos ${jogos.length} jogos (do mais antigo ao mais recente): ${jogos.map((j) => `${dia(j.hora)} ${j.valor}`).join(", ")}`}</title>
+      <title>{`Últimos ${jogos.length} jogos (do mais antigo ao mais recente): ${jogos.map((j) => `${dia(j.hora)} ${j.texto ?? j.valor}`).join(", ")}`}</title>
       {jogos.map((j, i) => {
-        const x = i * (larg + esp), ok = bate(j.valor), h = Math.max(1.5, topo + alt - y(j.valor));
+        const x = i * (larg + esp), ok = bateJogo(j), h = linha === undefined ? alt * 0.6 : Math.max(1.5, topo + alt - y(j.valor));
         return <g key={i}>
-          <rect x={x} y={topo + alt - h} width={larg} height={h} rx={2} className={ok ? "fill-emerald-500/80" : "fill-red-500/70"}><title>{`${dia(j.hora)}: ${j.valor}`}</title></rect>
-          <text x={x + larg / 2} y={topo + alt - h - 2} textAnchor="middle" className="fill-muted-foreground" fontSize={8}>{j.valor}</text>
+          <rect x={x} y={topo + alt - h} width={larg} height={h} rx={2} className={ok ? "fill-emerald-500/80" : "fill-red-500/70"}><title>{`${dia(j.hora)}: ${j.texto ?? j.valor}`}</title></rect>
+          <text x={x + larg / 2} y={topo + alt - h - 2} textAnchor="middle" className="fill-muted-foreground" fontSize={j.texto && j.texto.length > 2 ? 7 : 8}>{j.texto ?? j.valor}</text>
         </g>;
       })}
-      <line x1={-2} x2={w + 2} y1={y(linha)} y2={y(linha)} strokeDasharray="3 2" className="stroke-foreground/70" strokeWidth={1} />
+      {linha !== undefined && <line x1={-2} x2={w + 2} y1={y(linha)} y2={y(linha)} strokeDasharray="3 2" className="stroke-foreground/70" strokeWidth={1} />}
     </svg>
-    <figcaption className={`text-xs font-semibold ${cor}`}>{bateu} de {jogos.length}<span className="block text-[10px] font-normal text-muted-foreground">{rotulo ?? `bateu ${linha}+`}</span></figcaption>
+    <figcaption className={`text-xs font-semibold ${cor}`}>{bateu} de {jogos.length}<span className="block text-[10px] font-normal text-muted-foreground">{rotulo ?? (linha !== undefined ? `bateu ${linha}+` : "bateu")}</span></figcaption>
   </figure>;
 }
 
@@ -53,4 +56,11 @@ export function PalitosPontosNBA({ casa, fora, resultado, linha }: { casa: TimeC
   }
   return <div className="flex flex-wrap gap-4">{[fora, casa].map((t) => <GraficoPalitos key={t.nome} jogos={ultimos10(t, true)} linha={linha} lado={lado}
     rotulo={`jogos do ${t.nome}: total ${sinal} ${String(linha).replace(".", ",")}`} />)}</div>;
+}
+
+/** Palitos de um mercado de futebol: um gráfico por time envolvido (últimos 10 jogos de cada). */
+export function PalitosFutebol({ mercado, casa, fora, ultimosCasa, ultimosFora }: { mercado: string; casa: string; fora: string; ultimosCasa?: import("@/lib/ultimos").Ultimos; ultimosFora?: import("@/lib/ultimos").Ultimos }) {
+  const gs = palitosFutebol(mercado, casa, fora, ultimosCasa, ultimosFora);
+  if (!gs.length) return null;
+  return <div className="flex flex-wrap gap-4">{gs.map((g) => <GraficoPalitos key={g.time} jogos={g.jogos} {...(g.linha !== undefined ? { linha: g.linha } : {})} lado={/Menos/.test(mercado) ? "menos" : "mais"} rotulo={g.titulo} />)}</div>;
 }

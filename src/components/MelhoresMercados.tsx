@@ -7,13 +7,15 @@ import { BotaoCupom } from "@/components/BotaoCupom";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { melhoresMercadosDia } from "@/lib/palpites-dia.functions";
 import { linkEvento99 } from "@/lib/odds-99play";
+import { PalitosFutebol } from "@/components/GraficoPalitos";
+import type { Ultimos } from "@/lib/ultimos";
 import { SeloVelvet, useOddsVelvet } from "@/components/OddVelvet";
 
 const hora = (h: string) => new Date(h).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const num = (n: number, d = 2) => n.toFixed(d).replace(".", ",");
 
 /** Futebol "🏆 Melhores mercados do dia": ranking dos tipos de mercado pelos palpites com chance 70%+ e EV 5%+. */
-export function MelhoresMercados({ data }: { data: string }) {
+export function MelhoresMercados({ data, jogos }: { data: string; jogos?: { id: number; casa: string; fora: string; ultimosCasa?: Ultimos; ultimosFora?: Ultimos }[] }) {
   const { userId } = useContaApostas();
   const buscar = useServerFn(melhoresMercadosDia);
   // Abre sozinho (logado) para os palpites bons entrarem nas estatísticas antes dos jogos.
@@ -38,6 +40,7 @@ export function MelhoresMercados({ data }: { data: string }) {
             <p className="text-foreground"><strong>{x.mercado}</strong></p>
             <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)} · odd {num(x.odd)} · EV +{x.ev}% <SeloVelvet odd99={x.odd} velvet={velvet({ ...x, esporte: "futebol" })} /></p>
             {x.detalhe && <p className="text-[11px] text-muted-foreground">{x.detalhe}</p>}
+            {(() => { const j = jogos?.find((g) => g.id === x.fixture); return j ? <PalitosFutebol mercado={x.mercado} casa={j.casa} fora={j.fora} {...(j.ultimosCasa ? { ultimosCasa: j.ultimosCasa } : {})} {...(j.ultimosFora ? { ultimosFora: j.ultimosFora } : {})} /> : null; })()}
           </div>
           <span className="flex items-center gap-2"><Prob prob={Math.round(x.chance)} />
             <BotaoCupom sel={{ fixture_id: x.fixture, jogo: x.jogo, mercado: x.mercado, probabilidade: Math.round(x.chance) }} className="h-8" />
