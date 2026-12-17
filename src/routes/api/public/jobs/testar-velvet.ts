@@ -48,6 +48,11 @@ export const Route = createFileRoute("/api/public/jobs/testar-velvet")({
           const tt = (n: string) => times.find((x) => x.nome === n);
           return Response.json(j ? { casa: lado(j.casa), fora: lado(j.fora), temporada: { casa: tt(j.casa.nome) && { media: tt(j.casa.nome)!.media, sofridos: tt(j.casa.nome)!.sofridos, estilo: tt(j.casa.nome)!.estilo }, fora: tt(j.fora.nome) && { media: tt(j.fora.nome)!.media, sofridos: tt(j.fora.nome)!.sofridos, estilo: tt(j.fora.nome)!.estilo } } } : { erro: "jogo não achado", ids: jogos.map((x) => `${x.id} ${x.fora.nome} @ ${x.casa.nome}`) });
         }
+        const tgc = (corpo as { telegramCompleto?: string }).telegramCompleto;
+        if (tgc) {
+          const { enviadosTelegramDiaInterno } = await import("@/lib/telegram-tela.functions");
+          return Response.json(await enviadosTelegramDiaInterno(tgc));
+        }
         const tg = (corpo as { telegram?: string }).telegram;
         if (tg) {
           const { enviadosTelegramDiaInterno } = await import("@/lib/telegram-tela.functions");
