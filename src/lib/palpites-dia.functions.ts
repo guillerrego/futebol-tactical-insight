@@ -288,7 +288,7 @@ export const palpiteIAOddsAltas = createServerFn({ method: "POST" })
  */
 async function adicionarEspeciais<T extends { id: number; casa: string; fora: string; mercados?: { nome: string; prob: number }[]; lc?: number; lf?: number; casaId?: number; foraId?: number }>(jogos: T[], odds: import("./odds-99play").Odd99[], oddsAltas = false): Promise<T[]> {
   const { oddsDoJogo, oddsDoJogoPontuado } = await import("./odds-99play");
-  const { mercadosPrimeiroTempo, mercadosEscanteiosCartoes, chanceEscanteiosMais, resumoEscanteiosTexto } = await import("./futebol-especiais");
+  const { mercadosPrimeiroTempo, mercadosSegundoTempo, mercadosEscanteiosCartoes, chanceEscanteiosMais, resumoEscanteiosTexto } = await import("./futebol-especiais");
   const { especiaisDoTime, escanteiosNoCampeonato } = await import("./futebol-especiais.server");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { emLotes } = await import("./fonte-futebol");
@@ -297,6 +297,7 @@ async function adicionarEspeciais<T extends { id: number; casa: string; fora: st
     const chaves = Object.keys((oddsAltas ? o?.mercadosEstritos ?? o?.mercados : o?.mercados) ?? {});
     const extra: { nome: string; prob: number }[] = [];
     if (chaves.some((k) => k.startsWith("1º tempo: "))) extra.push(...mercadosPrimeiroTempo(j.lc ?? 0, j.lf ?? 0));
+    if (chaves.some((k) => k.startsWith("2º tempo: "))) extra.push(...mercadosSegundoTempo(j.lc ?? 0, j.lf ?? 0));
     // Odds acima de 2: escanteios pelas estatísticas do campeonato (todos os jogos dos dois times, com o ajuste pelo
     // jeito de jogar), para cada linha que a 99play oferece; o resumo vai junto para a tela.
     if (oddsAltas && chaves.some((k) => k.startsWith("Escanteios: "))) {
@@ -331,12 +332,15 @@ async function conferir(palpites: PalpiteDia[], admin: Awaited<typeof import("@/
   const boxes = new Map(await Promise.all(nbaIds.map(async (id) => [id, await boxscoreFinal(id, admin).catch(() => null)] as const)));
   // Mercados especiais: dados do jogo encerrado (escanteios/cartões e placar do 1º tempo), lidos uma vez e guardados.
   const encerrado = (id: number) => ["FT", "AET", "PEN"].includes(fut.get(id)?.status ?? "");
-  const especiais = new Map<number, { gc1t?: number; gf1t?: number; escanteios?: number; cartoes?: number }>();
+  const especiais = new Map<number, { gc1t?: number; gf1t?: number; gc2t?: number; gf2t?: number; escanteios?: number; cartoes?: number }>();
   for (const x of palpites.flatMap((p) => p.pernas)) {
     if (x.esporte !== "futebol" || !ehEspecial(x.mercado) || !encerrado(x.fixture) || especiais.has(x.fixture)) continue;
     const [st, ht] = await Promise.all([estatisticasJogoFut(admin, x.fixture).catch(() => null), placarPrimeiroTempo(admin, x.fixture).catch(() => null)]);
     const tot = st ? Object.values(st) : [];
-    especiais.set(x.fixture, { ...(ht ? { gc1t: ht.gc, gf1t: ht.gf } : {}), ...(tot.length === 2 ? { escanteios: tot[0]!.esc + tot[1]!.esc, cartoes: tot[0]!.cart + tot[1]!.cart } : {}) });
+    // 2º tempo = placar de 90 minutos guardado − placar do intervalo.
+    const pl = fut.get(x.fixture)?.placar?.match(/^(\d+) × (\d+)$/);
+    const t2 = ht && pl ? { gc2t: Number(pl[1]) - ht.gc, gf2t: Number(pl[2]) - ht.gf } : {};
+    especiais.set(x.fixture, { ...(ht ? { gc1t: ht.gc, gf1t: ht.gf } : {}), ...t2, ...(tot.length === 2 ? { escanteios: tot[0]!.esc + tot[1]!.esc, cartoes: tot[0]!.cart + tot[1]!.cart } : {}) });
   }
   return palpites.map((p) => {
     const pernas = p.pernas.map((x) => {

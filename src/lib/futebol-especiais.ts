@@ -2,6 +2,8 @@
 
 /** Parte dos gols que sai no 1º tempo (média das principais ligas). */
 export const FRACAO_GOLS_1T = 0.45;
+/** Parte dos gols que sai no 2º tempo (o resto do jogo; 16/12/2026). */
+export const FRACAO_GOLS_2T = 1 - FRACAO_GOLS_1T;
 /** Jogos mínimos de cada time para estimar escanteios e cartões. */
 export const MIN_JOGOS_ESPECIAIS = 5;
 
@@ -21,6 +23,16 @@ export function mercadosPrimeiroTempo(lc: number, lf: number): { nome: string; p
   return [0, 1, 2].flatMap((k) => {
     const menos = poissonAte(lam, k) * 100;
     return [{ nome: `1º tempo: Mais de ${k}.5 gols`, prob: r1(100 - menos) }, { nome: `1º tempo: Menos de ${k}.5 gols`, prob: r1(menos) }];
+  });
+}
+
+/** Gols no 2º tempo (Poisson com 55% dos gols esperados do jogo), linhas 0,5 a 2,5 (16/12/2026, pedido do usuário). */
+export function mercadosSegundoTempo(lc: number, lf: number): { nome: string; prob: number }[] {
+  if (!(lc > 0) || !(lf > 0)) return [];
+  const lam = FRACAO_GOLS_2T * (lc + lf);
+  return [0, 1, 2].flatMap((k) => {
+    const menos = poissonAte(lam, k) * 100;
+    return [{ nome: `2º tempo: Mais de ${k}.5 gols`, prob: r1(100 - menos) }, { nome: `2º tempo: Menos de ${k}.5 gols`, prob: r1(menos) }];
   });
 }
 
@@ -86,16 +98,18 @@ export function mercadosEscanteiosCartoes(casa: EspeciaisTime, fora: EspeciaisTi
 }
 
 /** Acerto de um mercado especial pelo resultado (null se não for um deles ou faltar o dado). */
-export function acertouEspecial(mercado: string, r: { gc1t?: number; gf1t?: number; escanteios?: number; cartoes?: number }): boolean | null {
+export function acertouEspecial(mercado: string, r: { gc1t?: number; gf1t?: number; gc2t?: number; gf2t?: number; escanteios?: number; cartoes?: number }): boolean | null {
   let m = mercado.match(/^1º tempo: (Mais|Menos) de ([\d.]+) gols$/);
   if (m) return r.gc1t === undefined || r.gf1t === undefined ? null : m[1] === "Mais" ? r.gc1t + r.gf1t > Number(m[2]) : r.gc1t + r.gf1t < Number(m[2]);
+  m = mercado.match(/^2º tempo: (Mais|Menos) de ([\d.]+) gols$/);
+  if (m) return r.gc2t === undefined || r.gf2t === undefined ? null : m[1] === "Mais" ? r.gc2t + r.gf2t > Number(m[2]) : r.gc2t + r.gf2t < Number(m[2]);
   m = mercado.match(/^(Escanteios|Cartões): (Mais|Menos) de ([\d.]+)$/);
   if (!m) return null;
   const v = m[1] === "Escanteios" ? r.escanteios : r.cartoes;
   return v === undefined ? null : m[2] === "Mais" ? v > Number(m[3]) : v < Number(m[3]);
 }
 
-export const ehEspecial = (mercado: string) => /^(1º tempo: |Escanteios: |Cartões: )/.test(mercado);
+export const ehEspecial = (mercado: string) => /^(1º tempo: |2º tempo: |Escanteios: |Cartões: )/.test(mercado);
 
 export type Faixa = { min: number; max: number; media: number };
 export type EstiloTime = { chutes: number; chutesCedidos: number; bloqueados: number | null; posse: number | null; jogos: number };

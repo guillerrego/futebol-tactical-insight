@@ -17,11 +17,13 @@ const linha = (t: string) => t.match(/(Mais|Menos) de (\d+),5$/);
  * de fora: "Mais/Menos Total de escanteios até 15:00?" (só os primeiros 15 minutos, linha 1,5), "{Time} - Total de
  * escanteios", "1º tempo - total de escanteios", "1º tempo - total cartões", pontos de cartão etc.
  */
-export function tipoTotalEspecial(nome: string, _casa?: string, _fora?: string, _estrito = false): "1t" | "esc" | "car" | null {
+export function tipoTotalEspecial(nome: string, _casa?: string, _fora?: string, _estrito = false): "1t" | "2t" | "esc" | "car" | null {
   const n = nome.replace(/\s+/g, " ").trim().toLowerCase();
   if (n === "total de escanteios") return "esc";
   if (n === "total cartões" || n === "total cartoes") return "car";
   if (n === "1º tempo - total de gols") return "1t";
+  // "2º tempo - total de gols" (nome conferido na plataforma da casa em 16/12/2026).
+  if (n === "2º tempo - total de gols") return "2t";
   return null;
 }
 
@@ -70,7 +72,7 @@ export function lerEvento99(e: Evento99): Odd99 | null {
     }
     else if (mk.name === "Ambas equipes marcam") { p("Ambos marcam: sim", por("Sim")); p("Ambos marcam: não", por("Não")); }
     else if (tipoTotalEspecial(mk.name, casa, fora)) {
-      const nomeEsp = (tipo: string, r: RegExpMatchArray) => (tipo === "1t" ? `1º tempo: ${r[1]} de ${r[2]}.5 gols` : `${tipo === "esc" ? "Escanteios" : "Cartões"}: ${r[1]} de ${r[2]}.5`);
+      const nomeEsp = (tipo: string, r: RegExpMatchArray) => (tipo === "1t" || tipo === "2t" ? `${tipo === "1t" ? "1º" : "2º"} tempo: ${r[1]} de ${r[2]}.5 gols` : `${tipo === "esc" ? "Escanteios" : "Cartões"}: ${r[1]} de ${r[2]}.5`);
       // Leitura padrão (como antes): todo mercado reconhecido entra.
       const tipo = tipoTotalEspecial(mk.name, casa, fora)!;
       for (const o of ok) { const r = linha(o.label); if (r && o.price > 1) leg[nomeEsp(tipo, r)] = o.price; }
@@ -80,7 +82,7 @@ export function lerEvento99(e: Evento99): Odd99 | null {
       if (tipoE && !especiais.has(tipoE)) {
         // Total de escanteios do jogo inteiro fica entre ~6,5 e 15,5; linhas como 1,5 são de outro mercado
         // (por tempo, por período, de um time) que tem o mesmo jeito de escrever.
-        const maxLinha = tipoE === "car" ? 9 : tipoE === "esc" ? 15 : 5, minLinha = tipoE === "car" ? 2 : tipoE === "esc" ? 6 : 0;
+        const maxLinha = tipoE === "car" ? 9 : tipoE === "esc" ? 15 : tipoE === "2t" ? 6 : 5, minLinha = tipoE === "car" ? 2 : tipoE === "esc" ? 6 : 0;
         let algum = false;
         for (const o of ok) {
           const r = linha(o.label);

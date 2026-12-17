@@ -112,3 +112,16 @@ describe("palitos de 1º tempo, escanteios e cartões", () => {
     expect(palitosEspeciaisFut("Mais de 2.5 gols", "A", "B", dados)).toHaveLength(0);
   });
 });
+
+import { acertouEspecial, mercadosSegundoTempo } from "./futebol-especiais";
+import { lerEvento99 } from "./odds-99play";
+describe("2º tempo", () => {
+  it("chance, leitura da odd e conferência", () => {
+    const m = mercadosSegundoTempo(1.4, 1.1);
+    expect(m.find((x) => x.nome === "2º tempo: Mais de 0.5 gols")!.prob).toBeGreaterThan(70);
+    const o = lerEvento99({ id: 1, competitors: [{ name: "A" }, { name: "B" }], markets: [{ name: "2º tempo - total de gols", odds: [{ label: "Mais de 1,5", price: 1.9 }, { label: "Menos de 1,5", price: 1.85 }] }] });
+    expect(o!.mercados!["2º tempo: Mais de 1.5 gols"]).toBe(1.9);
+    expect(acertouEspecial("2º tempo: Mais de 1.5 gols", { gc2t: 1, gf2t: 1 })).toBe(true);
+    expect(acertouEspecial("2º tempo: Menos de 0.5 gols", { gc2t: 0, gf2t: 1 })).toBe(false);
+  });
+});
