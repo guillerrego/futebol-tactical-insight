@@ -40,7 +40,10 @@ function Index() {
         <header className="mb-6 text-center">
           <p className="font-display text-sm tracking-[0.3em] text-accent">CRAQUE IA</p>
           <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-7xl">Jogos de hoje</h1>
-          <Link to="/desempenho" className="mt-3 inline-block rounded-md border border-primary/50 px-3 py-1 text-sm font-semibold text-primary hover:bg-primary/10">📊 O que está dando lucro →</Link>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            <Link to="/telegram" className="inline-block rounded-md bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground hover:opacity-90">📲 Melhores do dia (Telegram) →</Link>
+            <Link to="/desempenho" className="inline-block rounded-md border border-primary/50 px-3 py-1 text-sm font-semibold text-primary hover:bg-primary/10">📊 O que está dando lucro →</Link>
+          </div>
         </header>
         <div className="mx-auto max-w-2xl"><BancaResumo /></div>
         <div className="mx-auto mb-8 grid max-w-3xl grid-cols-5 gap-1 rounded-xl border border-border bg-card p-1">

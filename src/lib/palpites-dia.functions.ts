@@ -317,7 +317,7 @@ async function adicionarEspeciais<T extends { id: number; casa: string; fora: st
 }
 
 /** Resultado de cada perna: futebol pelo placar final guardado; NBA pelo boxscore final da ESPN. */
-async function conferir(palpites: PalpiteDia[], admin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]): Promise<PalpiteDiaConferido[]> {
+export async function conferir(palpites: PalpiteDia[], admin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]): Promise<PalpiteDiaConferido[]> {
   if (!palpites.length) return [];
   const { acertouFutebol } = await import("./palpites-dia");
   const { acertouEspecial, ehEspecial } = await import("./futebol-especiais");

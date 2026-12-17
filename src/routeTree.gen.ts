@@ -22,6 +22,7 @@ import { Route as NbaAcertosRouteImport } from './routes/nba-acertos'
 import { Route as PanoramaRouteImport } from './routes/panorama'
 import { Route as PanoramaEstatisticasRouteImport } from './routes/panorama-estatisticas'
 import { Route as RepetidosEstatisticasRouteImport } from './routes/repetidos-estatisticas'
+import { Route as TelegramRouteImport } from './routes/telegram'
 import { Route as Top8EstatisticasRouteImport } from './routes/top8-estatisticas'
 import { Route as ApiAcertosRouteImport } from './routes/api/acertos'
 import { Route as ApiJogosRouteImport } from './routes/api/jogos'
@@ -100,6 +101,11 @@ const PanoramaEstatisticasRoute = PanoramaEstatisticasRouteImport.update({
 const RepetidosEstatisticasRoute = RepetidosEstatisticasRouteImport.update({
   id: '/repetidos-estatisticas',
   path: '/repetidos-estatisticas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TelegramRoute = TelegramRouteImport.update({
+  id: '/telegram',
+  path: '/telegram',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Top8EstatisticasRoute = Top8EstatisticasRouteImport.update({
@@ -195,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/panorama': typeof PanoramaRoute
   '/panorama-estatisticas': typeof PanoramaEstatisticasRoute
   '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
+  '/telegram': typeof TelegramRoute
   '/top8-estatisticas': typeof Top8EstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
@@ -224,6 +231,7 @@ export interface FileRoutesByTo {
   '/panorama': typeof PanoramaRoute
   '/panorama-estatisticas': typeof PanoramaEstatisticasRoute
   '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
+  '/telegram': typeof TelegramRoute
   '/top8-estatisticas': typeof Top8EstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
@@ -254,6 +262,7 @@ export interface FileRoutesById {
   '/panorama': typeof PanoramaRoute
   '/panorama-estatisticas': typeof PanoramaEstatisticasRoute
   '/repetidos-estatisticas': typeof RepetidosEstatisticasRoute
+  '/telegram': typeof TelegramRoute
   '/top8-estatisticas': typeof Top8EstatisticasRoute
   '/api/acertos': typeof ApiAcertosRoute
   '/api/jogos': typeof ApiJogosRoute
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/panorama'
     | '/panorama-estatisticas'
     | '/repetidos-estatisticas'
+    | '/telegram'
     | '/top8-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
     | '/panorama'
     | '/panorama-estatisticas'
     | '/repetidos-estatisticas'
+    | '/telegram'
     | '/top8-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
@@ -343,6 +354,7 @@ export interface FileRouteTypes {
     | '/panorama'
     | '/panorama-estatisticas'
     | '/repetidos-estatisticas'
+    | '/telegram'
     | '/top8-estatisticas'
     | '/api/acertos'
     | '/api/jogos'
@@ -373,6 +385,7 @@ export interface RootRouteChildren {
   PanoramaRoute: typeof PanoramaRoute
   PanoramaEstatisticasRoute: typeof PanoramaEstatisticasRoute
   RepetidosEstatisticasRoute: typeof RepetidosEstatisticasRoute
+  TelegramRoute: typeof TelegramRoute
   Top8EstatisticasRoute: typeof Top8EstatisticasRoute
   ApiAcertosRoute: typeof ApiAcertosRoute
   ApiJogosRoute: typeof ApiJogosRoute
@@ -480,6 +493,13 @@ declare module '@tanstack/react-router' {
       path: '/repetidos-estatisticas'
       fullPath: '/repetidos-estatisticas'
       preLoaderRoute: typeof RepetidosEstatisticasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/telegram': {
+      id: '/telegram'
+      path: '/telegram'
+      fullPath: '/telegram'
+      preLoaderRoute: typeof TelegramRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/top8-estatisticas': {
@@ -597,6 +617,7 @@ const rootRouteChildren: RootRouteChildren = {
   PanoramaRoute: PanoramaRoute,
   PanoramaEstatisticasRoute: PanoramaEstatisticasRoute,
   RepetidosEstatisticasRoute: RepetidosEstatisticasRoute,
+  TelegramRoute: TelegramRoute,
   Top8EstatisticasRoute: Top8EstatisticasRoute,
   ApiAcertosRoute: ApiAcertosRoute,
   ApiJogosRoute: ApiJogosRoute,
