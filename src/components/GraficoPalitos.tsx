@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { pontuacaoTimesNBA } from "@/lib/nba.functions";
 import { palitosEspeciaisFut, palitosFutebol, type JogoEspecialFut } from "@/lib/palitos-futebol";
 /**
  * Gráfico de palitos dos últimos jogos de um jogador (16/12/2026, pedido do usuário): uma barra por jogo, do mais antigo
@@ -66,4 +68,27 @@ export function PalitosFutebol({ mercado, casa, fora, ultimosCasa, ultimosFora, 
   const gs = esp.length ? esp : palitosFutebol(mercado, casa, fora, ultimosCasa, ultimosFora);
   if (!gs.length) return null;
   return <div className="flex flex-wrap gap-4">{gs.map((g) => <GraficoPalitos key={g.time} jogos={g.jogos} {...(g.linha !== undefined ? { linha: g.linha } : {})} lado={/Menos/.test(mercado) ? "menos" : "mais"} rotulo={g.titulo} />)}</div>;
+}
+
+/**
+ * Ritmo de jogo (posses por jogo na temporada, ESPN) dos dois times embaixo dos gráficos de pontos da NBA
+ * (16/12/2026, pedido do usuário), com o ritmo esperado do jogo = casa × fora ÷ média da liga (a mesma conta da calculadora).
+ */
+export function RitmoNBA({ casa, fora }: { casa: string; fora: string }) {
+  const q = useQuery({ queryKey: ["nba", "pontuacao-times"], queryFn: () => pontuacaoTimesNBA(), staleTime: 30 * 60_000 });
+  const times = q.data ?? [];
+  const achar = (n: string) => times.find((t) => t.nome === n) ?? times.find((t) => n.includes(t.nome) || t.nome.includes(n));
+  const c = achar(casa)?.estilo, f = achar(fora)?.estilo;
+  const comEstilo = times.flatMap((t) => (t.estilo ? [t.estilo.posses] : []));
+  if (!c || !f || !comEstilo.length) return null;
+  const media = comEstilo.reduce((s, x) => s + x, 0) / comEstilo.length;
+  const jogo = (c.posses * f.posses) / media;
+  const ord = [...comEstilo].sort((a, b) => a - b);
+  const nivelJogo = jogo >= ord[Math.floor(ord.length * 2 / 3)]! ? "rápido" : jogo <= ord[Math.floor(ord.length / 3)]! ? "lento" : "médio";
+  const n1 = (x: number) => x.toFixed(1).replace(".", ",");
+  const palavra = (v: string) => (v === "alto" ? "rápido" : v === "baixo" ? "lento" : "médio");
+  const cor = nivelJogo === "rápido" ? "text-emerald-300" : nivelJogo === "lento" ? "text-sky-300" : "text-foreground";
+  return <p className="mt-1 text-[11px] text-muted-foreground" title="Posses de bola por jogo na temporada. Jogo rápido = mais posses = mais chances de pontos.">
+    ⏱️ Ritmo: {fora} {n1(f.posses)} ({palavra(f.ritmo)}) × {casa} {n1(c.posses)} ({palavra(c.ritmo)}) · jogo esperado <strong className={cor}>~{n1(jogo)} posses ({nivelJogo})</strong> · média da liga {n1(media)}
+  </p>;
 }

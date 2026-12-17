@@ -1,6 +1,6 @@
 import { temValor } from "@/lib/ev-minimo";
 import { Link } from "@tanstack/react-router";
-import { PalitosPontosNBA } from "@/components/GraficoPalitos";
+import { PalitosPontosNBA, RitmoNBA } from "@/components/GraficoPalitos";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { registrarPalpitesNBA } from "@/lib/nba-palpites.functions";
@@ -100,7 +100,7 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
         : t.isError || (t.data && "erro" in t.data) ? <p className="mt-2 text-sm text-destructive">Não foi possível ler a 99play agora.</p>
         : listaEV.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhuma linha EV+ nesta data{lista.length ? ` (${lista.length} com 70% ou mais, mas a odd paga menos do que a chance vale)` : ""}.</p>
         : <ul className="mt-3 divide-y divide-border">{listaEV.map((o) => <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-            <div className="min-w-0"><p className="text-foreground">{o.jogo}</p><p className="text-muted-foreground">{o.resultado} · odd {o.odd.toFixed(2)}</p>{(() => { const j = jogos.find((x) => x.id === String(o.id).split(":")[0]); return j ? <PalitosPontosNBA casa={j.casa} fora={j.fora} resultado={o.resultado} linha={o.linha} /> : null; })()}</div>
+            <div className="min-w-0"><p className="text-foreground">{o.jogo}</p><p className="text-muted-foreground">{o.resultado} · odd {o.odd.toFixed(2)}</p>{(() => { const j = jogos.find((x) => x.id === String(o.id).split(":")[0]); return j ? <><PalitosPontosNBA casa={j.casa} fora={j.fora} resultado={o.resultado} linha={o.linha} /><RitmoNBA casa={j.casa.nome} fora={j.fora.nome} /></> : null; })()}</div>
             <div className="flex flex-wrap items-center gap-2"><Prob prob={o.prob} /><SeloValorNBA prob={o.prob} odd={o.odd} /><BotaoCupom sel={{ fixture_id: Number(String(o.id).split(":")[0]), jogo: o.jogo, mercado: o.resultado, probabilidade: o.prob }} /><Button asChild size="sm" variant="outline"><a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button></div>
           </li>)}</ul>}
       {userId && t.data && "totais" in t.data && <div className="mt-4 border-t border-border pt-3">
@@ -108,7 +108,7 @@ function TotaisNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }) {
         <p className="text-xs text-muted-foreground">Linha principal de pontos de cada equipe comparada com o que ela marca e o adversário sofre · só chances de 70% ou mais e só EV+</p>
         {porTimeEV.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhuma linha de time EV+ nesta data{porTime.length ? ` (${porTime.length} com 70% ou mais, sem valor na odd)` : ""}.</p>
           : <ul className="mt-3 divide-y divide-border">{porTimeEV.map((o) => <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-            <div className="min-w-0"><p className="text-foreground">{o.jogo}</p><p className="text-muted-foreground">{o.resultado} · odd {o.odd.toFixed(2)}</p>{(() => { const j = jogos.find((x) => x.id === String(o.id).split(":")[0]); return j ? <PalitosPontosNBA casa={j.casa} fora={j.fora} resultado={o.resultado} linha={o.linha} /> : null; })()}</div>
+            <div className="min-w-0"><p className="text-foreground">{o.jogo}</p><p className="text-muted-foreground">{o.resultado} · odd {o.odd.toFixed(2)}</p>{(() => { const j = jogos.find((x) => x.id === String(o.id).split(":")[0]); return j ? <><PalitosPontosNBA casa={j.casa} fora={j.fora} resultado={o.resultado} linha={o.linha} /><RitmoNBA casa={j.casa.nome} fora={j.fora.nome} /></> : null; })()}</div>
             <div className="flex flex-wrap items-center gap-2"><Prob prob={o.prob} /><SeloValorNBA prob={o.prob} odd={o.odd} /><BotaoCupom sel={{ fixture_id: Number(String(o.id).split(":")[0]), jogo: o.jogo, mercado: o.resultado, probabilidade: o.prob }} /><Button asChild size="sm" variant="outline"><a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}><ExternalLink className="h-4 w-4" />Abrir na 99play</a></Button></div>
           </li>)}</ul>}
       </div>}

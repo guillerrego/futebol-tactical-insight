@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Prob } from "@/components/Prob";
 import { BotaoCupom } from "@/components/BotaoCupom";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
-import { PalitosFutebol, PalitosPontosNBA } from "@/components/GraficoPalitos";
+import { PalitosFutebol, PalitosPontosNBA, RitmoNBA } from "@/components/GraficoPalitos";
 import { SeloVelvet, useOddsVelvet } from "@/components/OddVelvet";
 import { enviadosTelegramDia, type EnviadosTelegramDia } from "@/lib/telegram-tela.functions";
 import { linkEvento99 } from "@/lib/odds-99play";
@@ -88,6 +88,7 @@ function Linha({ x, r, multipla, velvet }: { x: Perna; r: EnviadosTelegramDia; m
     <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)}</p>
     {f && <PalitosFutebol mercado={x.mercado} casa={f.casa} fora={f.fora} {...(f.ultimosCasa ? { ultimosCasa: f.ultimosCasa } : {})} {...(f.ultimosFora ? { ultimosFora: f.ultimosFora } : {})} {...(f.especiais ? { especiais: f.especiais } : {})} />}
     {n && Number.isFinite(linhaNBA) && <PalitosPontosNBA casa={n.casa} fora={n.fora} resultado={x.mercado} linha={linhaNBA} />}
+    {n && <RitmoNBA casa={n.casa.nome} fora={n.fora.nome} />}
     {aberta && <div className="mt-2 flex flex-wrap items-center gap-2">
       <Button asChild size="sm" className="h-8 gap-1.5 px-2.5 text-xs"><a href={x.evento99 ? linkEvento99(x.evento99) : "https://99play.io/sports"} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />99play</a></Button>
       <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs"><a href="https://velvetspin.fun/sports" target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />Velvet Spin</a></Button>
