@@ -11,7 +11,7 @@ import type { JogoEspecialFut } from "./palitos-futebol";
  * de cada time (placar) e, para 1º/2º tempo, escanteios e cartões, o detalhe dos jogos; NBA: pontos dos últimos jogos
  * de cada time (ESPN).
  */
-export type TimeNBAGrafico = { nome: string; historico: { partidas: { feitos: number; sofridos: number; hora: string }[] } };
+export type TimeNBAGrafico = { nome: string; historico: { partidas: { feitos: number; sofridos: number; hora: string; adversario: string }[] } };
 export type EnviadosTelegramDia = {
   enviados: { turno: string; bloco: string; palpite: PalpiteDiaConferido }[];
   futebol: Record<number, { casa: string; fora: string; ultimosCasa?: Ultimos; ultimosFora?: Ultimos; especiais?: { casa: JogoEspecialFut[]; fora: JogoEspecialFut[] } }>;
@@ -55,7 +55,7 @@ export async function enviadosTelegramDiaInterno(data: string): Promise<Enviados
     for (const d of [data, prox]) {
       for (const j of await carregarNBA(d).catch(() => [])) {
         if (!nids.has(j.id) || nba[j.id]) continue;
-        const t = (x: typeof j.casa): TimeNBAGrafico => ({ nome: x.nome, historico: { partidas: (x.historico?.partidas ?? []).slice(0, 10).map((p) => ({ feitos: p.feitos, sofridos: p.sofridos, hora: p.hora })) } });
+        const t = (x: typeof j.casa): TimeNBAGrafico => ({ nome: x.nome, historico: { partidas: (x.historico?.partidas ?? []).slice(0, 10).map((p) => ({ feitos: p.feitos, sofridos: p.sofridos, hora: p.hora, adversario: p.adversario })) } });
         nba[j.id] = { casa: t(j.casa), fora: t(j.fora) };
       }
     }
