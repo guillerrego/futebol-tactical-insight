@@ -38,6 +38,16 @@ export const Route = createFileRoute("/api/public/jobs/testar-velvet")({
         if (falha) return falha;
         const evento = new URL(request.url).searchParams.get("evento") ?? "18487371";
         const corpo = await request.json().catch(() => ({})) as { itens?: { esporte: "futebol" | "nba"; jogo: string; hora?: string; mercado: string }[]; especiais?: number[] };
+        const nj = corpo as { nbaJogo?: string; data?: string };
+        if (nj.nbaJogo && nj.data) {
+          const { carregarNBA, pontuacaoTimesNBA } = await import("@/lib/nba.server");
+          const [jogos, times] = await Promise.all([carregarNBA(nj.data), pontuacaoTimesNBA()]);
+          const j = jogos.find((x) => x.id === nj.nbaJogo);
+          const rit = (n: string) => { const t = times.find((x) => x.nome === n); return t?.estilo ? `${t.estilo.ritmo} ${t.estilo.posses.toFixed(1)}` : "?"; };
+          const lado = (t: NonNullable<typeof j>["casa"]) => ({ nome: t.nome, ritmo: rit(t.nome), media: t.historico?.geral, jogos: (t.historico?.partidas ?? []).slice(0, 12).map((p) => `${p.hora.slice(0, 10)} ${p.casa ? "vs" : "@"} ${p.adversario} (${rit(p.adversario)}) ${p.feitos}-${p.sofridos}`) });
+          const tt = (n: string) => times.find((x) => x.nome === n);
+          return Response.json(j ? { casa: lado(j.casa), fora: lado(j.fora), temporada: { casa: tt(j.casa.nome) && { media: tt(j.casa.nome)!.media, sofridos: tt(j.casa.nome)!.sofridos, estilo: tt(j.casa.nome)!.estilo }, fora: tt(j.fora.nome) && { media: tt(j.fora.nome)!.media, sofridos: tt(j.fora.nome)!.sofridos, estilo: tt(j.fora.nome)!.estilo } } } : { erro: "jogo não achado", ids: jogos.map((x) => `${x.id} ${x.fora.nome} @ ${x.casa.nome}`) });
+        }
         const tg = (corpo as { telegram?: string }).telegram;
         if (tg) {
           const { enviadosTelegramDiaInterno } = await import("@/lib/telegram-tela.functions");
