@@ -20,7 +20,8 @@ export const Route = createFileRoute("/telegram")({
 
 const hojeBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 const hora = (h: string) => new Date(h).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-const odd = (n: number) => n.toFixed(2).replace(".", ",");
+// Alguns palpites (ex.: 8 mais favoráveis) saem sem odd guardada: mostra "—" em vez de quebrar a página (17/12/2026).
+const odd = (n: number | null | undefined) => typeof n === "number" && Number.isFinite(n) && n > 0 ? n.toFixed(2).replace(".", ",") : "—";
 const TURNO: Record<string, string> = { manha: "☀️ Manhã (11h)", noite: "🌙 Noite (19h50)", teste: "🧪 Teste" };
 type Perna = EnviadosTelegramDia["enviados"][number]["palpite"]["pernas"][number];
 
@@ -73,7 +74,7 @@ function Cartao({ e, r, velvet }: { e: EnviadosTelegramDia["enviados"][number]; 
   return <article className={`rounded-xl border-2 p-4 ${p.resultado === "ganhou" ? "border-primary/70" : p.resultado === "perdeu" ? "border-destructive/60" : "border-border"} bg-card`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold text-foreground">{e.bloco}{p.pernas.length > 1 ? ` · múltipla de ${p.pernas.length}` : ""} · odd <span className="text-primary">{odd(p.odd)}</span></h3>
-      <span className="flex items-center gap-2"><Prob prob={Math.round(p.chance)} /><Selo r={p.resultado} /></span>
+      <span className="flex items-center gap-2"><Prob prob={Math.round(p.chance ?? 0)} /><Selo r={p.resultado} /></span>
     </div>
     <ul className="mt-2 divide-y divide-border">{p.pernas.map((x) => <Linha key={`${x.esporte}-${x.fixture}-${x.mercado}`} x={x} r={r} multipla={p.pernas.length > 1} velvet={velvet} />)}</ul>
   </article>;
@@ -83,11 +84,11 @@ function Linha({ x, r, multipla, velvet }: { x: Perna; r: EnviadosTelegramDia; m
   const aberta = x.resultado === null && Date.parse(x.hora) > Date.now();
   const f = x.esporte === "futebol" ? r.futebol[x.fixture] : undefined;
   const n = x.esporte === "nba" ? r.nba[String(x.fixture)] : undefined;
-  const linhaNBA = Number(x.mercado.match(/de ([\d.]+) pontos/i)?.[1] ?? NaN);
+  const linhaNBA = Number((x.mercado ?? "").match(/de ([\d.]+) pontos/i)?.[1] ?? NaN);
   return <li className="py-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-foreground">{x.esporte === "nba" ? "🏀" : "⚽"} <strong>{x.mercado}</strong></span>
-      <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">odd {odd(x.odd)} · {Math.round(x.chance)}%{multipla && <Selo r={x.resultado} />}{aberta && <SeloVelvet odd99={x.odd} velvet={velvet(x)} />}</span>
+      <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">odd {odd(x.odd)} · {Math.round(x.chance ?? 0)}%{multipla && <Selo r={x.resultado} />}{aberta && typeof x.odd === "number" && x.odd > 0 && <SeloVelvet odd99={x.odd} velvet={velvet(x)} />}</span>
     </div>
     <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)}</p>
     {f && <PalitosFutebol mercado={x.mercado} casa={f.casa} fora={f.fora} {...(f.ultimosCasa ? { ultimosCasa: f.ultimosCasa } : {})} {...(f.ultimosFora ? { ultimosFora: f.ultimosFora } : {})} {...(f.especiais ? { especiais: f.especiais } : {})} />}
@@ -96,7 +97,7 @@ function Linha({ x, r, multipla, velvet }: { x: Perna; r: EnviadosTelegramDia; m
     {aberta && <div className="mt-2 flex flex-wrap items-center gap-2">
       <Button asChild size="sm" className="h-8 gap-1.5 px-2.5 text-xs"><a href={x.evento99 ? linkEvento99(x.evento99) : "https://99play.io/sports"} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />99play</a></Button>
       <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs"><a href="https://velvetspin.fun/sports" target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />Velvet Spin</a></Button>
-      <BotaoCupom sel={{ fixture_id: x.fixture, jogo: x.jogo, mercado: x.mercado, probabilidade: Math.round(x.chance) }} className="h-8" />
+      <BotaoCupom sel={{ fixture_id: x.fixture, jogo: x.jogo, mercado: x.mercado, probabilidade: Math.round(x.chance ?? 0) }} className="h-8" />
     </div>}
   </li>;
 }
