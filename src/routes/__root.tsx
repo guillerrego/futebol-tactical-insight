@@ -45,31 +45,46 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
+  // Depois de uma versão nova, o app aberto antes pede um pedaço da página que não existe mais no servidor:
+  // recarrega sozinho uma vez (17/12/2026, usuário viu "Esta página não carregou" ao abrir /telegram).
+  const msg = error instanceof Error ? error.message : String(error);
+  const versaoVelha = /dynamically imported module|Importing a module script failed|module script|Loading chunk|ChunkLoadError|Failed to fetch/i.test(msg);
+  useEffect(() => {
+    if (!versaoVelha || typeof window === "undefined") return;
+    try {
+      const chave = `recarregou:${location.pathname}`;
+      if (sessionStorage.getItem(chave)) return;
+      sessionStorage.setItem(chave, "1");
+    } catch { /* sem sessionStorage: recarrega mesmo assim */ }
+    location.reload();
+  }, [versaoVelha]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          Esta página não carregou
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          {versaoVelha ? "O app estava numa versão antiga e está atualizando…" : "Algo deu errado. Toque em Recarregar ou volte para o início."}
         </p>
+        <p className="mt-3 break-words text-xs text-muted-foreground/80">Detalhe: {msg.slice(0, 200)}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
+              if (versaoVelha) { location.reload(); return; }
               router.invalidate();
               reset();
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            Recarregar
           </button>
           <a
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Go home
+            Ir para o início
           </a>
         </div>
       </div>
