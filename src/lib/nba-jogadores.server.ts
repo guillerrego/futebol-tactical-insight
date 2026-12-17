@@ -8,7 +8,7 @@ import {
   compactarBoxscoreNBA, jogadoresDoTime, mercadosJogadoresNBA, contextoJogoNBA, MIN_JOGOS_JOGADOR_NBA, VERSAO_BOX_NBA,
   chavePalpiteJogadorNBA, conferirPalpiteJogadorNBA, palpitesJogadoresNBA,
   type BoxscoreCompactoNBA, type MercadoJogadorNBA, type PalpiteJogadorNBA, type PalpiteJogadorNBAConferido,
-  type JogadorTemporadaNBA, type ContextoTimeNBA,
+  type JogadorTemporadaNBA, type ContextoTimeNBA, type EstatNBA, graficoJogadorNBA,
 } from "./nba-jogadores";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
@@ -366,4 +366,24 @@ export function notasDoDiaNBA(data: string) {
   cacheNotas.set(data, { expira: Date.now() + 15 * 60_000, valor });
   valor.catch(() => cacheNotas.delete(data));
   return valor;
+}
+
+/**
+ * Gráfico de palitos (últimos 10 jogos) de vários jogadores de uma vez, para as seções da aba Jogadores
+ * que não trazem o gráfico pronto: múltiplas, odd ~50, destaques dos últimos jogos (17/12/2026, pedido do usuário).
+ * Usa os dados já lidos de cada jogo (memória); jogo sem dados é lido uma vez.
+ */
+export async function graficosJogadoresNBA(itens: { eventoId: string; hora: string; casaId: string; casa: string; foraId: string; fora: string; jogadorId: string; estat: EstatNBA }[]) {
+  const porJogo = new Map<string, typeof itens>();
+  for (const i of itens) porJogo.set(i.eventoId, [...(porJogo.get(i.eventoId) ?? []), i]);
+  const out: Record<string, { valor: number; hora: string }[]> = {};
+  for (const lista of porJogo.values()) {
+    const { d } = await dadosJogoNBA(lista[0]!).catch(() => ({ d: undefined }));
+    if (!d) continue;
+    for (const i of lista) {
+      const jog = d.jogadores.find((x) => x.id === i.jogadorId);
+      if (jog) out[`${i.eventoId}:${i.jogadorId}:${i.estat}`] = graficoJogadorNBA(jog.jogos, i.estat);
+    }
+  }
+  return out;
 }

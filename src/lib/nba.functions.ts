@@ -116,3 +116,16 @@ export const pontuacaoTimesNBA = createServerFn({ method: "GET" }).handler(async
   const { pontuacaoTimesNBA: ler } = await import("./nba.server");
   return ler();
 });
+
+/** Gráfico dos últimos 10 jogos de vários jogadores (múltiplas, odd ~50, destaques), 17/12/2026. */
+export const graficosJogadoresNBA = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ itens: z.array(z.object({
+    eventoId: z.string().regex(/^\d{1,15}$/), hora: z.string().max(40),
+    casaId: z.string().regex(/^\d{1,6}$/), casa: z.string().max(80),
+    foraId: z.string().regex(/^\d{1,6}$/), fora: z.string().max(80),
+    jogadorId: z.string().regex(/^\d{1,15}$/), estat: z.enum(["pts", "reb", "ast", "tres", "pr", "pa", "ra", "pra"]),
+  })).max(120) }).parse(d))
+  .handler(async ({ data }) => {
+    const { graficosJogadoresNBA } = await import("./nba-jogadores.server");
+    return graficosJogadoresNBA(data.itens);
+  });

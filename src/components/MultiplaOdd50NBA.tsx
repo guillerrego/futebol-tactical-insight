@@ -1,3 +1,4 @@
+import { PalitosJogadorNBA, useGraficosJogadoresNBA } from "@/components/GraficoJogadorNBA";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -49,6 +50,7 @@ export function MultiplaOdd50NBA({ jogos, data }: { jogos: JogoNBA[]; data: stri
 
   const r = guardada.data;
   const m = r && "multipla" in r ? r.multipla : null;
+  const grafico = useGraficosJogadoresNBA(m?.pernas ?? [], jogos);
   return <section className="mb-6 rounded-xl border-2 border-amber-500/60 bg-amber-500/10 p-4" aria-label="Múltipla odd 50">
     <h2 className="font-semibold text-foreground">Múltipla odd ~50 · repetir o último jogo</h2>
     <p className="text-xs text-muted-foreground">Principais jogadores de cada time (30+ minutos, até 3 por time). A linha é o que cada um fez no último jogo e só entram mercados de odd alta (chance de 35% a 65%). O app junta as pernas com mais chance até a odd ficar entre 40 e 65. A primeira montada no dia fica guardada.</p>
@@ -56,7 +58,7 @@ export function MultiplaOdd50NBA({ jogos, data }: { jogos: JogoNBA[]; data: stri
       : m ? <>
         <ul className="mt-3 divide-y divide-border">{(m.pernas as (PernaOdd50 & { ok?: boolean; devolucao?: boolean; valor?: number })[]).map((p) => <li key={`${p.eventoId}-${p.jogadorId}-${p.estat}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
           <div className="min-w-0"><p className="text-foreground"><strong>{p.jogador}</strong> · {p.nome}{p.forma && <SeloLinha a={p.forma.avaliacao} />}</p><p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · fez {p.linha} no último jogo · {p.oddVelvet ? <span className="font-semibold text-emerald-300">odd Velvet {odd(p.oddEstimada)}</span> : <>odd estimada {odd(p.oddEstimada)}</>}{p.valor !== undefined ? ` · fez ${p.valor} hoje` : ""}</p>
-            {p.forma && <p className="text-[11px] text-foreground">Média últimos 5: <strong>{num(p.forma.media5)}</strong> (bateu {p.forma.bateu5}/{p.forma.jogos5}) · últimos 10: <strong>{num(p.forma.media10)}</strong> (bateu {p.forma.bateu10}/{p.forma.jogos10}) · linha {p.linha}</p>}</div>
+            {p.forma && <p className="text-[11px] text-foreground">Média últimos 5: <strong>{num(p.forma.media5)}</strong> (bateu {p.forma.bateu5}/{p.forma.jogos5}) · últimos 10: <strong>{num(p.forma.media10)}</strong> (bateu {p.forma.bateu10}/{p.forma.jogos10}) · linha {p.linha}</p>}<PalitosJogadorNBA grafico={grafico(p)} linha={p.linha} nome={p.nome} /></div>
           <span className="flex items-center gap-2"><Prob prob={p.prob} />{p.ok === true ? <span className="text-xs font-semibold text-primary">✓</span> : p.ok === false ? <span className="text-xs font-semibold text-destructive">✗</span> : p.devolucao ? <span className="text-xs text-muted-foreground">não jogou</span> : null}</span>
         </li>)}</ul>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">

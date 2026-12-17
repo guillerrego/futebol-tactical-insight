@@ -1,3 +1,4 @@
+import { PalitosJogadorNBA, useGraficosJogadoresNBA } from "@/components/GraficoJogadorNBA";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ export function DoisJogosNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
   const porJogo = [...(lista ?? []).reduce((m, d) => m.set(d.eventoId, [...(m.get(d.eventoId) ?? []), d]), new Map<string, Destaque2J[]>())]
     .map(([id, itens]) => ({ id, jogo: itens[0]!.jogo, hora: itens[0]!.hora, itens: [...itens].sort((a, b) => b.prob - a.prob) }))
     .sort((a, b) => a.hora.localeCompare(b.hora));
+  const grafico = useGraficosJogadoresNBA(lista ?? [], jogos);
   return <section className="mb-6 rounded-xl border border-border bg-card p-4" aria-label="Forma nos 2 últimos jogos">
     <h2 className="font-semibold text-foreground">🔥 Forma {n === 1 ? "no último jogo" : `nos últimos ${n} jogos`}</h2>
     <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">Usar os últimos
@@ -60,6 +62,7 @@ export function DoisJogosNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
             <p className="text-foreground"><strong>{d.jogador}</strong> <span className="text-xs text-muted-foreground">({d.time})</span> · <strong className="text-primary">{d.mercado}</strong></p>
             <p className="text-xs text-muted-foreground">{d.ultimos.length === 1 ? <>Último jogo: <strong className="text-foreground">{d.ultimos[0]}</strong></> : <>Últimos {d.ultimos.length}: <strong className="text-foreground">{d.ultimos.join(" · ")}</strong> (bateu {d.bateu} de {d.ultimos.length}, média {num(d.mediaUltimos)})</>} · média nesse mercado {num(d.mediaTemporada)} ({pct(d.destaque)}) · odd estimada {odd(d.oddEstimada)}</p>
             {d.temporada && <p className="text-[11px] text-foreground">Média na temporada ({d.temporada.jogos} jogos): <strong>{num(d.temporada.pts)}</strong> pts · <strong>{num(d.temporada.reb)}</strong> reb · <strong>{num(d.temporada.ast)}</strong> ast · <strong>{num(d.temporada.tres)}</strong> de 3 · {num(d.temporada.min)} min</p>}
+            <PalitosJogadorNBA grafico={grafico(d)} linha={d.linha} nome={d.mercado} />
           </div>
           <span className="flex items-center gap-2"><Prob prob={d.prob} /><BotaoCupom sel={{ fixture_id: Number(d.eventoId), jogo: d.jogo, mercado: `${d.jogador} · ${d.mercado}`, probabilidade: Math.round(d.prob) }} /></span>
         </li>)}</ul>
