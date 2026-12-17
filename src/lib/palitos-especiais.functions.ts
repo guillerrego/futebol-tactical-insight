@@ -19,7 +19,7 @@ export type DetalheJogoFut = {
   casaId: number; foraId: number;
 };
 export type JogoPassadoFut = { data: string; adversario: string; gp1: number; gc1: number; gp2: number; gc2: number; esc: number | null; car: number | null; car1: number | null; car2: number | null };
-export type PalitosEspeciais = Record<number, { casa: JogoPassadoFut[]; fora: JogoPassadoFut[] }>;
+export type PalitosEspeciais = Record<number, { casa: JogoPassadoFut[]; fora: JogoPassadoFut[]; incompleto?: boolean }>;
 
 type Admin = Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
 type FixtureApi = {
@@ -61,7 +61,12 @@ async function detalhes(admin: Admin, ids: number[]): Promise<Map<number, Detalh
   const { api } = await import("./futebol-especiais.server");
   for (let i = 0; i < faltam.length && i < 60; i += 20) {
     const lote = faltam.slice(i, i + 20);
-    const r = await api<FixtureApi[]>(`fixtures?ids=${lote.join("-")}`).catch((e: unknown) => { ultimoErroEspeciais = e instanceof Error ? e.message : String(e); return null; });
+    // Limite por minuto da API (outras partes do app consultando ao mesmo tempo): espera e tenta mais uma vez.
+    let r: FixtureApi[] | null = null;
+    for (let t = 0; t < 2 && !r; t++) {
+      r = await api<FixtureApi[]>(`fixtures?ids=${lote.join("-")}`).catch((e: unknown) => { ultimoErroEspeciais = e instanceof Error ? e.message : String(e); return null; });
+      if (!r && t === 0 && /minuto/i.test(ultimoErroEspeciais)) await new Promise((ok) => setTimeout(ok, 8_000)); else if (!r) break;
+    }
     const linhas: { chave: string; resposta: Json; atualizado_em: string }[] = [];
     for (const f of r ?? []) {
       const d = f.fixture?.id ? lerDetalheFut(f) : null;
@@ -102,7 +107,9 @@ export async function palitosEspeciaisInterno(fixtures: number[]): Promise<Palit
       esc: d.esc ? d.esc[0] + d.esc[1] : null, car: d.car ? d.car[0] + d.car[1] : null,
       car1: d.car1 ? d.car1[0] + d.car1[1] : null, car2: d.car && d.car1 ? Math.max(0, d.car[0] + d.car[1] - d.car1[0] - d.car1[1]) : null }];
   }).reverse();
-  return Object.fromEntries(jogos.map((j) => [j.fixture, { casa: doTime(j.casaId), fora: doTime(j.foraId) }]));
+  // Incompleto = algum jogo passado ficou sem detalhe (a tela pergunta de novo em instantes).
+  const incompleto = (t: number) => (porTime.get(t) ?? []).some((r) => !det.has(r.fixture_id));
+  return Object.fromEntries(jogos.map((j) => [j.fixture, { casa: doTime(j.casaId), fora: doTime(j.foraId), ...(incompleto(j.casaId) || incompleto(j.foraId) ? { incompleto: true } : {}) }]));
 }
 
 export const palitosEspeciais = createServerFn({ method: "POST" })

@@ -25,7 +25,9 @@ export function MelhoresMercados({ data, jogos }: { data: string; jogos?: { id: 
   // 1º tempo, escanteios e cartões: detalhe dos últimos jogos de cada time (lido sob demanda, guardado no servidor).
   const lerEsp = useServerFn(palitosEspeciais);
   const fixturesEsp = [...new Set((r?.ranking ?? []).flatMap((l) => l.bons).filter((x) => /^(1º tempo|2º tempo|Escanteios|Cartões)/.test(x.mercado)).map((x) => x.fixture))].slice(0, 12);
-  const esp = useQuery({ queryKey: ["palitos-esp", fixturesEsp.join(",")], queryFn: () => lerEsp({ data: { fixtures: fixturesEsp } }), enabled: fixturesEsp.length > 0, staleTime: 30 * 60_000, retry: 1 });
+  const esp = useQuery({ queryKey: ["palitos-esp", fixturesEsp.join(",")], queryFn: () => lerEsp({ data: { fixtures: fixturesEsp } }), enabled: fixturesEsp.length > 0, staleTime: 30 * 60_000, retry: 1,
+    // Faltou detalhe (limite por minuto da API): pergunta de novo em 90 s; o que já veio fica guardado no servidor.
+    refetchInterval: (q) => (Object.values(q.state.data ?? {}).some((x) => x.incompleto) ? 90_000 : false) });
   const velvet = useOddsVelvet((r?.ranking ?? []).flatMap((l) => l.bons.map((x) => ({ ...x, esporte: "futebol" }))));
   return <section className="mb-6 rounded-xl border-2 border-accent/50 bg-card p-4" aria-label="Melhores mercados do dia">
     <div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-foreground">🏆 Melhores mercados do dia</h2>
