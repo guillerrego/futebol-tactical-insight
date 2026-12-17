@@ -39,8 +39,9 @@ export const Route = createFileRoute("/api/public/jobs/testar-velvet")({
         const evento = new URL(request.url).searchParams.get("evento") ?? "18487371";
         const corpo = await request.json().catch(() => ({})) as { itens?: { esporte: "futebol" | "nba"; jogo: string; hora?: string; mercado: string }[]; especiais?: number[] };
         if (corpo.especiais?.length) {
-          const { palitosEspeciaisInterno } = await import("@/lib/palitos-especiais.functions");
-          return Response.json(await palitosEspeciaisInterno(corpo.especiais.slice(0, 3)));
+          const mod = await import("@/lib/palitos-especiais.functions");
+          const r = await mod.palitosEspeciaisInterno(corpo.especiais.slice(0, 3));
+          return Response.json({ r, erro: mod.ultimoErroEspeciais });
         }
         if (corpo.itens?.length) {
           const { oddsVelvetInterno } = await import("@/lib/odds-velvet.functions");

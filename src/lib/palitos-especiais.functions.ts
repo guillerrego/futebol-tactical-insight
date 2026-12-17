@@ -49,6 +49,9 @@ export function lerDetalheFut(f: FixtureApi): DetalheJogoFut | null {
   return { ht: [h.home, h.away], ft: [ft.home, ft.away], esc: escC === null || escF === null ? null : [escC, escF], car: carC === null || carF === null ? null : [carC, carF], car1, casaId, foraId };
 }
 
+/** Último erro da API (para diagnóstico na rota de teste). */
+export let ultimoErroEspeciais = "";
+
 async function detalhes(admin: Admin, ids: number[]): Promise<Map<number, DetalheJogoFut>> {
   const out = new Map<number, DetalheJogoFut>();
   if (!ids.length) return out;
@@ -58,7 +61,7 @@ async function detalhes(admin: Admin, ids: number[]): Promise<Map<number, Detalh
   const { api } = await import("./futebol-especiais.server");
   for (let i = 0; i < faltam.length && i < 60; i += 20) {
     const lote = faltam.slice(i, i + 20);
-    const r = await api<FixtureApi[]>(`fixtures?ids=${lote.join("-")}`).catch(() => null);
+    const r = await api<FixtureApi[]>(`fixtures?ids=${lote.join("-")}`).catch((e: unknown) => { ultimoErroEspeciais = e instanceof Error ? e.message : String(e); return null; });
     const linhas: { chave: string; resposta: Json; atualizado_em: string }[] = [];
     for (const f of r ?? []) {
       const d = f.fixture?.id ? lerDetalheFut(f) : null;
