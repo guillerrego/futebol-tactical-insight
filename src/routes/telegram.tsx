@@ -34,8 +34,11 @@ function Pagina() {
   const { userId, carregando } = useContaApostas();
   const [data, setData] = useState(hojeBRT());
   const ler = useServerFn(enviadosTelegramDia);
-  const q = useQuery({ queryKey: ["telegram-dia", data, userId], queryFn: () => ler({ data: { data } }), enabled: !!userId, refetchInterval: 5 * 60_000 });
-  const r = q.data;
+  // Primeiro só os palpites (rápido); os gráficos chegam numa segunda leitura e completam a tela.
+  const base = useQuery({ queryKey: ["telegram-dia", data, userId, "base"], queryFn: () => ler({ data: { data, graficos: false } }), enabled: !!userId, refetchInterval: 5 * 60_000, retry: 1 });
+  const comGraf = useQuery({ queryKey: ["telegram-dia", data, userId, "graficos"], queryFn: () => ler({ data: { data } }), enabled: !!userId && !!base.data?.enviados.length, staleTime: 5 * 60_000, retry: 1 });
+  const q = base;
+  const r = comGraf.data ?? base.data;
   const abertas = (r?.enviados ?? []).flatMap((e) => e.palpite.pernas).filter((x) => x.resultado === null && Date.parse(x.hora) > Date.now());
   const velvet = useOddsVelvet(abertas);
   const turnos = [...new Set((r?.enviados ?? []).map((e) => e.turno))];
@@ -51,9 +54,10 @@ function Pagina() {
     {carregando ? <p className="text-sm text-muted-foreground">Conferindo sua conta…</p>
       : !userId ? <div className="space-y-2"><p className="text-sm text-muted-foreground">Entre na sua conta para ver os palpites.</p><EntrarApostas /></div>
       : q.isLoading ? <p className="animate-pulse text-sm text-muted-foreground">Carregando os palpites e os gráficos…</p>
-      : q.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar agora. Tente de novo.</p>
+      : q.isError ? <div role="alert" className="space-y-2 text-sm text-destructive"><p>Não foi possível carregar agora.</p><p className="text-xs text-muted-foreground">{q.error instanceof Error ? q.error.message : String(q.error)}</p><Button size="sm" variant="outline" onClick={() => void q.refetch()}>Tentar de novo</Button></div>
       : !r?.enviados.length ? <p className="text-sm text-muted-foreground">Nenhum palpite foi enviado ao Telegram nesta data{data === hojeBRT() ? " ainda (os envios saem às 11h e às 19h50)" : ""}.</p>
       : <>
+        {comGraf.isLoading && <p className="mb-2 animate-pulse text-xs text-muted-foreground">Carregando os gráficos…</p>}
         {conferidos.length > 0 && <p className="mb-3 text-sm text-muted-foreground">Nesta data: <strong className="text-foreground">{conferidos.filter((e) => e.palpite.resultado === "ganhou").length} de {conferidos.length}</strong> bateram.</p>}
         {turnos.map((t) => <section key={t} className="mb-6">
           <h2 className="mb-2 font-semibold text-foreground">{TURNO[t] ?? t}</h2>

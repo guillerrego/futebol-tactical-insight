@@ -18,7 +18,11 @@ export type EnviadosTelegramDia = {
   nba: Record<string, { casa: TimeNBAGrafico; fora: TimeNBAGrafico }>;
 };
 
-export async function enviadosTelegramDiaInterno(data: string): Promise<EnviadosTelegramDia> {
+/** Espera no máximo `ms`; passou disso, segue sem esse dado (a página abre com os palpites e sem o gráfico). */
+const comPrazo = <T,>(p: Promise<T>, ms: number, padrao: T): Promise<T> =>
+  Promise.race([p.catch(() => padrao), new Promise<T>((ok) => setTimeout(() => ok(padrao), ms))]);
+
+export async function enviadosTelegramDiaInterno(data: string, comGraficos = true): Promise<EnviadosTelegramDia> {
   const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
   const { conferir } = await import("./palpites-dia.functions");
   const { data: rows } = await admin.from("analises_futebol_cache").select("chave, resposta").in("chave", [`tg:${data}:manha`, `tg:${data}:noite`, `tg:${data}:teste`]);
@@ -30,6 +34,7 @@ export async function enviadosTelegramDiaInterno(data: string): Promise<Enviados
     conf.forEach((p, i) => enviados.push({ turno: r.chave.split(":")[2]!, bloco: lista[i]!.bloco, palpite: p }));
   }
   const pernas = enviados.flatMap((e) => e.palpite.pernas);
+  if (!comGraficos) return { enviados, futebol: {}, nba: {} };
   // Futebol: placar dos últimos 10 jogos de cada time; 1º/2º tempo, escanteios e cartões pelo detalhe dos jogos.
   const futebol: EnviadosTelegramDia["futebol"] = {};
   const fids = [...new Set(pernas.filter((x) => x.esporte === "futebol").map((x) => x.fixture))];
@@ -37,10 +42,11 @@ export async function enviadosTelegramDiaInterno(data: string): Promise<Enviados
     const { data: prev } = await admin.from("previsoes").select("fixture_id, payload").in("fixture_id", fids);
     const jogos = (prev ?? []).flatMap((p) => { const pl = p.payload as { casa?: string; fora?: string; casaId?: number; foraId?: number } | null; return pl?.casa && pl.fora ? [{ id: p.fixture_id, ...pl }] : []; });
     const { ultimosDosTimes } = await import("./ultimos.server");
-    const u = await ultimosDosTimes(admin, [...new Set(jogos.flatMap((j) => (j.casaId && j.foraId ? [j.casaId, j.foraId] : [])))]).catch(() => ({})) as Record<number, Ultimos>;
+    const u = await comPrazo(ultimosDosTimes(admin, [...new Set(jogos.flatMap((j) => (j.casaId && j.foraId ? [j.casaId, j.foraId] : [])))]) as Promise<Record<number, Ultimos>>, 8_000, {});
     const comEspecial = [...new Set(pernas.filter((x) => x.esporte === "futebol" && /^(1º tempo|2º tempo|Escanteios|Cartões)/.test(x.mercado)).map((x) => x.fixture))].slice(0, 12);
     const { palitosEspeciaisInterno } = await import("./palitos-especiais.functions");
-    const esp = comEspecial.length ? await palitosEspeciaisInterno(comEspecial).catch(() => ({})) as Awaited<ReturnType<typeof palitosEspeciaisInterno>> : {};
+    // Detalhe de 1º/2º tempo, escanteios e cartões: pode esperar o limite da API de futebol; no máximo 8 s.
+    const esp = comEspecial.length ? await comPrazo(palitosEspeciaisInterno(comEspecial), 8_000, {} as Awaited<ReturnType<typeof palitosEspeciaisInterno>>) : {};
     for (const j of jogos) {
       const e = esp[j.id];
       futebol[j.id] = { casa: j.casa!, fora: j.fora!, ...(j.casaId && u[j.casaId] ? { ultimosCasa: u[j.casaId] } : {}), ...(j.foraId && u[j.foraId] ? { ultimosFora: u[j.foraId] } : {}), ...(e ? { especiais: { casa: e.casa, fora: e.fora } } : {}) };
@@ -53,7 +59,7 @@ export async function enviadosTelegramDiaInterno(data: string): Promise<Enviados
     const { carregarNBA } = await import("./nba.server");
     const prox = new Date(Date.parse(`${data}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
     for (const d of [data, prox]) {
-      for (const j of await carregarNBA(d).catch(() => [])) {
+      for (const j of await comPrazo(carregarNBA(d), 8_000, [] as Awaited<ReturnType<typeof carregarNBA>>)) {
         if (!nids.has(j.id) || nba[j.id]) continue;
         const t = (x: typeof j.casa): TimeNBAGrafico => ({ nome: x.nome, historico: { partidas: (x.historico?.partidas ?? []).slice(0, 10).map((p) => ({ feitos: p.feitos, sofridos: p.sofridos, hora: p.hora, adversario: p.adversario })) } });
         nba[j.id] = { casa: t(j.casa), fora: t(j.fora) };
@@ -63,7 +69,7 @@ export async function enviadosTelegramDiaInterno(data: string): Promise<Enviados
   return { enviados, futebol, nba };
 }
 
-export const enviadosTelegramDia = createServerFn({ method: "GET" })
+export const enviadosTelegramDia = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
-  .handler(({ data }) => enviadosTelegramDiaInterno(data.data));
+  .inputValidator(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), graficos: z.boolean().optional() }))
+  .handler(({ data }) => enviadosTelegramDiaInterno(data.data, data.graficos ?? true));
