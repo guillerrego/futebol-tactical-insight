@@ -38,6 +38,14 @@ export const Route = createFileRoute("/api/public/jobs/testar-velvet")({
         if (falha) return falha;
         const evento = new URL(request.url).searchParams.get("evento") ?? "18487371";
         const corpo = await request.json().catch(() => ({})) as { itens?: { esporte: "futebol" | "nba"; jogo: string; hora?: string; mercado: string }[]; especiais?: number[] };
+        const tg = (corpo as { telegram?: string }).telegram;
+        if (tg) {
+          const { enviadosTelegramDiaInterno } = await import("@/lib/telegram-tela.functions");
+          const r = await enviadosTelegramDiaInterno(tg);
+          return Response.json({ enviados: r.enviados.length, pernas: r.enviados.flatMap((e) => e.palpite.pernas.map((x) => `${e.turno} | ${e.bloco} | ${x.esporte} | ${x.mercado} | ${x.resultado ?? "aguardando"}`)),
+            futebolComGrafico: Object.entries(r.futebol).map(([id, f]) => `${id} ${f.casa}: ${f.ultimosCasa?.dez?.length ?? f.ultimosCasa?.jogos.length ?? 0} jogos, ${f.fora}: ${f.ultimosFora?.dez?.length ?? f.ultimosFora?.jogos.length ?? 0}${f.especiais ? `, especiais ${f.especiais.casa.length}/${f.especiais.fora.length}` : ""}`),
+            nbaComGrafico: Object.entries(r.nba).map(([id, n]) => `${id} ${n.casa.nome} ${n.casa.historico.partidas.length} / ${n.fora.nome} ${n.fora.historico.partidas.length}`) });
+        }
         if (corpo.especiais?.length) {
           const mod = await import("@/lib/palitos-especiais.functions");
           const r = await mod.palitosEspeciaisInterno(corpo.especiais.slice(0, 3));
