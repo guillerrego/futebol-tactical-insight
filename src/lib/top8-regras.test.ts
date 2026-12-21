@@ -15,6 +15,7 @@ describe("regras do Top 8 (futebol)", () => {
       { chance: 90, tipo: "Bom" },
       { chance: 90, odd: 1.2, tipo: "Menos de gols" }, // real 80 × 1,2 = 0,96: sem valor
       { chance: 90, odd: 1.2, tipo: "Bom" },
+      { chance: 90, odd: 1.3, oddEstimada: true, tipo: "Bom" },
     ], porTipo);
     expect(r).toHaveLength(1);
     expect(r[0]!.ev).toBe(8);
