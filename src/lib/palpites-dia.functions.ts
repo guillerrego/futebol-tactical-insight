@@ -1095,7 +1095,7 @@ export async function carregarHistoricoTop8(esporte: "futebol" | "nba") {
   type Guardado = import("./panorama-top.functions").ItemTop;
   type Item = Guardado & { resultado: ResultadoDia };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const CHAVE = `t8-historico-${esporte}-v2`;
+  const CHAVE = `t8-historico-${esporte}-v3`;
   const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta, atualizado_em").eq("chave", CHAVE).maybeSingle();
   if (c && Date.now() - Date.parse(c.atualizado_em) < 5 * 60_000) return c.resposta as unknown as { dias: { data: string; itens: Item[] }[] };
   const [{ data: novos }, { data: ultimos }, { data: antigos }] = await Promise.all([
@@ -1113,6 +1113,23 @@ export async function carregarHistoricoTop8(esporte: "futebol" | "nba") {
     const feito = Date.parse(r.atualizado_em);
     const itens = ((r.resposta as unknown as { itens?: Guardado[] } | null)?.itens ?? []).filter((x) => x.esporte === esporte && Date.parse(x.hora) > feito);
     if (itens.length) porDia.set(dia, itens);
+  }
+  // Palpites guardados sem odd (antes de 20/12/2026): usa a odd de fechamento da 99play (`fecha99:{fixture}`), quando o app guardou.
+  if (esporte === "futebol") {
+    const semOdd = [...new Set([...porDia.values()].flat().filter((x) => !x.odd).map((x) => x.fixture))];
+    const { oddDoMercado99 } = await import("./odds-99play");
+    const fecha = new Map<number, { casa?: string; fora?: string; odds?: import("./odds-99play").Odd99 }>();
+    for (let k = 0; k < semOdd.length; k += 200) {
+      const { data: fx } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", semOdd.slice(k, k + 200).map((f) => `fecha99:${f}`));
+      for (const r of fx ?? []) fecha.set(Number(r.chave.slice(8)), r.resposta as never);
+    }
+    for (const [dia, itens] of porDia) porDia.set(dia, itens.map((x) => {
+      const f = x.odd ? undefined : fecha.get(x.fixture);
+      if (!f?.odds) return x;
+      const [casa = f.casa ?? "", fora = f.fora ?? ""] = x.jogo.split(" × ");
+      const odd = oddDoMercado99(f.odds, casa, fora, x.mercado);
+      return odd ? { ...x, odd, oddFechamento: true } : x;
+    }));
   }
   const dias: { data: string; itens: Item[] }[] = [];
   for (const [dia, itens] of [...porDia].sort((a, b) => b[0].localeCompare(a[0]))) {

@@ -8,7 +8,7 @@ import type { Json } from "@/integrations/supabase/types";
  * do dia (futebol e NBA, feitos antes do jogo, de jogos que ainda não começaram) e a IA escolhe os 8 mais favoráveis,
  * pesando o acerto real de cada tipo de mercado (panoramas, Certeiras e Melhores mercados do dia).
  */
-export type ItemTop = { esporte: "futebol" | "nba"; fixture: number; jogo: string; hora: string; mercado: string; chance: number; odd?: number; oddEstimada?: boolean; evento99?: number; tipo: string;
+export type ItemTop = { esporte: "futebol" | "nba"; fixture: number; jogo: string; hora: string; mercado: string; chance: number; odd?: number; oddEstimada?: boolean; /** Odd de fechamento da 99play (palpite guardado sem odd). */ oddFechamento?: boolean; evento99?: number; tipo: string;
   confianca: "alta" | "media"; motivo: string; desempenhoTipo?: { acerto: number; chanceMedia: number; resolvidos: number; roi: number | null } };
 type Top = { itens: ItemTop[]; resumo: string; geradoEm: string; candidatos: number };
 
@@ -59,6 +59,21 @@ export async function top8PanoramasInterno(data: { data: string; gerar: boolean;
         .flatMap((g) => g.palpites.map((p) => ({ esporte, fixture: g.fixture, jogo: g.jogo, hora: g.hora, mercado: p.mercado, chance: p.chance,
           ...(p.odd ? { odd: p.odd } : {}), ...(p.oddEstimada ? { oddEstimada: true } : {}), ...(g.evento99 ? { evento99: g.evento99 } : {}) })));
       const cands = doDia(rows, data.esporte);
+      // Futebol: palpite de panorama sem odd ganha a odd da 99play de agora, para o lucro do Top 8 poder ser medido (20/12/2026).
+      if (data.esporte === "futebol" && cands.some((x) => !x.odd)) {
+        try {
+          const [{ carregarOdds99 }, { oddsDoJogo, oddDoMercado99 }] = await Promise.all([import("./odds-99play.functions"), import("./odds-99play")]);
+          const jogos = [...new Map(cands.filter((x) => !x.odd).map((x) => { const [casa = "", fora = ""] = x.jogo.split(" × "); return [x.fixture, { casa, fora, fixture: x.fixture }]; })).values()];
+          const o = await Promise.race([carregarOdds99({ jogos }), new Promise<{ erro: string }>((ok) => setTimeout(() => ok({ erro: "tempo" }), 30_000))]);
+          if ("odds" in o) for (const [i, x] of cands.entries()) {
+            if (x.odd) continue;
+            const [casa = "", fora = ""] = x.jogo.split(" × ");
+            const e = oddsDoJogo(o.odds, casa, fora);
+            const odd = e ? oddDoMercado99(e, casa, fora, x.mercado) : undefined;
+            if (odd) cands[i] = { ...x, odd, ...(e && !x.evento99 ? { evento99: e.eventoId } : {}) };
+          }
+        } catch (e) { console.error("Odds 99play no Top 8", e); }
+      }
       if (cands.length < 3) return { erro: `Ainda há poucos panoramas ${data.esporte === "nba" ? "da NBA" : "de futebol"} feitos hoje (de jogos que não começaram). Gere os panoramas dos jogos que te interessam e tente de novo.` };
       // Desempenho real por tipo de mercado: panoramas (futebol e NBA), Certeiras e Melhores mercados do dia.
       const [lib, { tipoMercado }, fns] = await Promise.all([import("./palpites-dia"), import("./mercados-dia"), import("./palpites-dia.functions")]);
