@@ -129,12 +129,16 @@ export async function gerarPanoramaNBA(data: { eventoId: string; data: string; g
       // Com a múltipla do app, os palpites são as 3 pernas dela; sem ela, os que a IA escolheu.
       const palpites = multipla ? multipla.pernas.map((p) => ({ mercado: p.mercado, chance: p.chance, odd: p.odd, ...(p.oddEstimada ? { oddEstimada: true } : {}) }))
         : palpitesDoPanorama(texto, contexto.mercados).map((x) => { const m = mercados.find((y) => y.nome === x.mercado); return m?.odd ? { ...x, odd: m.odd, ...(m.oddEstimada ? { oddEstimada: true } : {}) } : x; });
+      // Para o Top 8 (24/12/2026): mercados com odd real da 99play (vencedor, handicap, totais, pontos do time) de 1,15+ e
+      // que valem a pena pela chance do app — os palpites do panorama costumam ser jogadores de odd 1,01–1,08.
+      const candidatosTop8 = mercados.filter((m) => !m.oddEstimada && m.odd && m.odd >= 1.15 && (m.prob / 100) * m.odd > 1)
+        .sort((a, b) => b.prob - a.prob).slice(0, 4).map((m) => ({ mercado: m.nome, chance: m.prob, odd: m.odd! }));
       const resposta: Resposta = { texto, geradoEm: new Date().toISOString(), jogo: `${j.fora.nome} @ ${j.casa.nome}`, palpites, multipla };
       const agora = new Date().toISOString();
       const linhas = [{ chave, resposta: resposta as unknown as Json, atualizado_em: agora }, { chave: ultima, resposta: resposta as unknown as Json, atualizado_em: agora }];
       // Estatísticas: palpites do último panorama feito antes do jogo (`pannba:{eventoId}`).
       if (palpites.length && Date.parse(j.hora) > Date.now()) linhas.push({ chave: `pannba:${data.eventoId}`, atualizado_em: agora,
-        resposta: { fixture: Number(data.eventoId), jogo: resposta.jogo, hora: j.hora, palpites, geradoEm: resposta.geradoEm, ...(t ? { evento99: t.eventoId } : {}) } as unknown as Json });
+        resposta: { fixture: Number(data.eventoId), jogo: resposta.jogo, hora: j.hora, palpites, candidatosTop8, geradoEm: resposta.geradoEm, ...(t ? { evento99: t.eventoId } : {}) } as unknown as Json });
       await supabaseAdmin.from("analises_futebol_cache").upsert(linhas);
       // Histórico guardado (5 min) apagado para o panorama novo aparecer já na lista "Panoramas feitos".
       await supabaseAdmin.from("analises_futebol_cache").delete().eq("chave", "pannba-historico-v5");

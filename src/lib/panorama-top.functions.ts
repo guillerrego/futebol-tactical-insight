@@ -52,13 +52,15 @@ export async function top8PanoramasInterno(data: { data: string; gerar: boolean;
       const { data: bloqueio } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", "gateway-bloqueado").maybeSingle();
       if (bloqueio) return bloqueio.resposta as unknown as { erro: string };
       // Palpites dos panoramas do dia (último feito antes de cada jogo), só jogos que ainda não começaram.
-      type Guardado = { fixture: number; jogo: string; hora: string; palpites: { mercado: string; chance: number; odd?: number; oddEstimada?: boolean }[]; evento99?: number };
+      type PalpiteG = { mercado: string; chance: number; odd?: number; oddEstimada?: boolean };
+      type Guardado = { fixture: number; jogo: string; hora: string; palpites: PalpiteG[]; candidatosTop8?: PalpiteG[]; evento99?: number };
       const { data: rows } = await supabaseAdmin.from("analises_futebol_cache").select("resposta")
         .like("chave", data.esporte === "nba" ? "pannba:%" : "pan:%").order("atualizado_em", { ascending: false }).limit(data.esporte === "nba" ? 200 : 400);
       const diaBR = (h: string) => new Date(h).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
       const doDia = (rows: { resposta: unknown }[] | null, esporte: "futebol" | "nba") => (rows ?? []).map((r) => r.resposta as Guardado)
-        .filter((g) => g?.palpites?.length && diaBR(g.hora) === data.data && Date.parse(g.hora) > Date.now() + 5 * 60_000)
-        .flatMap((g) => g.palpites.map((p) => ({ esporte, fixture: g.fixture, jogo: g.jogo, hora: g.hora, mercado: p.mercado, chance: p.chance,
+        .filter((g) => (g?.palpites?.length || g?.candidatosTop8?.length) && diaBR(g.hora) === data.data && Date.parse(g.hora) > Date.now() + 5 * 60_000)
+        // NBA (24/12/2026): também os mercados com odd real que o panorama separou para o Top 8.
+        .flatMap((g) => [...new Map([...(g.palpites ?? []), ...(g.candidatosTop8 ?? [])].map((p) => [p.mercado, p] as const)).values()].map((p) => ({ esporte, fixture: g.fixture, jogo: g.jogo, hora: g.hora, mercado: p.mercado, chance: p.chance,
           ...(p.odd ? { odd: p.odd } : {}), ...(p.oddEstimada ? { oddEstimada: true } : {}), ...(g.evento99 ? { evento99: g.evento99 } : {}) })));
       const cands = doDia(rows, data.esporte);
       // Futebol: palpite de panorama sem odd ganha a odd da 99play de agora, para o lucro do Top 8 poder ser medido (20/12/2026).
@@ -76,7 +78,7 @@ export async function top8PanoramasInterno(data: { data: string; gerar: boolean;
           }
         } catch (e) { console.error("Odds 99play no Top 8", e); }
       }
-      if (cands.length < 3) return { erro: `Ainda há poucos panoramas ${data.esporte === "nba" ? "da NBA" : "de futebol"} feitos hoje (de jogos que não começaram). Gere os panoramas dos jogos que te interessam e tente de novo.` };
+      if (!cands.length) return { erro: `Ainda há poucos panoramas ${data.esporte === "nba" ? "da NBA" : "de futebol"} feitos hoje (de jogos que não começaram). Gere os panoramas dos jogos que te interessam e tente de novo.` };
       // NBA: palpite sem odd real (sem odd ou estimada pela chance) procura a odd da Velvet Spin, que tem jogadores (21/12/2026).
       if (data.esporte === "nba" && cands.some((x) => !x.odd || x.oddEstimada)) {
         try {
@@ -104,7 +106,7 @@ export async function top8PanoramasInterno(data: { data: string; gerar: boolean;
       const comTipo = cands.map((c) => ({ ...c, tipo: lib.tipoCerteira(c, tipoMercado) }));
       // Futebol e NBA: odd real mínima 1,15, só com valor pela chance real (corrigida pelo tipo) e ordenado pela chance real (21/12/2026).
       const base: (typeof comTipo[number] & { chanceReal?: number; ev?: number })[] = regras.filtrarCandidatosTop8(comTipo, porTipo).sort((a, b) => b.chanceReal - a.chanceReal || b.ev - a.ev);
-      if (base.length < 3) return { erro: `Hoje há poucos palpites ${data.esporte === "nba" ? "da NBA" : "de futebol"} com odd de 1,15 ou mais e que valem a pena pela chance real. Gere mais panoramas ou volte mais tarde.` };
+      if (!base.length) return { erro: `Hoje não há palpites ${data.esporte === "nba" ? "da NBA" : "de futebol"} com odd de 1,15 ou mais que valem a pena pela chance real. Gere mais panoramas ou volte mais tarde.` };
       const lista = base.slice(0, 80).map((c, i) => ({ ...c, id: i + 1 }));
       const contexto = {
         palpites: lista.map((c) => ({ id: c.id, esporte: c.esporte, jogo: c.jogo, mercado: c.mercado, tipo: c.tipo, chance: c.chance, odd: c.odd ?? null, oddEstimada: !!c.oddEstimada,
@@ -115,6 +117,19 @@ export async function top8PanoramasInterno(data: { data: string; gerar: boolean;
       const chave = `top8:${data.esporte}:${data.data}:${Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, "0")).join("").slice(0, 24)}`;
       const { data: c } = await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle();
       if (c) return c.resposta as unknown as Top;
+      // Com 1 ou 2 candidatos não há o que escolher: entram direto (24/12/2026, pedido do usuário: Top 8 mesmo com poucos palpites).
+      if (lista.length <= 2) {
+        const itens: ItemTop[] = lista.map(({ id: _id, ...x }) => {
+          const d = porTipo.get(x.tipo);
+          return { ...x, confianca: "media" as const, motivo: `Passou nas regras do Top 8: odd ${x.odd?.toFixed(2).replace(".", ",")} com valor pela chance real${x.chanceReal !== undefined ? ` (${String(x.chanceReal).replace(".", ",")}%)` : ""}.`,
+            ...(d ? { desempenhoTipo: { acerto: d.acerto, chanceMedia: d.chanceMedia, resolvidos: d.resolvidos, roi: d.roi } } : {}) };
+        });
+        const top: Top = { itens: regras.umPorJogo(itens), resumo: `Só ${lista.length === 1 ? "1 palpite passou" : "2 palpites passaram"} nas regras hoje (odd 1,15+ com valor e 1 por jogo).`, geradoEm: new Date().toISOString(), candidatos: lista.length };
+        const agora = new Date().toISOString();
+        await supabaseAdmin.from("analises_futebol_cache").upsert([{ chave, resposta: top as unknown as Json, atualizado_em: agora }, { chave: ultima, resposta: top as unknown as Json, atualizado_em: agora }]);
+        await guardarTop8(supabaseAdmin, data.esporte, data.data, top.itens).catch((e) => console.error("Guardar top 8", e));
+        return top;
+      }
       const apiKey = (await import("./ai/config.server.ts")).configIA()?.apiKey;
       if (!apiKey) return { erro: "A IA não está configurada: falta a chave GEMINI_API_KEY (ou OPENAI_API_KEY)." };
       const { createTextCall } = await import("./ai/responses.server.ts");
