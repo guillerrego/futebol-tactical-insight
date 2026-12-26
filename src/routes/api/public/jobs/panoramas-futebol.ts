@@ -9,6 +9,9 @@ import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
  * Desde 26/12/2026 (pedido do usuário: panoramas todos os dias às 08:00 e 14:00 de Brasília), o agendador chama com
  * `?janela=manha` (08:00–08:25, jogos que começam até 14:30) e `?janela=tarde` (14:00–14:25, jogos até 23:59),
  * várias vezes seguidas para passar de 20 jogos; sem `janela`, continua o comportamento antigo (30 min a 3 h).
+ * `?janela=pre50` (de 10 em 10 min): refaz o panorama dos jogos que começam entre 45 e 55 min, mesmo já tendo um,
+ * e avisa no Telegram o que mudou em relação ao anterior (palpites que entraram/saíram, chance que mudou 5+ pontos,
+ * desfalques). Se os dados do jogo não mudaram, o panorama sai do cache e não há aviso.
  */
 const DE_MS = 30 * 60_000;
 const ATE_MS = 3 * 3600_000;
@@ -25,10 +28,12 @@ export const Route = createFileRoute("/api/public/jobs/panoramas-futebol")({
         const janela = new URL(request.url).searchParams.get("janela");
         // Fim da janela no horário de Brasília (UTC−3) do dia de hoje.
         const hojeBR = new Date(agora - 3 * 3600_000).toISOString().slice(0, 10);
-        const fimJanela = janela === "manha" ? Date.parse(`${hojeBR}T14:30:00-03:00`) : janela === "tarde" ? Date.parse(`${hojeBR}T23:59:59-03:00`) : agora + ATE_MS;
+        const pre50 = janela === "pre50";
+        const inicioJanela = pre50 ? agora + 45 * 60_000 : agora + DE_MS;
+        const fimJanela = pre50 ? agora + 55 * 60_000 : janela === "manha" ? Date.parse(`${hojeBR}T14:30:00-03:00`) : janela === "tarde" ? Date.parse(`${hojeBR}T23:59:59-03:00`) : agora + ATE_MS;
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: prev } = await supabaseAdmin.from("previsoes").select("fixture_id, hora, payload")
-          .gt("hora", new Date(agora + DE_MS).toISOString()).lte("hora", new Date(fimJanela).toISOString()).order("hora");
+          .gt("hora", new Date(inicioJanela).toISOString()).lte("hora", new Date(fimJanela).toISOString()).order("hora");
         const candidatos = (prev ?? []).filter((p) => {
           const pl = p.payload as { placar?: string | null; status?: string } | null;
           return !pl?.placar && (!pl?.status || ["NS", "TBD"].includes(pl.status));
@@ -37,7 +42,13 @@ export const Route = createFileRoute("/api/public/jobs/panoramas-futebol")({
         const { data: feitos } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta")
           .in("chave", candidatos.map((id) => `panorama-pre:${id}`));
         const recente = new Set((feitos ?? []).filter((r) => agora - Date.parse((r.resposta as { geradoEm?: string } | null)?.geradoEm ?? "") < REFAZER_MS).map((r) => Number(r.chave.slice("panorama-pre:".length))));
-        const fila = candidatos.filter((id) => !recente.has(id)).slice(0, MAX_POR_RODADA);
+        const fila = candidatos.filter((id) => pre50 || !recente.has(id)).slice(0, MAX_POR_RODADA);
+        type Pan = import("@/lib/panorama-mudancas").PanGuardado;
+        const lerPan = async (ids: number[]) => {
+          const { data } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta").in("chave", ids.map((id) => `pan:${id}`));
+          return new Map((data ?? []).map((r) => [Number(r.chave.slice(4)), r.resposta as unknown as Pan]));
+        };
+        const antes = pre50 && fila.length ? await lerPan(fila) : new Map<number, Pan>();
         const { gerarPanoramaFutebol } = await import("@/lib/panorama-futebol.functions");
         const resultados: { fixture: number; ok: boolean; erro?: string }[] = [];
         const lista = [...fila];
@@ -49,7 +60,27 @@ export const Route = createFileRoute("/api/public/jobs/panoramas-futebol")({
             if ("erro" in r && /crédito|bloque|chave|quota|configurad/i.test(r.erro)) lista.length = 0;
           }
         }));
-        return Response.json({ ok: true, janela, candidatos: candidatos.length, jaTinham: recente.size, gerados: resultados.filter((x) => x.ok).length, falhas: resultados.filter((x) => !x.ok) });
+        // 50 min antes: compara com o panorama anterior e avisa no Telegram o que mudou.
+        const avisos: { fixture: number; enviado: boolean; erro?: string }[] = [];
+        if (pre50 && antes.size) {
+          const depois = await lerPan([...antes.keys()]);
+          const token = process.env["TELEGRAM_BOT_TOKEN"]?.trim(), chat = process.env["TELEGRAM_CHAT_ID"]?.trim();
+          const app = (process.env["ENDERECO_APP"] ?? "https://craque-ia.guyllerregoo.workers.dev").replace(/\/$/, "");
+          const { diferencasPanorama, textoMudancas } = await import("@/lib/panorama-mudancas");
+          for (const [id, a] of antes) {
+            const d = depois.get(id);
+            if (!d || !a?.palpites || d.geradoEm === a.geradoEm) continue;
+            const dif = diferencasPanorama(a, d);
+            if (!dif.algo) continue;
+            if (!token || !chat) { avisos.push({ fixture: id, enviado: false, erro: "sem Telegram" }); continue; }
+            try {
+              const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: chat, text: textoMudancas(a, d, dif, app), parse_mode: "HTML", disable_web_page_preview: true }), signal: AbortSignal.timeout(15_000) });
+              avisos.push({ fixture: id, enviado: r.ok });
+            } catch (e) { avisos.push({ fixture: id, enviado: false, erro: String(e) }); }
+          }
+        }
+        return Response.json({ ok: true, janela, avisos, candidatos: candidatos.length, jaTinham: recente.size, gerados: resultados.filter((x) => x.ok).length, falhas: resultados.filter((x) => !x.ok) });
       },
     },
   },

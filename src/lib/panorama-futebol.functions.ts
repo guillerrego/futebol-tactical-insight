@@ -106,7 +106,9 @@ export async function gerarPanoramaFutebol(data: { fixture: number; gerar: boole
         const { oddDoMercado99 } = await import("./odds-99play");
         const comOdd = palpites.map((x) => { const odd = o99 ? oddDoMercado99(o99, p.casa!, p.fora!, x.mercado) : undefined; return odd ? { ...x, odd } : x; });
         linhas.push({ chave: `pan:${data.fixture}`, atualizado_em: agora,
-          resposta: { fixture: data.fixture, jogo: resposta.jogo, hora, palpites: comOdd, geradoEm: resposta.geradoEm, ...(o99 ? { evento99: o99.eventoId } : {}) } as unknown as Json });
+          resposta: { fixture: data.fixture, jogo: resposta.jogo, hora, palpites: comOdd, geradoEm: resposta.geradoEm, ...(o99 ? { evento99: o99.eventoId } : {}),
+            // Desfalques do momento, para avisar se mudarem no panorama de 50 min antes (26/12/2026).
+            desfalques: (p["desfalques"] as { casa?: unknown[]; fora?: unknown[] } | undefined) ?? null } as unknown as Json });
       }
       await supabaseAdmin.from("analises_futebol_cache").upsert(linhas);
       // Histórico guardado (5 min) apagado para o panorama novo aparecer já na lista "Panoramas feitos".
