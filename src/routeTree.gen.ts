@@ -16,6 +16,7 @@ import { Route as DesempenhoRouteImport } from './routes/desempenho'
 import { Route as DiaEstatisticasRouteImport } from './routes/dia-estatisticas'
 import { Route as InstalarRouteImport } from './routes/instalar'
 import { Route as JogosRouteImport } from './routes/jogos'
+import { Route as LucroRouteImport } from './routes/lucro'
 import { Route as MercadosEstatisticasRouteImport } from './routes/mercados-estatisticas'
 import { Route as NbaRouteImport } from './routes/nba'
 import { Route as NbaAcertosRouteImport } from './routes/nba-acertos'
@@ -71,6 +72,11 @@ const InstalarRoute = InstalarRouteImport.update({
 const JogosRoute = JogosRouteImport.update({
   id: '/jogos',
   path: '/jogos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LucroRoute = LucroRouteImport.update({
+  id: '/lucro',
+  path: '/lucro',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MercadosEstatisticasRoute = MercadosEstatisticasRouteImport.update({
@@ -195,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/dia-estatisticas': typeof DiaEstatisticasRoute
   '/instalar': typeof InstalarRoute
   '/jogos': typeof JogosRoute
+  '/lucro': typeof LucroRoute
   '/mercados-estatisticas': typeof MercadosEstatisticasRoute
   '/nba': typeof NbaRoute
   '/nba-acertos': typeof NbaAcertosRoute
@@ -225,6 +232,7 @@ export interface FileRoutesByTo {
   '/dia-estatisticas': typeof DiaEstatisticasRoute
   '/instalar': typeof InstalarRoute
   '/jogos': typeof JogosRoute
+  '/lucro': typeof LucroRoute
   '/mercados-estatisticas': typeof MercadosEstatisticasRoute
   '/nba': typeof NbaRoute
   '/nba-acertos': typeof NbaAcertosRoute
@@ -256,6 +264,7 @@ export interface FileRoutesById {
   '/dia-estatisticas': typeof DiaEstatisticasRoute
   '/instalar': typeof InstalarRoute
   '/jogos': typeof JogosRoute
+  '/lucro': typeof LucroRoute
   '/mercados-estatisticas': typeof MercadosEstatisticasRoute
   '/nba': typeof NbaRoute
   '/nba-acertos': typeof NbaAcertosRoute
@@ -288,6 +297,7 @@ export interface FileRouteTypes {
     | '/dia-estatisticas'
     | '/instalar'
     | '/jogos'
+    | '/lucro'
     | '/mercados-estatisticas'
     | '/nba'
     | '/nba-acertos'
@@ -318,6 +328,7 @@ export interface FileRouteTypes {
     | '/dia-estatisticas'
     | '/instalar'
     | '/jogos'
+    | '/lucro'
     | '/mercados-estatisticas'
     | '/nba'
     | '/nba-acertos'
@@ -348,6 +359,7 @@ export interface FileRouteTypes {
     | '/dia-estatisticas'
     | '/instalar'
     | '/jogos'
+    | '/lucro'
     | '/mercados-estatisticas'
     | '/nba'
     | '/nba-acertos'
@@ -379,6 +391,7 @@ export interface RootRouteChildren {
   DiaEstatisticasRoute: typeof DiaEstatisticasRoute
   InstalarRoute: typeof InstalarRoute
   JogosRoute: typeof JogosRoute
+  LucroRoute: typeof LucroRoute
   MercadosEstatisticasRoute: typeof MercadosEstatisticasRoute
   NbaRoute: typeof NbaRoute
   NbaAcertosRoute: typeof NbaAcertosRoute
@@ -451,6 +464,13 @@ declare module '@tanstack/react-router' {
       path: '/jogos'
       fullPath: '/jogos'
       preLoaderRoute: typeof JogosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lucro': {
+      id: '/lucro'
+      path: '/lucro'
+      fullPath: '/lucro'
+      preLoaderRoute: typeof LucroRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mercados-estatisticas': {
@@ -611,6 +631,7 @@ const rootRouteChildren: RootRouteChildren = {
   DiaEstatisticasRoute: DiaEstatisticasRoute,
   InstalarRoute: InstalarRoute,
   JogosRoute: JogosRoute,
+  LucroRoute: LucroRoute,
   MercadosEstatisticasRoute: MercadosEstatisticasRoute,
   NbaRoute: NbaRoute,
   NbaAcertosRoute: NbaAcertosRoute,

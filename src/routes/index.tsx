@@ -42,6 +42,7 @@ function Index() {
           <h1 className="mt-3 font-display text-5xl uppercase leading-none text-foreground md:text-7xl">Jogos de hoje</h1>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             <Link to="/telegram" className="inline-block rounded-md bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground hover:opacity-90">📲 Melhores do dia (Telegram) →</Link>
+            <Link to="/lucro" className="inline-block rounded-md border border-primary/50 bg-primary/10 px-3 py-1 text-sm font-semibold text-primary hover:bg-primary/20">💰 Só o que dá lucro →</Link>
             <Link to="/desempenho" className="inline-block rounded-md border border-primary/50 px-3 py-1 text-sm font-semibold text-primary hover:bg-primary/10">📊 O que está dando lucro →</Link>
           </div>
         </header>
