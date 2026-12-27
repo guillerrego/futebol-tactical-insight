@@ -48,6 +48,13 @@ export const Route = createFileRoute("/api/public/jobs/testar-velvet")({
           const tt = (n: string) => times.find((x) => x.nome === n);
           return Response.json(j ? { casa: lado(j.casa), fora: lado(j.fora), temporada: { casa: tt(j.casa.nome) && { media: tt(j.casa.nome)!.media, sofridos: tt(j.casa.nome)!.sofridos, estilo: tt(j.casa.nome)!.estilo }, fora: tt(j.fora.nome) && { media: tt(j.fora.nome)!.media, sofridos: tt(j.fora.nome)!.sofridos, estilo: tt(j.fora.nome)!.estilo } } } : { erro: "jogo não achado", ids: jogos.map((x) => `${x.id} ${x.fora.nome} @ ${x.casa.nome}`) });
         }
+        const w1 = (corpo as { w1?: { esporte: "futebol" | "nba"; fixture?: number; jogo: string; mercado: string }[] }).w1;
+        if (w1) {
+          const { odds1winInterno } = await import("@/lib/odds-1win.server");
+          const { oddsVelvetInterno } = await import("@/lib/odds-velvet.functions");
+          const [w, v] = await Promise.all([odds1winInterno(w1), oddsVelvetInterno(w1)]);
+          return Response.json(w1.map((i, n) => ({ ...i, w1: w[n], velvet: v[n] })));
+        }
         const lh = (corpo as { lucroHoje?: string }).lucroHoje;
         if (lh) {
           const { lucroHojeInterno } = await import("@/lib/lucro-hoje.functions");

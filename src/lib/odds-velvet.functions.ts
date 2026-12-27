@@ -55,7 +55,7 @@ export function timesDoJogo(jogo: string): { casa: string; fora: string } {
   const [casa = "", fora = ""] = jogo.split(/ × | x | vs\.? /i); return { casa: casa.trim(), fora: fora.trim() };
 }
 
-export type ItemVelvet = { esporte: "futebol" | "nba"; jogo: string; hora?: string | undefined; mercado: string };
+export type ItemVelvet = { esporte: "futebol" | "nba"; jogo: string; hora?: string | undefined; mercado: string; fixture?: number | undefined };
 
 /** Odd da Velvet para cada item (mesma ordem; null quando não achou o jogo ou o mercado). */
 export async function oddsVelvetInterno(itens: ItemVelvet[]): Promise<(number | null)[]> {
@@ -96,5 +96,12 @@ export async function oddsJogadoresVelvet(pernas: { jogo: string; hora: string; 
 
 export const oddsVelvet = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ itens: z.array(z.object({ esporte: z.enum(["futebol", "nba"]), jogo: z.string().max(160), hora: z.string().max(40).optional(), mercado: z.string().max(160) })).max(80) }))
-  .handler(async ({ data }) => ({ odds: await oddsVelvetInterno(data.itens) }));
+  .inputValidator(z.object({ itens: z.array(z.object({ esporte: z.enum(["futebol", "nba"]), jogo: z.string().max(160), hora: z.string().max(40).optional(), mercado: z.string().max(160),
+    fixture: z.number().int().positive().optional() })).max(80) }))
+  // 27/12/2026: também a 1win (odds guardadas pela IA de futebol e NBA), para o selo mostrar a casa que paga mais.
+  .handler(async ({ data }) => {
+    const { odds1winInterno, links1win } = await import("./odds-1win.server");
+    const [odds, odds1w, links] = await Promise.all([oddsVelvetInterno(data.itens), odds1winInterno(data.itens).catch(() => data.itens.map(() => null)),
+      links1win(data.itens.flatMap((i) => (i.fixture ? [i.fixture] : []))).catch(() => ({}))]);
+    return { odds, odds1w, links1w: links as Record<string, string> };
+  });

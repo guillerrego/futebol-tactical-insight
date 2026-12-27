@@ -23,7 +23,7 @@ export function DestaquesNBA({ jogos }: { jogos: JogoNBA[] }) {
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const [erro, setErro] = useState("");
   const cal = useCalibracao();
-  const velvet = useOddsVelvet((lista ?? []).map((d) => ({ esporte: "nba", jogo: d.jogo.nome, hora: d.jogo.hora, mercado: `${d.jogador} · ${d.nome}` })));
+  const velvet = useOddsVelvet((lista ?? []).map((d) => ({ esporte: "nba", jogo: d.jogo.nome, hora: d.jogo.hora, mercado: `${d.jogador} · ${d.nome}`, fixture: d.jogo.id })));
   const abertos = jogos.filter((j) => j.casa.id && j.fora.id && !j.encerrado && j.casa.placar === undefined && Date.parse(j.hora) > Date.now());
 
   async function calcular() {

@@ -9,7 +9,7 @@ import { Prob } from "@/components/Prob";
 import { BotaoCupom } from "@/components/BotaoCupom";
 import { EntrarApostas, useContaApostas } from "@/components/ContaApostas";
 import { PalitosFutebol, PalitosPontosNBA, RitmoNBA } from "@/components/GraficoPalitos";
-import { SeloVelvet, useOddsVelvet } from "@/components/OddVelvet";
+import { SeloVelvet, useOddsVelvet, type OddAlternativa } from "@/components/OddVelvet";
 import { enviadosTelegramDia, type EnviadosTelegramDia } from "@/lib/telegram-tela.functions";
 import { linkEvento99 } from "@/lib/odds-99play";
 
@@ -69,7 +69,7 @@ function Pagina() {
   </main>;
 }
 
-function Cartao({ e, r, velvet }: { e: EnviadosTelegramDia["enviados"][number]; r: EnviadosTelegramDia; velvet: (i: { esporte: string; jogo: string; mercado: string }) => number | undefined }) {
+function Cartao({ e, r, velvet }: { e: EnviadosTelegramDia["enviados"][number]; r: EnviadosTelegramDia; velvet: (i: { esporte: string; jogo: string; mercado: string }) => OddAlternativa | undefined }) {
   const p = e.palpite;
   return <article className={`rounded-xl border-2 p-4 ${p.resultado === "ganhou" ? "border-primary/70" : p.resultado === "perdeu" ? "border-destructive/60" : "border-border"} bg-card`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -80,7 +80,7 @@ function Cartao({ e, r, velvet }: { e: EnviadosTelegramDia["enviados"][number]; 
   </article>;
 }
 
-function Linha({ x, r, multipla, velvet }: { x: Perna; r: EnviadosTelegramDia; multipla: boolean; velvet: (i: { esporte: string; jogo: string; mercado: string }) => number | undefined }) {
+function Linha({ x, r, multipla, velvet }: { x: Perna; r: EnviadosTelegramDia; multipla: boolean; velvet: (i: { esporte: string; jogo: string; mercado: string }) => OddAlternativa | undefined }) {
   const aberta = x.resultado === null && Date.parse(x.hora) > Date.now();
   const f = x.esporte === "futebol" ? r.futebol[x.fixture] : undefined;
   const n = x.esporte === "nba" ? r.nba[String(x.fixture)] : undefined;
@@ -97,6 +97,7 @@ function Linha({ x, r, multipla, velvet }: { x: Perna; r: EnviadosTelegramDia; m
     {aberta && <div className="mt-2 flex flex-wrap items-center gap-2">
       <Button asChild size="sm" className="h-8 gap-1.5 px-2.5 text-xs"><a href={x.evento99 ? linkEvento99(x.evento99) : "https://99play.io/sports"} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />99play</a></Button>
       <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs"><a href="https://velvetspin.fun/sports" target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />Velvet Spin</a></Button>
+      {velvet(x)?.url && <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs"><a href={velvet(x)!.url} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />1win</a></Button>}
       <BotaoCupom sel={{ fixture_id: x.fixture, jogo: x.jogo, mercado: x.mercado, probabilidade: Math.round(x.chance ?? 0) }} className="h-8" />
     </div>}
   </li>;

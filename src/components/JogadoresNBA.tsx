@@ -27,7 +27,7 @@ export function JogadoresNBA({ j }: { j: JogoNBA }) {
     staleTime: 15 * 60_000,
   });
   const jogoNome = `${j.fora.nome} @ ${j.casa.nome}`;
-  const velvet = useOddsVelvet(q.data && "mercados" in q.data ? q.data.mercados.slice(0, 80).map((m) => ({ esporte: "nba", jogo: jogoNome, hora: j.hora, mercado: `${m.jogador} · ${m.nome}` })) : []);
+  const velvet = useOddsVelvet(q.data && "mercados" in q.data ? q.data.mercados.slice(0, 80).map((m) => ({ esporte: "nba", jogo: jogoNome, hora: j.hora, mercado: `${m.jogador} · ${m.nome}`, fixture: j.id })) : []);
   if (!pode) return null;
   if (!aberto) return <div className="mt-3 border-t border-border pt-3 text-center">
     <Button size="sm" variant="outline" onClick={() => setAberto(true)}>Mercados de jogadores</Button>
