@@ -44,31 +44,27 @@ const fmt = (n: number) => n.toFixed(2).replace(".", ",");
 export function SeloVelvet({ odd99, velvet }: { odd99: number; velvet: number | OddAlternativa | undefined }) {
   const v = num(velvet);
   if (!v) return null;
-  // As três casas lado a lado (28/12/2026, pedido do usuário): a 99play já aparece no texto; aqui Velvet e 1win,
-  // com a que paga mais que a 99play (e mais que a outra) em verde.
-  const casas: { nome: "Velvet" | "1win"; odd: number; url?: string }[] = [
+  // As três casas lado a lado; a de odd mais alta fica sempre em verde, inclusive a 99play (28/12/2026, pedido do usuário).
+  const casas: { nome: "99play" | "Velvet" | "1win"; odd: number; url?: string }[] = [
+    ...(odd99 > 1 ? [{ nome: "99play" as const, odd: odd99 }] : []),
     ...(v.velvet ? [{ nome: "Velvet" as const, odd: v.velvet }] : []),
     ...(v.w1 ? [{ nome: "1win" as const, odd: v.w1, ...(v.url ? { url: v.url } : {}) }] : []),
   ];
-  const topo = Math.max(odd99, ...casas.map((c) => c.odd));
+  const topo = Math.max(...casas.map((c) => c.odd));
+  const nomeLongo = { "99play": "A 99play", Velvet: "A Velvet Spin", "1win": "A 1win" } as const;
   return <span className="inline-flex flex-wrap items-center gap-1">{casas.map((c) => {
-    const melhor = c.odd > odd99 + 0.004 && c.odd >= topo - 0.004;
+    const melhor = casas.length > 1 && c.odd >= topo - 0.004;
     const cls = `rounded px-1.5 py-0.5 text-[11px] ${melhor ? "bg-emerald-500/20 font-semibold text-emerald-300" : "bg-muted text-muted-foreground"}`;
-    const titulo = melhor ? `${c.nome === "1win" ? "A 1win" : "A Velvet Spin"} paga mais que a 99play neste palpite` : `${c.nome === "1win" ? "1win" : "Velvet Spin"}: a 99play paga igual ou mais`;
+    const titulo = melhor ? `${nomeLongo[c.nome]} tem a melhor odd neste palpite` : `${c.nome}: outra casa paga mais`;
     const t = <>{c.nome} {fmt(c.odd)}{melhor ? " ⬆" : ""}</>;
     return c.url ? <a key={c.nome} href={c.url} target="_blank" rel="noreferrer" title={`${titulo} — abrir na 1win`} className={`${cls} hover:underline`}>{t}</a>
       : <span key={c.nome} title={titulo} className={cls}>{t}</span>;
   })}</span>;
 }
 
-/** 99play + as outras duas casas, para listas que não mostravam a odd da 99play. */
+/** As três casas para listas que já mostravam ou não a odd da 99play. */
 export function TresCasas({ odd99, velvet }: { odd99?: number | null | undefined; velvet: number | OddAlternativa | undefined }) {
-  const o = odd99 && odd99 > 1 ? odd99 : undefined;
-  if (!o && !velvet) return null;
-  return <span className="inline-flex flex-wrap items-center gap-1">
-    {o && <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground" title="Odd da 99play">99play {fmt(o)}</span>}
-    <SeloVelvet odd99={o ?? 0} velvet={velvet} />
-  </span>;
+  return <SeloVelvet odd99={odd99 && odd99 > 1 ? odd99 : 0} velvet={velvet} />;
 }
 
 /** Odd real da Velvet num mercado de jogador da NBA, com o valor (EV) pela chance do app já corrigida. */
