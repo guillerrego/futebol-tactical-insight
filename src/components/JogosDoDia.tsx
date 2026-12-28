@@ -1,3 +1,4 @@
+import { SeloVelvet, SeloVelvetJogador, TresCasas, useOddsVelvet } from "@/components/OddVelvet";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -157,6 +158,8 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
   const cal = useCalibracao();
   const corrigirFut = (p: number) => cal.corrigir("futebol", p);
   const evAtuais = userId && jogos ? oportunidadesEV(jogos, lista99, corrigirFut) : [];
+  // Velvet e 1win ao lado da odd da 99play (28/12/2026).
+  const altEV = useOddsVelvet(evAtuais.map((o) => ({ esporte: "futebol", jogo: o.jogo, mercado: o.resultado, fixture: o.id, ...(jogos?.find((j) => j.id === o.id)?.hora ? { hora: jogos!.find((j) => j.id === o.id)!.hora } : {}) })));
   const evPorJogo = Array.from(new Set(evAtuais.map((o) => o.id))).map((id) => ({
     id,
     jogo: jogos?.find((j) => j.id === id),
@@ -196,7 +199,7 @@ export function JogosDoDia({ comData = true }: { comData?: boolean }) {
               </header>
               <ul className="divide-y divide-border">{grupo.oportunidades.map((o) => <li key={`${o.id}-${o.resultado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <div className="min-w-0"><strong className="break-words">{o.resultado}</strong>{grupo.jogo && <PalitosFutebol mercado={o.resultado} casa={grupo.jogo.casa} fora={grupo.jogo.fora} {...(grupo.jogo.ultimosCasa ? { ultimosCasa: grupo.jogo.ultimosCasa } : {})} {...(grupo.jogo.ultimosFora ? { ultimosFora: grupo.jogo.ultimosFora } : {})} />}</div>
-              <span className="flex flex-wrap items-center gap-2 text-xs"><span><Prob prob={o.prob} /></span><span>odd {o.odd.toFixed(2).replace(".", ",")}</span><span className="rounded bg-primary px-2 py-0.5 font-bold text-primary-foreground">EV +{o.ev}%</span>
+              <span className="flex flex-wrap items-center gap-2 text-xs"><span><Prob prob={o.prob} /></span><span>odd {o.odd.toFixed(2).replace(".", ",")}</span><SeloVelvet odd99={o.odd} velvet={altEV({ esporte: "futebol", jogo: o.jogo, mercado: o.resultado })} /><span className="rounded bg-primary px-2 py-0.5 font-bold text-primary-foreground">EV +{o.ev}%</span>
                 <BotaoCupom sel={{ fixture_id: o.id, jogo: o.jogo, mercado: o.resultado, probabilidade: o.prob }} className="h-8" />
                 <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs">
                   <a href={linkEvento99(o.eventoId)} target="_blank" rel="noreferrer" title={`Abrir ${o.resultado} na 99play`} aria-label={`Abrir ${o.resultado} de ${o.jogo} na 99play`}>

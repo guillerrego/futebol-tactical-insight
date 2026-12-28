@@ -44,24 +44,44 @@ const fmt = (n: number) => n.toFixed(2).replace(".", ",");
 export function SeloVelvet({ odd99, velvet }: { odd99: number; velvet: number | OddAlternativa | undefined }) {
   const v = num(velvet);
   if (!v) return null;
-  const melhor = v.odd > odd99 + 0.004;
-  const nome = v.casa === "1win" ? "A 1win" : "A Velvet Spin";
-  const outra = v.casa === "1win" && v.velvet ? ` (Velvet ${fmt(v.velvet)})` : v.casa === "Velvet" && v.w1 ? ` (1win ${fmt(v.w1)})` : "";
-  const cls = `rounded px-1.5 py-0.5 text-[11px] ${melhor ? "bg-emerald-500/20 font-semibold text-emerald-300" : "bg-muted text-muted-foreground"}`;
-  const texto = <>{v.casa} {fmt(v.odd)}{melhor ? " ⬆" : ""}</>;
-  const titulo = `${melhor ? `${nome} paga mais que a 99play neste palpite` : "A 99play paga igual ou mais"}${outra}`;
-  return v.url && v.casa === "1win" ? <a href={v.url} target="_blank" rel="noreferrer" title={`${titulo} — abrir na 1win`} className={`${cls} underline-offset-2 hover:underline`}>{texto}</a>
-    : <span title={titulo} className={cls}>{texto}</span>;
+  // As três casas lado a lado (28/12/2026, pedido do usuário): a 99play já aparece no texto; aqui Velvet e 1win,
+  // com a que paga mais que a 99play (e mais que a outra) em verde.
+  const casas: { nome: "Velvet" | "1win"; odd: number; url?: string }[] = [
+    ...(v.velvet ? [{ nome: "Velvet" as const, odd: v.velvet }] : []),
+    ...(v.w1 ? [{ nome: "1win" as const, odd: v.w1, ...(v.url ? { url: v.url } : {}) }] : []),
+  ];
+  const topo = Math.max(odd99, ...casas.map((c) => c.odd));
+  return <span className="inline-flex flex-wrap items-center gap-1">{casas.map((c) => {
+    const melhor = c.odd > odd99 + 0.004 && c.odd >= topo - 0.004;
+    const cls = `rounded px-1.5 py-0.5 text-[11px] ${melhor ? "bg-emerald-500/20 font-semibold text-emerald-300" : "bg-muted text-muted-foreground"}`;
+    const titulo = melhor ? `${c.nome === "1win" ? "A 1win" : "A Velvet Spin"} paga mais que a 99play neste palpite` : `${c.nome === "1win" ? "1win" : "Velvet Spin"}: a 99play paga igual ou mais`;
+    const t = <>{c.nome} {fmt(c.odd)}{melhor ? " ⬆" : ""}</>;
+    return c.url ? <a key={c.nome} href={c.url} target="_blank" rel="noreferrer" title={`${titulo} — abrir na 1win`} className={`${cls} hover:underline`}>{t}</a>
+      : <span key={c.nome} title={titulo} className={cls}>{t}</span>;
+  })}</span>;
+}
+
+/** 99play + as outras duas casas, para listas que não mostravam a odd da 99play. */
+export function TresCasas({ odd99, velvet }: { odd99?: number | null | undefined; velvet: number | OddAlternativa | undefined }) {
+  const o = odd99 && odd99 > 1 ? odd99 : undefined;
+  if (!o && !velvet) return null;
+  return <span className="inline-flex flex-wrap items-center gap-1">
+    {o && <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground" title="Odd da 99play">99play {fmt(o)}</span>}
+    <SeloVelvet odd99={o ?? 0} velvet={velvet} />
+  </span>;
 }
 
 /** Odd real da Velvet num mercado de jogador da NBA, com o valor (EV) pela chance do app já corrigida. */
 export function SeloVelvetJogador({ velvet, chance }: { velvet: number | OddAlternativa | undefined; chance: number }) {
   const v = num(velvet);
   if (!v) return null;
-  const ev = Math.round((chance / 100 * v.odd - 1) * 100);
-  const bom = temValor(ev);
-  return <span title={`Odd real da ${v.casa === "1win" ? "1win" : "Velvet Spin"} (a maior entre Velvet e 1win) para este mercado de jogador; EV = chance do app × odd − 1`}
-    className={`rounded px-1.5 py-0.5 text-[11px] ${bom ? "bg-emerald-500/20 font-semibold text-emerald-300" : "bg-muted text-muted-foreground"}`}>
-    {v.casa} {fmt(v.odd)} · {bom ? `EV +${ev}%` : "sem valor"}
-  </span>;
+  const casas = [...(v.velvet ? [["Velvet", v.velvet] as const] : []), ...(v.w1 ? [["1win", v.w1] as const] : [])];
+  return <span className="inline-flex flex-wrap items-center justify-end gap-1">{casas.map(([nome, odd]) => {
+    const ev = Math.round((chance / 100 * odd - 1) * 100);
+    const bom = temValor(ev);
+    return <span key={nome} title={`Odd real da ${nome === "1win" ? "1win" : "Velvet Spin"} para este mercado de jogador; EV = chance do app × odd − 1`}
+      className={`rounded px-1.5 py-0.5 text-[11px] ${bom ? "bg-emerald-500/20 font-semibold text-emerald-300" : "bg-muted text-muted-foreground"}`}>
+      {nome} {fmt(odd)} · {bom ? `EV +${ev}%` : "sem valor"}
+    </span>;
+  })}</span>;
 }

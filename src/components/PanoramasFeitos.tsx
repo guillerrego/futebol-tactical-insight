@@ -1,3 +1,4 @@
+import { TresCasas, useOddsVelvet } from "@/components/OddVelvet";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,8 @@ export function PanoramasFeitos({ esporte, data, onAbrir }: { esporte: "futebol"
   const lerFut = useServerFn(historicoPanorama), lerNBA = useServerFn(historicoPanoramaNBA);
   const q = useQuery({ queryKey: ["panorama", "historico", esporte], queryFn: () => (esporte === "nba" ? lerNBA() : lerFut()), refetchInterval: 2 * 60_000, refetchOnWindowFocus: true });
   const itens = q.data?.dias.find((d) => d.data === data)?.itens ?? [];
+  // 99play, Velvet e 1win lado a lado nos palpites que ainda não começaram (28/12/2026).
+  const alt = useOddsVelvet(itens.filter((x) => !x.resultado).map((x) => ({ esporte, jogo: x.jogo, hora: x.hora, mercado: x.mercado, fixture: x.fixture })));
   if (!itens.length) return null;
   const jogos = [...itens.reduce((m, x) => m.set(x.fixture, [...(m.get(x.fixture) ?? []), x]), new Map<number, typeof itens>())]
     .sort((a, b) => Date.parse(a[1][0]!.hora) - Date.parse(b[1][0]!.hora) || a[1][0]!.jogo.localeCompare(b[1][0]!.jogo));
@@ -35,7 +38,8 @@ export function PanoramasFeitos({ esporte, data, onAbrir }: { esporte: "futebol"
         </div>
         <ul className="divide-y divide-border">{xs.map((x) => <li key={x.mercado} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-sm">
           <p className="min-w-0 text-foreground"><strong>{x.mercado}</strong> <span className="text-[11px] text-muted-foreground">· {esporte === "nba" ? tipoNBA(x.mercado) : tipoMercado(x.mercado)}</span></p>
-          <span className="flex items-center gap-2">{x.odd ? <span className="text-xs text-muted-foreground">odd {x.odd.toFixed(2).replace(".", ",")}{x.oddEstimada ? "*" : ""}</span> : null}<Prob prob={Math.round(x.chance)} />
+          <span className="flex items-center gap-2">{!x.resultado && alt({ esporte, jogo: x.jogo, mercado: x.mercado }) ? <TresCasas odd99={x.oddEstimada ? null : x.odd} velvet={alt({ esporte, jogo: x.jogo, mercado: x.mercado })} />
+            : x.odd ? <span className="text-xs text-muted-foreground">odd {x.odd.toFixed(2).replace(".", ",")}{x.oddEstimada ? "*" : ""}</span> : null}<Prob prob={Math.round(x.chance)} />
             <span className={x.resultado === "ganhou" ? "font-semibold text-primary" : x.resultado === "perdeu" ? "font-semibold text-destructive" : "text-xs text-muted-foreground"}>{x.resultado === "ganhou" ? "✓" : x.resultado === "perdeu" ? "✗" : x.resultado === "anulada" ? "anulada" : "aguardando"}</span></span>
         </li>)}</ul>
       </div>;

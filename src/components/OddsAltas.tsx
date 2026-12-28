@@ -1,3 +1,4 @@
+import { SeloVelvet, SeloVelvetJogador, useOddsVelvet } from "@/components/OddVelvet";
 import { temValor } from "@/lib/ev-minimo";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -25,6 +26,7 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
   const lista = (q.data?.lista ?? []).filter((x) => x.esporte === esporte && (!soValor || temValor(x.ev)));
   const multipla = multiplaEscanteios(lista);
   const cupom = useCupom();
+  const alt = useOddsVelvet(lista.map((x) => ({ esporte, jogo: x.jogo, hora: x.hora, mercado: x.mercado, fixture: x.fixture })));
   const navegar = useNavigate();
   const pedirIA = useServerFn(palpiteIAOddsAltas);
   const ia = useMutation({ mutationFn: () => pedirIA({ data: { data, soValor } }) });
@@ -49,7 +51,7 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
           <h3 className="text-sm font-semibold text-foreground">Múltipla de 3 · 2 escanteios + 1 dupla chance</h3>
           <ul className="mt-1 divide-y divide-border">{multipla.pernas.map((x) => <li key={`${x.fixture}-${x.mercado}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
             <span className="min-w-0 text-foreground"><strong>{x.mercado}</strong> <span className="text-xs text-muted-foreground">· {x.jogo} · {hora(x.hora)}</span>{x.detalhe && <span className="block text-[11px] text-muted-foreground">{x.detalhe}</span>}</span>
-            <span className="text-xs text-muted-foreground">odd {odd(x.odd)} · <Prob prob={Math.round(x.chance)} /></span>
+            <span className="text-xs text-muted-foreground">odd {odd(x.odd)} <SeloVelvet odd99={x.odd} velvet={alt({ esporte, jogo: x.jogo, mercado: x.mercado })} /> · <Prob prob={Math.round(x.chance)} /></span>
             <LinhaIA p={daIA(x)} chanceApp={x.chance} melhor={melhorIA(x)} />
           </li>)}</ul>
           {respIA?.multipla && <p className={`mt-1 text-xs ${respIA.multipla.veredito === "aposto" ? "text-primary" : "text-muted-foreground"}`}><strong>IA na múltipla: {respIA.multipla.veredito === "aposto" ? "aposta" : "passa"}</strong> · {respIA.multipla.motivo}</p>}
@@ -65,7 +67,7 @@ export function OddsAltas({ esporte, data }: { esporte: "futebol" | "nba"; data:
         {lista.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">{soValor ? "Nenhuma odd de 1,80 a 2,20 com valor agora. Desmarque \"Só as que têm valor\" para ver todas." : "Nenhuma odd de 1,80 a 2,20 encontrada nos jogos que ainda não começaram."}</p>
           : <ul className="mt-2 divide-y divide-border">{lista.map((x) => <li key={`${x.fixture}-${x.mercado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <div className="min-w-0">
-              <p className="text-foreground"><strong>{x.mercado}</strong> · odd <span className="font-semibold text-primary">{odd(x.odd)}</span></p>
+              <p className="text-foreground"><strong>{x.mercado}</strong> · odd <span className="font-semibold text-primary">{odd(x.odd)}</span> <SeloVelvet odd99={x.odd} velvet={alt({ esporte, jogo: x.jogo, mercado: x.mercado })} /></p>
               <p className="text-xs text-muted-foreground">{x.jogo} · {hora(x.hora)}{x.confronto ? ` · ${x.confronto}` : ""}</p>
               {x.detalhe && <p className="text-[11px] text-muted-foreground">{x.detalhe}</p>}
               {x.jogo99 && <p className="text-[11px] text-muted-foreground">Odd lida na 99play em: {x.jogo99}</p>}

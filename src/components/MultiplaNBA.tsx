@@ -1,3 +1,4 @@
+import { SeloVelvet, SeloVelvetJogador, useOddsVelvet } from "@/components/OddVelvet";
 import { PalitosJogadorNBA, useGraficosJogadoresNBA } from "@/components/GraficoJogadorNBA";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,13 +45,14 @@ export function MultiplaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string })
   const r = guardada.data;
   const m: Multipla | null = r && "multipla" in r ? r.multipla : null;
   const grafico = useGraficosJogadoresNBA(m?.pernas ?? [], jogos);
+  const alt = useOddsVelvet((m?.pernas ?? []).map((p) => ({ esporte: "nba", jogo: p.jogo, hora: p.hora, mercado: `${p.jogador} · ${p.nome}`, fixture: p.eventoId })));
   return <section className="mb-6 rounded-xl border-2 border-primary bg-primary/10 p-4" aria-label="Múltipla do dia">
     <h2 className="font-semibold text-foreground">Múltipla do dia · jogadores</h2>
     <p className="text-xs text-muted-foreground">Jogadores com 80% ou mais, só um por jogo, com odd total entre 1,45 e 1,85 e a maior chance de acertar tudo. A primeira múltipla montada no dia fica guardada no histórico.</p>
     {guardada.isLoading ? <p className="mt-2 text-sm text-muted-foreground">Conferindo a múltipla do dia…</p>
       : m ? <>
         <ul className="mt-3 divide-y divide-border">{m.pernas.map((p) => <li key={`${p.eventoId}-${p.jogadorId}-${p.estat}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-          <div className="min-w-0"><p className="text-foreground"><strong>{p.jogador}</strong> · {p.nome}</p><p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · {p.oddVelvet ? <span className="font-semibold text-emerald-300">odd Velvet {odd(p.oddEstimada)}</span> : <>odd estimada {odd(p.oddEstimada)}</>}</p><PalitosJogadorNBA grafico={grafico(p)} linha={p.linha} nome={p.nome} /></div>
+          <div className="min-w-0"><p className="text-foreground"><strong>{p.jogador}</strong> · {p.nome}</p><p className="text-xs text-muted-foreground">{p.jogo} · {hora(p.hora)} · {p.oddVelvet ? <span className="font-semibold text-emerald-300">odd Velvet {odd(p.oddEstimada)}</span> : <>odd estimada {odd(p.oddEstimada)}</>}</p><SeloVelvetJogador chance={p.prob} velvet={alt({ esporte: "nba", jogo: p.jogo, mercado: `${p.jogador} · ${p.nome}` })} /><PalitosJogadorNBA grafico={grafico(p)} linha={p.linha} nome={p.nome} /></div>
           <Prob prob={p.prob} />
         </li>)}</ul>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">

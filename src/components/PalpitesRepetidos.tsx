@@ -1,3 +1,4 @@
+import { SeloVelvet, SeloVelvetJogador, TresCasas, useOddsVelvet } from "@/components/OddVelvet";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -42,6 +43,7 @@ export function PalpitesRepetidos({ data, jogos, lista99, corrigir }: { data: st
   const salvar = useServerFn(salvarRepetidos);
   const ultimo = useRef("");
   // Guarda já com o que o navegador tem (EV+, Cotações, card) e de novo quando chegam as fontes do servidor.
+  const alt = useOddsVelvet(lista.map((p) => ({ esporte: "futebol", jogo: p.jogo, mercado: p.mercado, fixture: p.fixture, ...(p.hora ? { hora: p.hora } : {}) })));
   const assinatura = q.isFetching && !q.data ? "" : lista.map((p) => `${p.fixture}|${p.mercado}|${p.fontes.join(",")}`).join(";");
   const [guardados, setGuardados] = useState<number | null>(null);
   useEffect(() => {
@@ -63,7 +65,7 @@ export function PalpitesRepetidos({ data, jogos, lista99, corrigir }: { data: st
       : <ul className="mt-2 divide-y divide-border">{lista.map((p) => <li key={`${p.fixture}-${p.mercado}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
         <div className="min-w-0">
           <p className="text-foreground"><strong>{p.mercado}</strong> <span className="ml-1 rounded bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold text-primary">{new Set(p.fontes.map((f) => (f.startsWith("Card") ? "Card" : f))).size} lugares</span></p>
-          <p className="text-xs text-muted-foreground">{p.jogo}{p.hora ? ` · ${hora(p.hora)}` : ""}{p.odd ? ` · odd ${odd(p.odd)}` : ""}{p.ev !== undefined ? ` · EV ${p.ev > 0 ? "+" : ""}${p.ev}%` : ""}</p>
+          <p className="text-xs text-muted-foreground">{p.jogo}{p.hora ? ` · ${hora(p.hora)}` : ""}{p.odd ? ` · odd ${odd(p.odd)}` : ""}{p.ev !== undefined ? ` · EV ${p.ev > 0 ? "+" : ""}${p.ev}%` : ""} <TresCasas odd99={null} velvet={alt({ esporte: "futebol", jogo: p.jogo, mercado: p.mercado })} /></p>
           <p className="mt-0.5 flex flex-wrap gap-1">{p.fontes.map((f) => <span key={f} className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{f}</span>)}</p>
         </div>
         <span className="flex items-center gap-2">{p.chance !== undefined && <Prob prob={Math.round(p.chance)} />}

@@ -1,3 +1,4 @@
+import { SeloVelvet, SeloVelvetJogador, useOddsVelvet } from "@/components/OddVelvet";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -46,6 +47,7 @@ export function CombinadaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
 
   const r = guardada.data;
   const m: MultiplaCombinadaNBA | null = r && "multipla" in r ? r.multipla : null;
+  const alt = useOddsVelvet((m?.pares ?? []).flatMap((par) => par.pernas.map((x) => ({ esporte: "nba", jogo: par.jogo, mercado: x.nome, fixture: par.eventoId }))));
   return <section className="mb-6 rounded-xl border-2 border-accent bg-accent/10 p-4" aria-label="Múltipla combinada">
     <h2 className="font-semibold text-foreground">Múltipla combinada · jogador + pontos</h2>
     <p className="text-xs text-muted-foreground">Em cada jogo, um dos melhores jogadores (os 6 de maior chance, 80% ou mais) junto com "mais de" ou "menos de" pontos do time dele ou do total. A chance dos pontos vem da calculadora (ritmo, ataque contra defesa e desfalques) e precisa ser de 70%+; a chance do par junta as duas com o quanto elas costumam bater juntas na temporada. Odds de pontos da 99play; odd de jogador estimada.</p>
@@ -60,7 +62,7 @@ export function CombinadaNBA({ jogos, data }: { jogos: JogoNBA[]; data: string }
           </div>
           <ul className="mt-2 space-y-1 text-sm">{p.pernas.map((x) => <li key={x.nome} className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-foreground">{x.nome}</span>
-            <span className="text-xs text-muted-foreground"><Prob prob={x.prob} /> · odd {odd(x.odd)}{x.tipo === "jogador" && x.oddVelvet ? " (Velvet)" : x.oddEstimada ? " (estimada)" : " (99play)"}</span>
+            <span className="text-xs text-muted-foreground"><Prob prob={x.prob} /> · odd {odd(x.odd)}{x.tipo === "jogador" && x.oddVelvet ? " (Velvet)" : x.oddEstimada ? " (estimada)" : " (99play)"} {x.tipo === "jogador" ? <SeloVelvetJogador chance={x.prob} velvet={alt({ esporte: "nba", jogo: p.jogo, mercado: x.nome })} /> : <SeloVelvet odd99={x.odd} velvet={alt({ esporte: "nba", jogo: p.jogo, mercado: x.nome })} />}</span>
           </li>)}</ul>
         </div>)}</div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
