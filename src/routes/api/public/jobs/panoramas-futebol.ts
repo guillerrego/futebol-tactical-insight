@@ -7,7 +7,8 @@ import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
  * começa entre 30 minutos e 3 horas, uma vez por jogo (pula quem já tem panorama feito nas últimas 6 horas).
  * Cada panorama é uma chamada à IA (gasta crédito). No máximo 20 jogos por rodada, 3 ao mesmo tempo.
  * Desde 26/12/2026 (pedido do usuário: panoramas todos os dias às 08:00 e 14:00 de Brasília), o agendador chama com
- * `?janela=manha` (08:00–08:25, jogos que começam até 14:30) e `?janela=tarde` (14:00–14:25, jogos até 23:59),
+ * `?janela=manha` (08:00–08:25) faz os jogos do dia inteiro (desde 28/12/2026; antes só até 14:30) e
+ * `?janela=tarde` (14:00–14:25) atualiza os jogos da tarde/noite cujo panorama é de antes das 13:55 (dados iguais = cache),
  * várias vezes seguidas para passar de 20 jogos; sem `janela`, continua o comportamento antigo (30 min a 3 h).
  * `?janela=pre50` (de 10 em 10 min): refaz o panorama dos jogos que começam entre 45 e 55 min, mesmo já tendo um,
  * e avisa no Telegram o que mudou em relação ao anterior (palpites que entraram/saíram, chance que mudou 5+ pontos,
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/api/public/jobs/panoramas-futebol")({
         const hojeBR = new Date(agora - 3 * 3600_000).toISOString().slice(0, 10);
         const pre50 = janela === "pre50";
         const inicioJanela = pre50 ? agora + 45 * 60_000 : agora + DE_MS;
-        const fimJanela = pre50 ? agora + 55 * 60_000 : janela === "manha" ? Date.parse(`${hojeBR}T14:30:00-03:00`) : janela === "tarde" ? Date.parse(`${hojeBR}T23:59:59-03:00`) : agora + ATE_MS;
+        const fimJanela = pre50 ? agora + 55 * 60_000 : janela === "manha" || janela === "tarde" ? Date.parse(`${hojeBR}T23:59:59-03:00`) : agora + ATE_MS;
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: prev } = await supabaseAdmin.from("previsoes").select("fixture_id, hora, payload")
           .gt("hora", new Date(inicioJanela).toISOString()).lte("hora", new Date(fimJanela).toISOString()).order("hora");
@@ -41,7 +42,10 @@ export const Route = createFileRoute("/api/public/jobs/panoramas-futebol")({
         if (!candidatos.length) return Response.json({ ok: true, janela, candidatos: 0, gerados: 0 });
         const { data: feitos } = await supabaseAdmin.from("analises_futebol_cache").select("chave, resposta")
           .in("chave", candidatos.map((id) => `panorama-pre:${id}`));
-        const recente = new Set((feitos ?? []).filter((r) => agora - Date.parse((r.resposta as { geradoEm?: string } | null)?.geradoEm ?? "") < REFAZER_MS).map((r) => Number(r.chave.slice("panorama-pre:".length))));
+        // Tarde: só conta como feito o panorama gerado depois das 13:55 de hoje (o da manhã é atualizado).
+        const corteTarde = Date.parse(`${hojeBR}T13:55:00-03:00`);
+        const recente = new Set((feitos ?? []).filter((r) => { const g = Date.parse((r.resposta as { geradoEm?: string } | null)?.geradoEm ?? "");
+          return janela === "tarde" ? g >= corteTarde : agora - g < REFAZER_MS; }).map((r) => Number(r.chave.slice("panorama-pre:".length))));
         const fila = candidatos.filter((id) => pre50 || !recente.has(id)).slice(0, MAX_POR_RODADA);
         type Pan = import("@/lib/panorama-mudancas").PanGuardado;
         const lerPan = async (ids: number[]) => {
