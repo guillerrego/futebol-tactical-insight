@@ -1,3 +1,4 @@
+import { marcarPronto, usavel } from "./memo";
 import { ler, desfalquesDoTime, totaisFinaisNBA, type LesoesESPN } from "./nba.server";
 import { alertasJogoNBA, type AlertaJogoNBA } from "./nba-valor";
 import { datasPlacarNBA, partidasConcluidasNBA, type EventoESPN } from "./nba-historico";
@@ -110,7 +111,7 @@ const resultados = new Map<string, { expira: number; valor: Promise<ResultadoJog
 
 export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; casaId: string; casa: string; foraId: string; fora: string }): Promise<ResultadoJogadoresNBA> {
   const salvo = resultados.get(e.eventoId);
-  if (salvo && salvo.expira > Date.now()) return salvo.valor;
+  if (salvo && salvo.expira > Date.now() && usavel(salvo.valor)) return salvo.valor;
   const valor = (async (): Promise<ResultadoJogadoresNBA> => {
     const [pc, pf, lesoes, posicoes] = await Promise.all([
       partidasDaTemporada(e.casaId, e.hora), partidasDaTemporada(e.foraId, e.hora),
@@ -136,7 +137,7 @@ export function mercadosJogadoresDoJogo(e: { eventoId: string; hora: string; cas
     const primeira = resultados.keys().next().value;
     if (primeira !== undefined) resultados.delete(primeira);
   }
-  resultados.set(e.eventoId, { expira: Date.now() + 15 * 60_000, valor });
+  resultados.set(e.eventoId, { expira: Date.now() + 15 * 60_000, valor }); marcarPronto(valor);
   void valor.then((r) => { if ("erro" in r) resultados.delete(e.eventoId); });
   return valor;
 }
@@ -296,7 +297,7 @@ const cache2J = new Map<string, { expira: number; valor: Promise<{ lista: import
 export function destaquesDoisJogos(data: string, n = 1) {
   const k = `${data}:${n}`;
   const c = cache2J.get(k);
-  if (c && c.expira > Date.now()) return c.valor;
+  if (c && c.expira > Date.now() && usavel(c.valor)) return c.valor;
   const valor = (async () => {
     const { destaquesDoisJogosNBA } = await import("./nba-dois-jogos");
     const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
@@ -317,7 +318,7 @@ export function destaquesDoisJogos(data: string, n = 1) {
     }
     return { lista };
   })();
-  cache2J.set(k, { expira: Date.now() + 15 * 60_000, valor });
+  cache2J.set(k, { expira: Date.now() + 15 * 60_000, valor }); marcarPronto(valor);
   valor.catch(() => cache2J.delete(k));
   return valor;
 }
@@ -349,7 +350,7 @@ const cacheNotas = new Map<string, { expira: number; valor: Promise<{ lista: imp
 /** "⭐ Nota dos jogadores": nota da partida (Game Score) dos jogadores dos jogos do dia ainda por começar (15 min em memória). */
 export function notasDoDiaNBA(data: string) {
   const c = cacheNotas.get(data);
-  if (c && c.expira > Date.now()) return c.valor;
+  if (c && c.expira > Date.now() && usavel(c.valor)) return c.valor;
   const valor = (async () => {
     const { notasJogadoresNBA } = await import("./nba-notas");
     const jogos = (await placarNBA(data).catch(() => [])).filter((j) => !j.iniciado && Date.parse(j.hora) > Date.now() && j.casaId && j.foraId);
@@ -363,7 +364,7 @@ export function notasDoDiaNBA(data: string) {
     })).flat();
     return { lista };
   })();
-  cacheNotas.set(data, { expira: Date.now() + 15 * 60_000, valor });
+  cacheNotas.set(data, { expira: Date.now() + 15 * 60_000, valor }); marcarPronto(valor);
   valor.catch(() => cacheNotas.delete(data));
   return valor;
 }

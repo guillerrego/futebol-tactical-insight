@@ -2,31 +2,38 @@ import { historicoNBA, partidasConcluidasNBA, ultimos15NBA, type DesfalqueNBA, t
 import type { ConfrontoNBA, JogoNBA, TimeNBA } from "./nba";
 
 const BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
-// Bounded per-isolate cache, shared in-flight reads and six concurrent ESPN requests.
-const cache = new Map<string, { expira: number; valor: Promise<unknown> }>();
+// Cache por isolate só com valores JÁ LIDOS (29/12/2026): guardar a promessa em andamento quebrava no Cloudflare
+// ("This promise was created by a request that has since ended") quando dois pedidos se cruzavam. A ESPN às vezes
+// recusa o pedido vindo da Cloudflare: tenta de novo até 2 vezes e, se ainda falhar, usa o último valor bom (até 6 h).
+const cache = new Map<string, { expira: number; guardado: number; valor: unknown }>();
+const VELHO_MS = 6 * 3600_000;
 let ativos = 0;
 const fila: (() => void)[] = [];
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function ler<T>(caminho: string, ttl: number): Promise<T> {
   const antigo = cache.get(caminho);
-  if (antigo && antigo.expira > Date.now()) return antigo.valor as Promise<T>;
-  const valor = (async () => {
-    if (ativos >= 6) await new Promise<void>((resolve) => fila.push(resolve));
-    else ativos++;
-    try {
-      const r = await fetch(`${BASE}/${caminho}`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; CraqueIA/1.0)", Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
-      if (!r.ok) throw new Error("Dados da ESPN indisponíveis.");
-      return await r.json() as T;
-    } finally {
-      const proximo = fila.shift();
-      if (proximo) proximo(); else ativos--;
+  if (antigo && antigo.expira > Date.now()) return antigo.valor as T;
+  if (ativos >= 6) await new Promise<void>((resolve) => fila.push(resolve));
+  else ativos++;
+  try {
+    let ultimo = "";
+    for (let t = 0; t < 3; t++) {
+      if (t) await espera(600 * t);
+      try {
+        const r = await fetch(`${BASE}/${caminho}`, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+        if (!r.ok) { ultimo = `HTTP ${r.status}`; if (r.status === 404) break; continue; }
+        const valor = await r.json() as T;
+        if (cache.size >= 400) { const primeira = cache.keys().next().value; if (primeira !== undefined) cache.delete(primeira); }
+        cache.set(caminho, { expira: Date.now() + ttl, guardado: Date.now(), valor });
+        return valor;
+      } catch (e) { ultimo = e instanceof Error ? e.message : String(e); }
     }
-  })();
-  if (cache.size >= 400) {
-    const primeira = cache.keys().next().value;
-    if (primeira !== undefined) cache.delete(primeira);
+    if (antigo && Date.now() - antigo.guardado < VELHO_MS) return antigo.valor as T;
+    throw new Error(`Dados da ESPN indisponíveis (${ultimo}).`);
+  } finally {
+    const proximo = fila.shift();
+    if (proximo) proximo(); else ativos--;
   }
-  cache.set(caminho, { expira: Date.now() + ttl, valor });
-  try { return await valor; } catch (e) { cache.delete(caminho); throw e; }
 }
 
 export type LesoesESPN = { injuries?: { id: string; injuries?: { status?: string; date?: string; shortComment?: string; athlete?: { id?: string; uid?: string; displayName?: string; links?: { href: string }[] }; details?: { type?: string; fantasyStatus?: { abbreviation?: string } } }[] }[] };

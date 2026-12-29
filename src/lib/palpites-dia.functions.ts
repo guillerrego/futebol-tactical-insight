@@ -1,3 +1,4 @@
+import { marcarPronto, usavel } from "./memo";
 import { temValor } from "./ev-minimo";
 import { familiaMercado } from "./avisos";
 import { createServerFn } from "@tanstack/react-start";
@@ -192,10 +193,10 @@ const oddsAltasCache = new Map<string, { expira: number; valor: Promise<import("
  */
 function candidatosOddsAltas(dia: string) {
   const c = oddsAltasCache.get(dia);
-  let valor = c && c.expira > Date.now() ? c.valor : null;
+  let valor = c && c.expira > Date.now() && usavel(c.valor) ? c.valor : null;
   if (!valor) {
     valor = candidatosDoDia(dia, 15, true);
-    oddsAltasCache.set(dia, { expira: Date.now() + 5 * 60_000, valor });
+    oddsAltasCache.set(dia, { expira: Date.now() + 5 * 60_000, valor }); marcarPronto(valor);
     valor.catch(() => oddsAltasCache.delete(dia));
   }
   return valor;
@@ -487,9 +488,9 @@ const cache3a5 = new Map<string, { expira: number; valor: Promise<import("./palp
 /** Mercados do app com odd da 99play (chance ≥55%), só futebol, 5 minutos em memória. */
 function baseFutebol3a5(data: string) {
   const c = cache3a5.get(data);
-  if (c && c.expira > Date.now()) return c.valor;
+  if (c && c.expira > Date.now() && usavel(c.valor)) return c.valor;
   const valor = candidatosDoDia(data, 55, false, true);
-  cache3a5.set(data, { expira: Date.now() + 5 * 60_000, valor });
+  cache3a5.set(data, { expira: Date.now() + 5 * 60_000, valor }); marcarPronto(valor);
   valor.catch(() => cache3a5.delete(data));
   return valor;
 }
@@ -693,7 +694,7 @@ const cacheValoresPin = new Map<string, { expira: number; valor: Promise<{ valor
 /** 99play × Pinnacle de todos os jogos da data (10 min em memória): usado no "Valor pela Pinnacle" e nas Certeiras. */
 function lerValoresPinnacle(data: string): Promise<{ valores: import("./pinnacle").ValorPinnacle[]; avisos: string[] }> {
   const c = cacheValoresPin.get(data);
-  if (c && c.expira > Date.now()) return c.valor;
+  if (c && c.expira > Date.now() && usavel(c.valor)) return c.valor;
   const valor = (async () => {
     if (!process.env["ODDS_API_KEY"]) return { valores: [], avisos: [] };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -744,7 +745,7 @@ function lerValoresPinnacle(data: string): Promise<{ valores: import("./pinnacle
     }
     return { valores, avisos };
   })();
-  cacheValoresPin.set(data, { expira: Date.now() + 10 * 60_000, valor });
+  cacheValoresPin.set(data, { expira: Date.now() + 10 * 60_000, valor }); marcarPronto(valor);
   valor.catch(() => cacheValoresPin.delete(data));
   return valor;
 }
