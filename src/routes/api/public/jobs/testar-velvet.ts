@@ -55,6 +55,15 @@ export const Route = createFileRoute("/api/public/jobs/testar-velvet")({
           const [w, v] = await Promise.all([odds1winInterno(w1), oddsVelvetInterno(w1)]);
           return Response.json(w1.map((i, n) => ({ ...i, w1: w[n], velvet: v[n] })));
         }
+        const nd = (corpo as { nbaDia?: string }).nbaDia;
+        if (nd) {
+          const t0 = Date.now();
+          try {
+            const { carregarNBA } = await import("@/lib/nba.server");
+            const j = await carregarNBA(nd);
+            return Response.json({ ms: Date.now() - t0, jogos: j.length, nomes: j.map((x) => `${x.fora.nome} @ ${x.casa.nome}`) });
+          } catch (e) { return Response.json({ ms: Date.now() - t0, erro: String(e) }); }
+        }
         const lh = (corpo as { lucroHoje?: string }).lucroHoje;
         if (lh) {
           const { lucroHojeInterno } = await import("@/lib/lucro-hoje.functions");
