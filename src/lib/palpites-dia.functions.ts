@@ -1174,7 +1174,9 @@ type Mult3Salvo = { multiplas: PalpiteDia[]; alta?: PalpiteDia | undefined; cobe
   /** Múltipla odd 7,5+ só pelas odds (sem o modelo do app) e as coberturas dela. */
   altaOdds?: PalpiteDia | undefined; coberturasOdds?: CoberturaAlta[]; coberturasOddsEm?: string;
   /** Múltipla espelho de cada uma (mesmos jogos, um virado e os outros mais seguros). */
-  espelho?: EspelhoAlta | undefined; espelhoOdds?: EspelhoAlta | undefined; geradoEm: string };
+  espelho?: EspelhoAlta | undefined; espelhoOdds?: EspelhoAlta | undefined;
+  /** Proteção cruzada: contrário de uma perna + linha mais segura de outro jogo (31/12/2026). */
+  cruzadas?: import("./palpites-dia").ProtecaoCruzada[]; geradoEm: string };
 type EspelhoAlta = import("./palpites-dia").EspelhoAlta;
 export type EspelhoConferido = Omit<EspelhoAlta, "pernas"> & { pernas: PalpiteDiaConferido["pernas"]; resultado: ResultadoDia };
 type Trava = { perna: string; contrario: PalpiteDia["pernas"][number] };
@@ -1187,6 +1189,7 @@ export const tresMultiplas = createServerFn({ method: "GET" })
 /** Corpo de `tresMultiplas`, também chamado pelas tarefas automáticas (16/12/2026). */
 export async function tresMultiplasInterno(data: { data: string }): Promise<{ multiplas: PalpiteDiaConferido[]; alta: PalpiteDiaConferido | null; coberturas: CoberturaAlta[]; avisoAlta?: string;
     altaOdds: PalpiteDiaConferido | null; coberturasOdds: CoberturaAlta[]; avisoAltaOdds?: string; espelho: EspelhoConferido | null; espelhoOdds: EspelhoConferido | null;
+    cruzadas: import("./palpites-dia").ProtecaoCruzada[];
     travas: Travas; geradoEm: string | null; aviso?: string }> {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const lib = await import("./palpites-dia");
@@ -1225,9 +1228,11 @@ export async function tresMultiplasInterno(data: { data: string }): Promise<{ mu
         if (precisaCobrir(s.alta, s.coberturas, s.coberturasEm, s.espelho)) {
           const n = lib.coberturasDaAlta(s.alta!, cands);
           s.espelho = lib.espelhoDaAlta(s.alta!, cands) ?? s.espelho;
+          const cz = lib.protecoesCruzadas(s.alta!, cands); if (cz.length >= (s.cruzadas?.length ?? 0)) s.cruzadas = cz;
           s.coberturasEm = new Date().toISOString();
           if (n.length >= (s.coberturas?.length ?? 0)) s.coberturas = n;
         }
+        if (s.alta && !s.cruzadas) { const cz = lib.protecoesCruzadas(s.alta, cands); if (cz.length) s.cruzadas = cz; }
         if (precisaCobrir(s.altaOdds, s.coberturasOdds, s.coberturasOddsEm, s.espelhoOdds)) {
           const n = lib.coberturasDaAlta(s.altaOdds!, pelasOddsTodos);
           s.espelhoOdds = lib.espelhoDaAlta(s.altaOdds!, pelasOddsTodos) ?? s.espelhoOdds;
@@ -1281,7 +1286,7 @@ export async function tresMultiplasInterno(data: { data: string }): Promise<{ mu
       for (const [k, p] of pendentes) { const c = lib.contrarioDaPerna(p, cands); if (c) travas[k as keyof Travas] = { perna: p.mercado, contrario: c }; }
     }
     return { multiplas: await conferir(multiplas, supabaseAdmin), alta: altaC, coberturas: alta ? coberturas : [], altaOdds: altaOddsC, coberturasOdds: altaOdds ? coberturasOdds : [],
-      espelho: espelhoC, espelhoOdds: espelhoOddsC, travas,
+      espelho: espelhoC, espelhoOdds: espelhoOddsC, travas, cruzadas: alta ? s.cruzadas ?? [] : [],
       geradoEm: s.geradoEm || null, ...(aviso ? { aviso } : {}), ...(avisoAlta ? { avisoAlta } : {}), ...(avisoAltaOdds ? { avisoAltaOdds } : {}) };
 }
 

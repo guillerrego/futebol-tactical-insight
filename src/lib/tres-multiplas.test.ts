@@ -159,3 +159,15 @@ describe("7,5+ na melhor casa (30/12/2026)", () => {
     expect(m?.pernas.map((p) => p.mercado)).toEqual(["x1", "x2", "x3"]);
   });
 });
+
+import { cenarioCruzadas } from "./palpites-dia";
+describe("proteção cruzada (31/12/2026)", () => {
+  it("se cai um jogo e a linha segura do outro bate, a proteção paga", () => {
+    const alta = { odd: 7.6, pernas: [{ chance: 55 }, { chance: 55 }, { chance: 55 }] };
+    const prots = [0, 1, 2].map((k) => ({ vira: k, segura: (k + 1) % 3, odd: 1.85 * 1.25, valor: 4, chanceContrario: 45, chanceSegura: 80, contrarioTotal: true }));
+    const sem = cenarioCruzadas(alta, 10, []), com = cenarioCruzadas(alta, 10, prots);
+    expect(com.gasto).toBe(22);
+    expect(com.chancePerderTudo).toBeLessThan(sem.chancePerderTudo);
+    expect(sem.chancePerderTudo).toBeCloseTo(100 - 16.6, 0);
+  });
+});

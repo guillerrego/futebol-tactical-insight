@@ -922,3 +922,71 @@ export function resumoEspelho(dias: { principal?: { odd: number; resultado: "gan
   return { dias: xs.length, principalBateu: xs.filter((d) => d.principal!.resultado === "ganhou").length, espelhoBateu: xs.filter((d) => d.espelho!.resultado === "ganhou").length,
     soPrincipal: res(sem), mesmoValor: res(igual), espelhoEmpata: res(empata) };
 }
+
+/* ───────────── Proteção cruzada da 7,5+ (pedido do usuário, 31/12/2026) ─────────────
+ * Ideia do usuário: cada proteção é uma dupla com o LADO CONTRÁRIO de uma perna + uma LINHA MAIS SEGURA de outro jogo
+ * da múltipla (ex.: "Time A menos de 115,5" + "Handicap time 2 +X"). Se cair um jogo, a proteção dele paga desde que a
+ * linha segura do outro jogo bata (ela bate sempre que a perna original bate, e mais vezes). */
+export type ProtecaoCruzada = { vira: number; segura: number; contrario: CandidatoDia; linhaSegura: CandidatoDia; odd: number; chance: number };
+
+function segurasEContrarias(alta: PalpiteDia, cands: CandidatoDia[]) {
+  const valor = (c: CandidatoDia) => c.chance * c.odd;
+  const seguras = alta.pernas.map((p) => cands.filter((c) => c.odd >= 1.15 && c.odd < p.odd)
+    .filter((c) => { const r = relacaoMercados(p, c); return !!r && !r.wl && r.lw; })
+    .sort((a, b) => b.chance - a.chance || valor(b) - valor(a))[0] ?? null);
+  const contrarias = alta.pernas.map((p) => cands.filter((c) => c.odd >= 1.3)
+    .filter((c) => { const r = relacaoMercados(p, c); return !!r && r.lw && !r.ll; })
+    .sort((a, b) => { const ra = relacaoMercados(p, a)!, rb = relacaoMercados(p, b)!; return Number(ra.ww) - Number(rb.ww) || valor(b) - valor(a); })[0] ?? null);
+  return { seguras, contrarias };
+}
+
+/** Uma proteção por perna: contrário dela + a linha mais segura (de maior chance) de outro jogo da múltipla. */
+export function protecoesCruzadas(alta: PalpiteDia, cands: CandidatoDia[]): ProtecaoCruzada[] {
+  const { seguras, contrarias } = segurasEContrarias(alta, cands);
+  const out: ProtecaoCruzada[] = [];
+  alta.pernas.forEach((_, k) => {
+    const c = contrarias[k];
+    if (!c) return;
+    const j = seguras.map((s, i) => ({ s, i })).filter((x) => x.i !== k && x.s).sort((a, b) => b.s!.chance - a.s!.chance)[0];
+    if (!j) return;
+    out.push({ vira: k, segura: j.i, contrario: c, linhaSegura: j.s!, odd: Math.round(c.odd * j.s!.odd * 100) / 100,
+      chance: Math.round(c.chance / 100 * j.s!.chance / 100 * 1000) / 10 });
+  });
+  return out;
+}
+
+/**
+ * Cenário da 7,5+ com as proteções cruzadas. Jogos independentes; dentro de cada jogo: a linha segura ganha sempre que a
+ * perna ganha (e às vezes quando ela perde); o contrário ganha quando a perna perde (total) ou parte das vezes (parcial).
+ */
+export function cenarioCruzadas(alta: { odd: number; pernas: { chance: number }[] }, principal: number,
+  prots: { vira: number; segura: number; odd: number; valor: number; chanceContrario: number; chanceSegura: number; contrarioTotal: boolean }[]) {
+  type Estado = { p: number; leg: boolean; s: boolean; c: boolean };
+  const estados = alta.pernas.map((perna, g): Estado[] => {
+    const p = perna.chance / 100;
+    const pS = prots.find((x) => x.segura === g)?.chanceSegura;
+    const cv = prots.find((x) => x.vira === g);
+    const sPerde = pS === undefined ? 0 : Math.min(1, Math.max(0, (pS / 100 - p) / Math.max(1e-9, 1 - p)));
+    const cGanha = !cv ? 0 : Math.min(1, Math.max(0, (cv.chanceContrario / 100 - (1 - p)) / Math.max(1e-9, p)));
+    const cPerde = !cv ? 0 : cv.contrarioTotal ? 1 : Math.min(1, cv.chanceContrario / 100 / Math.max(1e-9, 1 - p));
+    return [
+      { p: p * cGanha, leg: true, s: true, c: true }, { p: p * (1 - cGanha), leg: true, s: true, c: false },
+      { p: (1 - p) * sPerde * cPerde, leg: false, s: true, c: true }, { p: (1 - p) * sPerde * (1 - cPerde), leg: false, s: true, c: false },
+      { p: (1 - p) * (1 - sPerde) * cPerde, leg: false, s: false, c: true }, { p: (1 - p) * (1 - sPerde) * (1 - cPerde), leg: false, s: false, c: false },
+    ].filter((e) => e.p > 1e-12);
+  });
+  const gasto = principal + prots.reduce((t, x) => t + x.valor, 0);
+  const lucros: { p: number; l: number }[] = [];
+  const rodar = (g: number, p: number, esc: Estado[]) => {
+    if (g === estados.length) {
+      const todas = esc.every((e) => e.leg);
+      const ret = (todas ? principal * alta.odd : 0) + prots.filter((x) => esc[x.vira]!.c && esc[x.segura]!.s).reduce((t, x) => t + x.valor * x.odd, 0);
+      lucros.push({ p, l: ret - gasto });
+      return;
+    }
+    for (const e of estados[g]!) rodar(g + 1, p * e.p, [...esc, e]);
+  };
+  rodar(0, 1, []);
+  // Se as 3 batem, as proteções quase sempre perdem (o contrário só ganha junto em mercados que se sobrepõem).
+  return resumoLucros(lucros, gasto, principal * alta.odd - gasto);
+}
