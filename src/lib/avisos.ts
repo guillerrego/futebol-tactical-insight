@@ -43,3 +43,28 @@ export const naoComecou = (p: { hora: string }, agora = Date.now()) => Date.pars
 export function familiaMercado(m: string): string {
   return m.replace(/\b(Mais|Menos|mais|menos)\b/g, "±").replace(/[+-]?\d+(?:[.,]\d+)?/g, "#").replace(/\s+/g, " ").trim().toLowerCase();
 }
+
+/**
+ * Cerco "2 de 3" da múltipla 7,5+ (31/12/2026, pedido do usuário): a tripla + as 3 duplas, R$ 10 em cada.
+ * Se 2 das 3 pernas batem, uma dupla paga e o dia fica perto do zero; se as 3 batem, ganham as 4.
+ */
+export function linhasCerco(pernas: PernaAviso[], oddTripla: number, casa?: string): string[] {
+  if (pernas.length !== 3 || pernas.some((p) => !p.odd || p.odd <= 1)) return [];
+  const o = pernas.map((p) => p.odd!);
+  const nome = (p: PernaAviso) => esc(p.mercado);
+  const f = (n: number) => n.toFixed(2).replace(".", ",");
+  const reais = (n: number) => `R$ ${Math.round(n)}`;
+  const pares: [number, number][] = [[0, 1], [0, 2], [1, 2]];
+  const duplas = pares.map(([a, b]) => ({ a, b, odd: Math.round(o[a]! * o[b]! * 100) / 100 }));
+  const todas = 10 * (oddTripla + duplas.reduce((s, d) => s + d.odd, 0));
+  const dois = duplas.map((d) => 10 * d.odd);
+  const ondeFazer = casa && casa !== "99play" ? ` (na ${casa === "1win" ? "1win" : "Velvet Spin"})` : "";
+  return [
+    `Faça 4 apostas de <b>R$ 10</b>${ondeFazer}, R$ 40 no total:`,
+    `1) As 3 juntas — odd ${f(oddTripla)}`,
+    ...duplas.map((d, i) => `${i + 2}) ${nome(pernas[d.a]!)} + ${nome(pernas[d.b]!)} — odd ${f(d.odd)}`),
+    `✅ 3 acertos: recebe ~${reais(todas)} (lucro ~${reais(todas - 40)})`,
+    `🟰 2 acertos: recebe ${reais(Math.min(...dois))} a ${reais(Math.max(...dois))} (perto do zero)`,
+    `❌ 1 ou nenhum: perde os R$ 40`,
+  ];
+}

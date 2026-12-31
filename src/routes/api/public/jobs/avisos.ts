@@ -46,7 +46,7 @@ export const Route = createFileRoute("/api/public/jobs/avisos")({
         const doTurno = (p: P) => p.esporte === esporte;
         // O que for enviado fica guardado do jeito que chegou (estatística "Enviados no Telegram", 16/12/2026).
         type Perna = import("@/lib/palpites-dia").PalpiteDia["pernas"][number];
-        type Sel = { bloco: string; pernas: P[]; odd: number; chance: number; rotulo?: string; extra?: string; par?: string };
+        type Sel = { bloco: string; pernas: P[]; odd: number; chance: number; rotulo?: string; extra?: string; par?: string; casa?: string };
         const sel: Sel[] = [];
 
         // 1. Palpites da IA do dia e Certeiras (simples e múltiplas).
@@ -65,7 +65,7 @@ export const Route = createFileRoute("/api/public/jobs/avisos")({
         if (turno === "manha") {
           const m3 = await ler<{ multiplas: Mult[]; alta?: Mult; espelho?: Mult }>(`mult3:${hoje}`);
           (m3?.multiplas ?? []).filter((m) => m.pernas.every(vivo)).forEach((m, i) => sel.push({ bloco: "💰 Múltipla da esperança", pernas: m.pernas, odd: m.odd, chance: m.chance, rotulo: `Múltipla ${i + 1}` }));
-          if (m3?.alta && m3.alta.pernas.every(vivo)) sel.push({ bloco: "🚀 Odd 7,5+", pernas: m3.alta.pernas, odd: m3.alta.odd, chance: m3.alta.chance, rotulo: m3.alta.casa && m3.alta.casa !== "99play" ? `🚀 Odd 7,5+ (faça na ${m3.alta.casa === "1win" ? "1win" : "Velvet Spin"})` : "🚀 Odd 7,5+" });
+          if (m3?.alta && m3.alta.pernas.every(vivo)) sel.push({ bloco: "🚀 Odd 7,5+", pernas: m3.alta.pernas, odd: m3.alta.odd, chance: m3.alta.chance, ...(m3.alta.casa ? { casa: m3.alta.casa } : {}), rotulo: m3.alta.casa && m3.alta.casa !== "99play" ? `🚀 Odd 7,5+ (faça na ${m3.alta.casa === "1win" ? "1win" : "Velvet Spin"})` : "🚀 Odd 7,5+" });
           if (m3?.espelho && m3.espelho.pernas.every(vivo)) sel.push({ bloco: "🪞 Espelho", pernas: m3.espelho.pernas, odd: m3.espelho.odd, chance: m3.espelho.chance, rotulo: "🪞 Espelho da 7,5+", par: "🚀 Odd 7,5+" });
         }
 
@@ -107,6 +107,10 @@ export const Route = createFileRoute("/api/public/jobs/avisos")({
           "💰 Múltipla da esperança": "💰 Múltipla da esperança", "🚀 Odd 7,5+": "🚀 Odd 7,5+", "🪞 Espelho": "🪞 Espelho da 7,5+" };
         const blocos: import("@/lib/avisos").BlocoAviso[] = ordem.map((b) => ({ titulo: titulos[b]!, linhas: finais.filter((x) => x.bloco === b)
           .map((x) => (x.pernas.length === 1 ? lib.linhaPerna(x.pernas[0]!, `${x.extra ?? ""}${nota(x)}`) : lib.linhaMultipla(x.rotulo ?? "Múltipla", x.pernas, x.odd, x.chance))) }));
+        // Cerco "2 de 3" logo depois da 7,5+ (31/12/2026, pedido do usuário). Não entra nas estatísticas dos enviados.
+        const alta = finais.find((x) => x.bloco === "🚀 Odd 7,5+");
+        const cerco = alta ? lib.linhasCerco(alta.pernas, alta.odd, alta.casa) : [];
+        if (cerco.length) { const i = blocos.findIndex((b) => b.titulo === titulos["🚀 Odd 7,5+"]); blocos.splice(i + 1, 0, { titulo: "🛡️ Cerco 2 de 3 da 7,5+ (opcional)", linhas: cerco }); }
         const enviados = finais.map((x) => ({ bloco: x.bloco, palpite: { tipo: x.pernas.length > 1 ? "multipla" as const : "simples" as const, pernas: x.pernas as unknown as Perna[], odd: x.odd, chance: x.chance } }));
 
         const titulo = turno === "manha" ? `⚽ Melhores oportunidades de hoje (${hoje.split("-").reverse().join("/")})` : `🏀 NBA de hoje à noite (${hoje.split("-").reverse().join("/")})`;
