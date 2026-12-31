@@ -1156,6 +1156,20 @@ export const historicoTop8 = createServerFn({ method: "GET" })
  * pausas por mercado e Pinnacle). Devolve conferidas.
  */
 type CoberturaAlta = import("./palpites-dia").CoberturaAlta;
+/** Odd de cada candidato na Velvet e na 1win (até 150 candidatos; 40 s no máximo). */
+async function oddsOutrasCasas(cands: import("./palpites-dia").CandidatoDia[]): Promise<{ velvet: number | null; w1: number | null }[]> {
+  const vazio = cands.map(() => ({ velvet: null, w1: null }));
+  try {
+    const lista = cands.slice(0, 150);
+    const itens = lista.map((c) => ({ esporte: c.esporte, jogo: c.jogo99 ?? c.jogo, hora: c.hora, mercado: c.mercado, fixture: c.fixture }));
+    const [{ oddsVelvetInterno }, { odds1winInterno }] = await Promise.all([import("./odds-velvet.functions"), import("./odds-1win.server")]);
+    const tudo = Promise.all([oddsVelvetInterno(itens).catch(() => itens.map(() => null)), odds1winInterno(itens).catch(() => itens.map(() => null))]);
+    const r = await Promise.race([tudo, new Promise<null>((ok) => setTimeout(() => ok(null), 40_000))]);
+    if (!r) return vazio;
+    return cands.map((_, i) => ({ velvet: r[0][i] ?? null, w1: r[1][i] ?? null }));
+  } catch (e) { console.error("Odds das outras casas (7,5+)", e); return vazio; }
+}
+
 type Mult3Salvo = { multiplas: PalpiteDia[]; alta?: PalpiteDia | undefined; coberturas?: CoberturaAlta[]; coberturasEm?: string;
   /** Múltipla odd 7,5+ só pelas odds (sem o modelo do app) e as coberturas dela. */
   altaOdds?: PalpiteDia | undefined; coberturasOdds?: CoberturaAlta[]; coberturasOddsEm?: string;
@@ -1198,11 +1212,16 @@ export async function tresMultiplasInterno(data: { data: string }): Promise<{ mu
         const filtrados = foraDosBloqueados(lib.filtrarCertas(cands, new Set(pausas.map((p) => p.tipo)), mapaPin, tipoMercado), bloq);
         const jogos = (ms: (PalpiteDia | undefined)[]) => new Set(ms.flatMap((m) => m?.pernas.map((p) => `${p.esporte}:${p.fixture}`) ?? []));
         if (s.multiplas.length < lib.QTD_TRES) s.multiplas = lib.montarTresMultiplas(filtrados, s.multiplas);
-        if (!s.alta) s.alta = lib.montarMultiplaAlta(filtrados, jogos(s.multiplas)) ?? undefined;
+        // 30/12/2026 (pedido do usuário): sem par/ímpar e montada na casa (99play, Velvet ou 1win) em que dá a maior chance.
+        if (!s.alta) {
+          const base = lib.semParImpar(filtrados).filter((c) => c.chance >= lib.CHANCE_PERNA_ALTA);
+          const odds = await oddsOutrasCasas(base);
+          s.alta = lib.montarAltaMelhorCasa(base, odds, jogos(s.multiplas)) ?? undefined;
+        }
         // Coberturas e espelho usam todos os mercados (são do mesmo jogo da perna); só a escolha da múltipla evita jogos bloqueados.
         const pelasOddsTodos = lib.chancesPelasOdds(cands, mapaPin);
         const pelasOdds = foraDosBloqueados(pelasOddsTodos, bloq);
-        if (!s.altaOdds) s.altaOdds = lib.montarMultiplaAlta(pelasOdds, jogos([...s.multiplas, s.alta]), lib.REGRA_ALTA_ODDS) ?? undefined;
+        if (!s.altaOdds) s.altaOdds = lib.montarMultiplaAlta(lib.semParImpar(pelasOdds), jogos([...s.multiplas, s.alta]), lib.REGRA_ALTA_ODDS) ?? undefined;
         if (precisaCobrir(s.alta, s.coberturas, s.coberturasEm, s.espelho)) {
           const n = lib.coberturasDaAlta(s.alta!, cands);
           s.espelho = lib.espelhoDaAlta(s.alta!, cands) ?? s.espelho;

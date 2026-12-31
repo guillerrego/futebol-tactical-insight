@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api/public/jobs/avisos")({
         const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
         const ler = async <T,>(chave: string) => ((await supabaseAdmin.from("analises_futebol_cache").select("resposta").eq("chave", chave).maybeSingle()).data?.resposta ?? null) as T | null;
         type P = import("@/lib/avisos").PernaAviso;
-        type Mult = { odd: number; chance: number; pernas: P[] };
+        type Mult = { odd: number; chance: number; pernas: P[]; casa?: string };
         const vivo = (p: P) => lib.naoComecou(p);
         const esporte = turno === "manha" ? "futebol" : "nba";
         const doTurno = (p: P) => p.esporte === esporte;
@@ -65,7 +65,7 @@ export const Route = createFileRoute("/api/public/jobs/avisos")({
         if (turno === "manha") {
           const m3 = await ler<{ multiplas: Mult[]; alta?: Mult; espelho?: Mult }>(`mult3:${hoje}`);
           (m3?.multiplas ?? []).filter((m) => m.pernas.every(vivo)).forEach((m, i) => sel.push({ bloco: "💰 Múltipla da esperança", pernas: m.pernas, odd: m.odd, chance: m.chance, rotulo: `Múltipla ${i + 1}` }));
-          if (m3?.alta && m3.alta.pernas.every(vivo)) sel.push({ bloco: "🚀 Odd 7,5+", pernas: m3.alta.pernas, odd: m3.alta.odd, chance: m3.alta.chance, rotulo: "🚀 Odd 7,5+" });
+          if (m3?.alta && m3.alta.pernas.every(vivo)) sel.push({ bloco: "🚀 Odd 7,5+", pernas: m3.alta.pernas, odd: m3.alta.odd, chance: m3.alta.chance, rotulo: m3.alta.casa && m3.alta.casa !== "99play" ? `🚀 Odd 7,5+ (faça na ${m3.alta.casa === "1win" ? "1win" : "Velvet Spin"})` : "🚀 Odd 7,5+" });
           if (m3?.espelho && m3.espelho.pernas.every(vivo)) sel.push({ bloco: "🪞 Espelho", pernas: m3.espelho.pernas, odd: m3.espelho.odd, chance: m3.espelho.chance, rotulo: "🪞 Espelho da 7,5+", par: "🚀 Odd 7,5+" });
         }
 

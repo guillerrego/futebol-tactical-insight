@@ -31,7 +31,10 @@ export type CandidatoDia = { esporte: Esporte; fixture: number; jogo: string; ho
   detalhe?: string;
   /** Chance justa da Pinnacle (sem margem) no mesmo mercado, quando ela tem (Certeiras desde 13/12/2026). */
   pinnacle?: number };
-export type PalpiteDia = { tipo: "simples" | "multipla"; pernas: CandidatoDia[]; odd: number; chance: number };
+export type PalpiteDia = { tipo: "simples" | "multipla"; pernas: CandidatoDia[]; odd: number; chance: number;
+  /** Casa em que a múltipla 7,5+ foi montada (todas as pernas na mesma casa), desde 30/12/2026. Sem = 99play. */
+  casa?: CasaMultipla };
+export type CasaMultipla = "99play" | "Velvet" | "1win";
 
 /** Mistura a chance com a frequência nos confrontos diretos: peso 25% × n/(n+5). */
 export function comConfronto(chance: number, acertos: number, n: number): number {
@@ -564,6 +567,26 @@ export function montarMultiplaAlta(cands: CandidatoDia[], evitar: Set<string> = 
     return melhor ? { tipo: "multipla", pernas: melhor.pernas, odd: melhor.odd, chance: Math.round(melhor.chance * 10) / 10 } : null;
   };
   return montar(cands.filter((c) => !evitar.has(chave(c)))) ?? montar(cands);
+}
+
+/** Par/ímpar de gols é sorte pura (nenhum modelo prevê): fora das múltiplas 7,5+ desde 30/12/2026. */
+export const semParImpar = <T extends { mercado: string }>(cs: T[]) => cs.filter((c) => !/^gols:\s*(par|[ií]mpar)\b/i.test(c.mercado.trim()));
+
+/**
+ * Monta a 7,5+ em cada casa (todas as pernas na mesma casa, porque múltipla não mistura casas) e fica com a de maior
+ * chance de bater (empate: maior odd). `odds` = odd de cada candidato na Velvet e na 1win (mesma ordem de `cands`).
+ */
+export function montarAltaMelhorCasa(cands: CandidatoDia[], odds: { velvet: number | null; w1: number | null }[], evitar: Set<string> = new Set(),
+  regra?: Parameters<typeof montarMultiplaAlta>[2]): PalpiteDia | null {
+  const comOdd = (casa: "velvet" | "w1") => cands.flatMap((c, i) => {
+    const odd = odds[i]?.[casa];
+    return odd && odd > 1 ? [{ ...c, odd, ev: Math.round((c.chance / 100 * odd - 1) * 100) }] : [];
+  });
+  const opcoes: PalpiteDia[] = [];
+  const p99 = montarMultiplaAlta(cands, evitar, regra); if (p99) opcoes.push({ ...p99, casa: "99play" });
+  const pv = montarMultiplaAlta(comOdd("velvet"), evitar, regra); if (pv) opcoes.push({ ...pv, casa: "Velvet" });
+  const pw = montarMultiplaAlta(comOdd("w1"), evitar, regra); if (pw) opcoes.push({ ...pw, casa: "1win" });
+  return opcoes.sort((a, b) => b.chance - a.chance || b.odd - a.odd)[0] ?? null;
 }
 
 /* ───────────── Cobertura da múltipla odd 7,5+ (pedido do usuário, 15/12/2026) ───────────── */

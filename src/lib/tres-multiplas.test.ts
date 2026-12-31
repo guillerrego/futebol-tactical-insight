@@ -142,3 +142,20 @@ describe("travar o lucro", () => {
     expect(contrarioDaPerna(n("Menos de 234.5 pontos", 1.86), [n("Mais de 234.5 pontos", 1.95), n("Mais de 230.5 pontos", 1.7)])!.mercado).toBe("Mais de 234.5 pontos");
   });
 });
+
+import { montarAltaMelhorCasa, semParImpar } from "./palpites-dia";
+describe("7,5+ na melhor casa (30/12/2026)", () => {
+  const c = (fixture: number, mercado: string, chance: number, odd: number) => ({ esporte: "futebol" as const, fixture, jogo: `A${fixture} × B${fixture}`, hora: "2099-01-01T00:00:00Z", mercado, chance, odd, ev: Math.round((chance / 100 * odd - 1) * 100) });
+  it("sem par/ímpar", () => {
+    expect(semParImpar([c(1, "Gols: ímpar", 60, 2), c(1, "Gols: par", 60, 2), c(1, "Mais de 2.5 gols", 60, 2)]).map((x) => x.mercado)).toEqual(["Mais de 2.5 gols"]);
+  });
+  it("escolhe a casa em que as 3 pernas dão mais chance", () => {
+    // Na 99play só fecha 7,5 com pernas de chance menor; na 1win as pernas de 62% já chegam lá.
+    const cands = [c(1, "x1", 62, 1.85), c(2, "x2", 62, 1.85), c(3, "x3", 62, 1.85), c(4, "y4", 50, 2.1), c(5, "y5", 50, 2.1), c(6, "y6", 50, 2.1)];
+    const odds = cands.map((x) => ({ velvet: null, w1: x.chance === 62 ? 2.0 : null }));
+    const m = montarAltaMelhorCasa(cands, odds);
+    expect(m?.casa).toBe("1win");
+    expect(m?.odd).toBe(8);
+    expect(m?.pernas.map((p) => p.mercado)).toEqual(["x1", "x2", "x3"]);
+  });
+});
